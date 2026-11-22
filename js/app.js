@@ -69,7 +69,7 @@ const DEFAULT_NUB_USERS = [
     studentId: "202110045",
     department: "Computer Science & Engineering (CSE)",
     password: "campus123",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+    avatar: "Assets/MD Nayan Ahmmed.png",
     createdAt: "2026-01-10"
   },
   {
@@ -79,7 +79,7 @@ const DEFAULT_NUB_USERS = [
     studentId: "202220015",
     department: "Computer Science & Engineering (CSE)",
     password: "campus123",
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80",
+    avatar: "Assets/Afia Afrin.png",
     createdAt: "2026-02-14"
   }
 ];
@@ -307,21 +307,44 @@ function loadAuthData() {
     const savedUsers = localStorage.getItem(STORAGE_USERS_KEY);
     if (savedUsers) {
       registeredUsers = JSON.parse(savedUsers);
-      // Ensure Rifat and Ruma exist in registeredUsers pool
-      DEFAULT_NUB_USERS.forEach(defUser => {
-        if (!registeredUsers.some(u => u.studentId === defUser.studentId)) {
-          registeredUsers.push(defUser);
-        }
-      });
-      saveUsersToStorage();
     } else {
       registeredUsers = [...DEFAULT_NUB_USERS];
-      saveUsersToStorage();
     }
+
+    // Synchronize user pool with INITIAL_USERS and update avatars to Assets/ paths
+    const userPool = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS)) ? INITIAL_USERS : DEFAULT_NUB_USERS;
+    userPool.forEach(u => {
+      const existing = registeredUsers.find(reg => reg.studentId === u.studentId || (reg.email && reg.email.toLowerCase() === u.email.toLowerCase()));
+      if (!existing) {
+        registeredUsers.push({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          studentId: u.studentId,
+          department: u.department,
+          password: u.password || 'campus123',
+          avatar: u.avatar || 'Assets/MD Nayan Ahmmed.png',
+          createdAt: "2026-01-10"
+        });
+      } else {
+        if (u.avatar && (existing.avatar !== u.avatar || (existing.avatar && existing.avatar.includes('unsplash')))) {
+          existing.avatar = u.avatar;
+        }
+      }
+    });
+    saveUsersToStorage();
 
     const savedSession = localStorage.getItem(STORAGE_AUTH_KEY);
     if (savedSession) {
       currentUser = JSON.parse(savedSession);
+      // Synchronize logged-in user avatar from registeredUsers pool
+      if (currentUser && currentUser.studentId) {
+        const found = registeredUsers.find(u => u.studentId === currentUser.studentId);
+        if (found && found.avatar) {
+          currentUser.avatar = found.avatar;
+          saveSessionToStorage(currentUser);
+        }
+      }
     } else {
       currentUser = null;
     }
@@ -360,6 +383,17 @@ function getStudentInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function getStudentAvatarFallback(name) {
+  const initials = getStudentInitials(name);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dy=".3em" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="bold" font-size="36">${initials}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+if (typeof window !== 'undefined') {
+  window.getStudentInitials = getStudentInitials;
+  window.getStudentAvatarFallback = getStudentAvatarFallback;
+}
+
 function updateAuthUI() {
   const navContainer = document.getElementById('navAuthContainer');
   const mobileContainer = document.getElementById('mobileAuthContainer');
@@ -374,19 +408,10 @@ function updateAuthUI() {
                   class="flex items-center space-x-1.5 sm:space-x-2 py-1 px-1.5 sm:px-2.5 rounded-xl hover:bg-slate-100 transition border border-slate-200/90 bg-white shadow-2xs group cursor-pointer"
                   title="${currentUser.name} (${currentUser.studentId})">
             <div class="relative w-8 h-8 rounded-full shrink-0">
-              ${currentUser.avatar ? `
-                <img src="${currentUser.avatar}" 
-                     alt="${currentUser.name}" 
-                     class="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500 shadow-xs" 
-                     onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
-                <div class="hidden w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 via-indigo-700 to-purple-600 text-white font-extrabold text-xs flex items-center justify-center ring-2 ring-indigo-500 shadow-xs select-none">
-                  ${initials}
-                </div>
-              ` : `
-                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 via-indigo-700 to-purple-600 text-white font-extrabold text-xs flex items-center justify-center ring-2 ring-indigo-500 shadow-xs select-none">
-                  ${initials}
-                </div>
-              `}
+              <img src="${encodeURI(currentUser.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
+                   alt="${currentUser.name}" 
+                   class="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500 shadow-xs" 
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
               <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
             </div>
             <div class="text-left hidden sm:block">
@@ -539,12 +564,10 @@ function updateAuthUI() {
         <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
           <div class="flex items-center space-x-3 mb-2.5">
             <div class="relative w-10 h-10 rounded-full shrink-0">
-              ${currentUser.avatar ? `
-                <img src="${currentUser.avatar}" class="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500" alt="${currentUser.name}" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
-                <div class="hidden w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 text-white font-extrabold text-sm flex items-center justify-center ring-2 ring-indigo-500 select-none">${initials}</div>
-              ` : `
-                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 text-white font-extrabold text-sm flex items-center justify-center ring-2 ring-indigo-500 select-none">${initials}</div>
-              `}
+              <img src="${encodeURI(currentUser.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
+                   class="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500" 
+                   alt="${currentUser.name}" 
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
             </div>
             <div>
               <div class="flex items-center gap-1">
@@ -984,6 +1007,11 @@ function handleRegisterSubmit(e) {
     return;
   }
 
+  const matchedFriend = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS))
+    ? INITIAL_USERS.find(u => (u.name && u.name.toLowerCase() === name.toLowerCase()) || (u.email && u.email.toLowerCase() === email.toLowerCase()))
+    : null;
+  const avatarPath = matchedFriend ? matchedFriend.avatar : 'Assets/MD Nayan Ahmmed.png';
+
   const newUser = {
     id: `nub-user-${Date.now().toString().slice(-5)}`,
     name,
@@ -991,7 +1019,7 @@ function handleRegisterSubmit(e) {
     studentId,
     department,
     password,
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+    avatar: avatarPath,
     createdAt: new Date().toISOString()
   };
 
@@ -1593,7 +1621,13 @@ function openDashboard(defaultTab = 'listings') {
   const userDept = document.getElementById('dashUserDept');
   const userIdBadge = document.getElementById('dashUserIdBadge');
 
-  if (userAvatar) userAvatar.src = currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
+  if (userAvatar) {
+    userAvatar.src = encodeURI(currentUser.avatar || 'Assets/MD Nayan Ahmmed.png');
+    userAvatar.onerror = function() {
+      this.onerror = null;
+      this.src = getStudentAvatarFallback(currentUser.name || 'Student');
+    };
+  }
   if (userName) userName.textContent = currentUser.name;
   if (userDept) userDept.textContent = currentUser.department || 'Computer Science & Engineering (CSE)';
   if (userIdBadge) userIdBadge.textContent = `ID: ${currentUser.studentId}`;
@@ -2321,7 +2355,10 @@ function renderDashboardBorrowedPanel() {
               <!-- Lender Profile Info -->
               <div class="flex items-center gap-2 text-xs text-slate-600 flex-wrap pt-0.5">
                 <span class="flex items-center gap-1">
-                  <img src="${it.seller.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}" class="w-4 h-4 rounded-full object-cover" alt="${it.seller.name}" />
+                  <img src="${encodeURI(it.seller.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
+                       class="w-4 h-4 rounded-full object-cover shrink-0" 
+                       alt="${it.seller.name}" 
+                       onerror="this.onerror=null; this.src=getStudentAvatarFallback('${it.seller && it.seller.name ? it.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
                   Lender: <strong>${it.seller.name}</strong>
                 </span>
                 <span class="text-slate-300">&bull;</span>
@@ -2450,10 +2487,10 @@ function renderDashboardReviewsPanel() {
           
           <!-- Reviewer Info -->
           <div class="flex items-center space-x-3">
-            <img src="${r.reviewerAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}" 
+            <img src="${encodeURI(r.reviewerAvatar || 'Assets/MD Nayan Ahmmed.png')}" 
                  alt="${r.reviewerName}" 
                  class="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500/30" 
-                 onerror="this.src='https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'" />
+                 onerror="this.onerror=null; this.src=getStudentAvatarFallback('${r.reviewerName ? r.reviewerName.replace(/'/g, "\\'") : 'Student'}');" />
             <div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h5 class="text-xs sm:text-sm font-bold text-slate-900">${r.reviewerName}</h5>
@@ -2778,6 +2815,28 @@ function loadData() {
     items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
     saveItemsToStorage();
   } else {
+    // Synchronize seller avatars, names, and image_url from INITIAL_ITEMS
+    if (typeof INITIAL_ITEMS !== 'undefined' && Array.isArray(INITIAL_ITEMS)) {
+      INITIAL_ITEMS.forEach(initItem => {
+        const match = items.find(it => it.id === initItem.id || (it.title || '').toLowerCase().trim() === (initItem.title || '').toLowerCase().trim());
+        if (match) {
+          if (initItem.seller) {
+            match.seller = match.seller || {};
+            if (initItem.seller.avatar) match.seller.avatar = initItem.seller.avatar;
+            if (initItem.seller.name) match.seller.name = initItem.seller.name;
+            if (initItem.seller.studentId) match.seller.studentId = initItem.seller.studentId;
+            if (initItem.seller.email) match.seller.email = initItem.seller.email;
+          }
+          if (initItem.image_url) {
+            match.image_url = initItem.image_url;
+          }
+          if (initItem.image && !match.image) {
+            match.image = initItem.image;
+          }
+        }
+      });
+    }
+
     // If any core demo items are missing from previous test data, seamlessly restore them
     const existingTitles = new Set(items.map(it => (it.title || '').toLowerCase().trim()));
     let itemsAdded = false;
@@ -2789,9 +2848,7 @@ function loadData() {
         itemsAdded = true;
       }
     });
-    if (itemsAdded) {
-      saveItemsToStorage();
-    }
+    saveItemsToStorage();
   }
 
   try {
@@ -2803,6 +2860,17 @@ function loadData() {
     const savedReviews = localStorage.getItem(STORAGE_REVIEWS_KEY);
     if (savedReviews) {
       reviews = JSON.parse(savedReviews);
+      // Synchronize reviewer avatars from INITIAL_REVIEWS
+      if (typeof INITIAL_REVIEWS !== 'undefined' && Array.isArray(INITIAL_REVIEWS)) {
+        INITIAL_REVIEWS.forEach(initRev => {
+          const matchRev = reviews.find(r => r.id === initRev.id);
+          if (matchRev && initRev.reviewerAvatar) {
+            matchRev.reviewerAvatar = initRev.reviewerAvatar;
+            matchRev.reviewerName = initRev.reviewerName;
+          }
+        });
+        saveReviewsToStorage();
+      }
     } else {
       reviews = typeof INITIAL_REVIEWS !== 'undefined' ? [...INITIAL_REVIEWS] : [];
       saveReviewsToStorage();
@@ -4330,10 +4398,10 @@ function generateCardHtml(item) {
       <!-- Card Footer: Seller info + Action Button -->
       <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-100 rounded-b-2xl flex items-center justify-between gap-2">
         <div class="flex items-center space-x-2.5 min-w-0">
-          <img src="${item.seller.avatar}" 
+          <img src="${encodeURI(item.seller.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
                alt="${item.seller.name}" 
                class="w-8 h-8 rounded-full object-cover ring-2 ring-white shrink-0" 
-               onerror="this.src='https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'" />
+               onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
           <div class="min-w-0">
             <div class="flex items-center gap-1">
               <p class="text-xs font-bold text-slate-800 truncate">${item.seller.name}</p>
@@ -4791,10 +4859,10 @@ function openDetailsModal(itemId) {
             </div>
 
             <div class="flex items-center space-x-3.5">
-              <img src="${item.seller.avatar}" 
+              <img src="${encodeURI(item.seller.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
                    alt="${item.seller.name}" 
                    class="w-12 h-12 rounded-full object-cover ring-2 ring-indigo-300 shrink-0 shadow-xs" 
-                   onerror="this.src='https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'" />
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
@@ -5015,12 +5083,13 @@ function handleNewListingSubmit(e) {
     exchangeFor,
     borrowTerms,
     image: imageUrl,
+    image_url: imageUrl,
     description,
     location,
     seller: {
       name: currentUser.name,
       studentId: currentUser.studentId,
-      avatar: currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+      avatar: currentUser.avatar || 'Assets/MD Nayan Ahmmed.png',
       major: `${currentUser.department || 'NUB'} '26`,
       badge: 'NUB Verified Student',
       rating: 5.0,

@@ -50,7 +50,7 @@ const INITIAL_USERS = [
   },
   {
     id: 'usr_ashik',
-    name: 'Ashikur Rahman',
+    name: 'Ashik',
     email: 'ashik.cse@nub.ac.bd',
     studentId: '202110088',
     department: 'Computer Science & Engineering (CSE)',
@@ -72,7 +72,7 @@ const INITIAL_USERS = [
   },
   {
     id: 'usr_dolon',
-    name: 'Dolon Akter',
+    name: 'Dolon',
     email: 'dolon.cse@nub.ac.bd',
     studentId: '202220034',
     department: 'Computer Science & Engineering (CSE)',
@@ -105,7 +105,7 @@ const INITIAL_USERS = [
   },
   {
     id: 'usr_imran',
-    name: 'Imran Khan',
+    name: 'Imran KhanImran Khan',
     email: 'imran.cse@nub.ac.bd',
     studentId: '202110065',
     department: 'Computer Science & Engineering (CSE)',
@@ -182,7 +182,7 @@ const INITIAL_USERS = [
   },
   {
     id: 'usr_parvez',
-    name: 'Parvez Mosaraf',
+    name: 'Parvez mosaraf',
     email: 'parvez.cse@nub.ac.bd',
     studentId: '202110058',
     department: 'Computer Science & Engineering (CSE)',
@@ -518,7 +518,7 @@ const INITIAL_ITEMS = [
     status: 'Sold',
     location: 'North Campus Hall Gate / Reception',
     seller: {
-      name: 'Dolon Akter',
+      name: 'Dolon',
       studentId: '202220034',
       role: "Student (CSE '26)",
       avatar: 'Assets/Dolon.png',
@@ -590,7 +590,7 @@ const INITIAL_ITEMS = [
     status: 'Available',
     location: 'Hardware Lab, 3rd Floor',
     seller: {
-      name: 'Parvez Mosaraf',
+      name: 'Parvez mosaraf',
       studentId: '202110058',
       role: "Student (CSE '25)",
       avatar: 'Assets/Parvez mosaraf.png',
@@ -662,7 +662,7 @@ const INITIAL_ITEMS = [
     status: 'Available',
     location: 'NUB Central Cafeteria Area',
     seller: {
-      name: 'Imran Khan',
+      name: 'Imran KhanImran Khan',
       studentId: '202110065',
       role: "Student (CSE '25)",
       avatar: 'Assets/Imran KhanImran Khan.png',
@@ -770,7 +770,7 @@ const INITIAL_ITEMS = [
     status: 'Available',
     location: 'CSE Department Faculty Corridor',
     seller: {
-      name: 'Ashikur Rahman',
+      name: 'Ashik',
       studentId: '202110088',
       role: "Student (CSE '25)",
       avatar: 'Assets/Ashik.png',
@@ -869,8 +869,8 @@ const INITIAL_REVIEWS = [
   },
   {
     id: "rev-106",
-    sellerId: "202220034", // Dolon Akter
-    sellerName: "Dolon Akter",
+    sellerId: "202220034", // Dolon
+    sellerName: "Dolon",
     reviewerId: "202210052",
     reviewerName: "Afrida Maisha",
     reviewerAvatar: "Assets/Afrida Maisha.png",
@@ -924,6 +924,20 @@ const COURSE_CODES = [
 const mockUsers = INITIAL_USERS;
 const mockItems = INITIAL_ITEMS;
 
+function getStudentInitials(name) {
+  if (!name || typeof name !== 'string') return 'NUB';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'NB';
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function getStudentAvatarFallback(name) {
+  const initials = getStudentInitials(name);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dy=".3em" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="bold" font-size="36">${initials}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 // Window Exports for global availability
 if (typeof window !== 'undefined') {
   window.INITIAL_USERS = INITIAL_USERS;
@@ -934,4 +948,6 @@ if (typeof window !== 'undefined') {
   window.CATEGORIES = CATEGORIES;
   window.POPULAR_COURSES = POPULAR_COURSES;
   window.COURSE_CODES = COURSE_CODES;
+  window.getStudentInitials = getStudentInitials;
+  window.getStudentAvatarFallback = getStudentAvatarFallback;
 }
