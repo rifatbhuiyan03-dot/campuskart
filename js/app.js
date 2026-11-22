@@ -69,7 +69,7 @@ const DEFAULT_NUB_USERS = [
     studentId: "202110045",
     department: "Computer Science & Engineering (CSE)",
     password: "campus123",
-    avatar: "Assets/MD Nayan Ahmmed.png",
+    avatar: "assets/MD Nayan Ahmmed.png",
     createdAt: "2026-01-10"
   },
   {
@@ -79,7 +79,7 @@ const DEFAULT_NUB_USERS = [
     studentId: "202220015",
     department: "Computer Science & Engineering (CSE)",
     password: "campus123",
-    avatar: "Assets/Afia Afrin.png",
+    avatar: "assets/Afia Afrin.png",
     createdAt: "2026-02-14"
   }
 ];
@@ -311,9 +311,10 @@ function loadAuthData() {
       registeredUsers = [...DEFAULT_NUB_USERS];
     }
 
-    // Synchronize user pool with INITIAL_USERS and update avatars to Assets/ paths
+    // Synchronize user pool with INITIAL_USERS and update avatars to assets/ paths
     const userPool = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS)) ? INITIAL_USERS : DEFAULT_NUB_USERS;
     userPool.forEach(u => {
+      const cleanAvatar = u.avatar && u.avatar.startsWith('Assets/') ? 'assets/' + u.avatar.slice(7) : (u.avatar || 'assets/MD Nayan Ahmmed.png');
       const existing = registeredUsers.find(reg => reg.studentId === u.studentId || (reg.email && reg.email.toLowerCase() === u.email.toLowerCase()));
       if (!existing) {
         registeredUsers.push({
@@ -323,13 +324,24 @@ function loadAuthData() {
           studentId: u.studentId,
           department: u.department,
           password: u.password || 'campus123',
-          avatar: u.avatar || 'Assets/MD Nayan Ahmmed.png',
+          avatar: cleanAvatar,
           createdAt: "2026-01-10"
         });
       } else {
-        if (u.avatar && (existing.avatar !== u.avatar || (existing.avatar && existing.avatar.includes('unsplash')))) {
-          existing.avatar = u.avatar;
+        const needsUpdate = !existing.avatar || 
+                            existing.avatar !== cleanAvatar || 
+                            existing.avatar.includes('unsplash') || 
+                            existing.avatar.startsWith('Assets/');
+        if (cleanAvatar && needsUpdate) {
+          existing.avatar = cleanAvatar;
         }
+      }
+    });
+
+    // Ensure all registeredUsers have lowercase assets/
+    registeredUsers.forEach(reg => {
+      if (reg.avatar && reg.avatar.startsWith('Assets/')) {
+        reg.avatar = 'assets/' + reg.avatar.slice(7);
       }
     });
     saveUsersToStorage();
@@ -341,9 +353,13 @@ function loadAuthData() {
       if (currentUser && currentUser.studentId) {
         const found = registeredUsers.find(u => u.studentId === currentUser.studentId);
         if (found && found.avatar) {
-          currentUser.avatar = found.avatar;
+          currentUser.avatar = found.avatar && found.avatar.startsWith('Assets/') ? 'assets/' + found.avatar.slice(7) : found.avatar;
           saveSessionToStorage(currentUser);
         }
+      }
+      if (currentUser && currentUser.avatar && currentUser.avatar.startsWith('Assets/')) {
+        currentUser.avatar = 'assets/' + currentUser.avatar.slice(7);
+        saveSessionToStorage(currentUser);
       }
     } else {
       currentUser = null;
@@ -407,10 +423,10 @@ function updateAuthUI() {
                   id="userDropdownBtn" 
                   class="flex items-center space-x-1.5 sm:space-x-2 py-1 px-1.5 sm:px-2.5 rounded-xl hover:bg-slate-100 transition border border-slate-200/90 bg-white shadow-2xs group cursor-pointer"
                   title="${currentUser.name} (${currentUser.studentId})">
-            <div class="relative w-8 h-8 rounded-full shrink-0">
-              <img src="${encodeURI(currentUser.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
+            <div class="relative w-8 h-8 rounded-full shrink-0 ring-2 ring-indigo-500 shadow-xs">
+              <img src="${encodeURI(currentUser.avatar || 'assets/MD Nayan Ahmmed.png')}" 
                    alt="${currentUser.name}" 
-                   class="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500 shadow-xs" 
+                   class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
               <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
             </div>
@@ -563,10 +579,10 @@ function updateAuthUI() {
       mobileContainer.innerHTML = `
         <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
           <div class="flex items-center space-x-3 mb-2.5">
-            <div class="relative w-10 h-10 rounded-full shrink-0">
-              <img src="${encodeURI(currentUser.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
-                   class="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500" 
+            <div class="relative w-10 h-10 rounded-full shrink-0 ring-2 ring-indigo-500">
+              <img src="${encodeURI(currentUser.avatar || 'assets/MD Nayan Ahmmed.png')}" 
                    alt="${currentUser.name}" 
+                   class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
             </div>
             <div>
@@ -1010,7 +1026,7 @@ function handleRegisterSubmit(e) {
   const matchedFriend = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS))
     ? INITIAL_USERS.find(u => (u.name && u.name.toLowerCase() === name.toLowerCase()) || (u.email && u.email.toLowerCase() === email.toLowerCase()))
     : null;
-  const avatarPath = matchedFriend ? matchedFriend.avatar : 'Assets/MD Nayan Ahmmed.png';
+  const avatarPath = matchedFriend ? matchedFriend.avatar : 'assets/MD Nayan Ahmmed.png';
 
   const newUser = {
     id: `nub-user-${Date.now().toString().slice(-5)}`,
@@ -1622,7 +1638,7 @@ function openDashboard(defaultTab = 'listings') {
   const userIdBadge = document.getElementById('dashUserIdBadge');
 
   if (userAvatar) {
-    userAvatar.src = encodeURI(currentUser.avatar || 'Assets/MD Nayan Ahmmed.png');
+    userAvatar.src = encodeURI(currentUser.avatar || 'assets/MD Nayan Ahmmed.png');
     userAvatar.onerror = function() {
       this.onerror = null;
       this.src = getStudentAvatarFallback(currentUser.name || 'Student');
@@ -2354,11 +2370,13 @@ function renderDashboardBorrowedPanel() {
 
               <!-- Lender Profile Info -->
               <div class="flex items-center gap-2 text-xs text-slate-600 flex-wrap pt-0.5">
-                <span class="flex items-center gap-1">
-                  <img src="${encodeURI(it.seller.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
-                       class="w-4 h-4 rounded-full object-cover shrink-0" 
-                       alt="${it.seller.name}" 
-                       onerror="this.onerror=null; this.src=getStudentAvatarFallback('${it.seller && it.seller.name ? it.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+                <span class="flex items-center gap-1.5">
+                  <div class="w-5 h-5 rounded-full overflow-hidden shrink-0 inline-block">
+                    <img src="${encodeURI(it.seller.avatar || 'assets/MD Nayan Ahmmed.png')}" 
+                         alt="${it.seller.name}" 
+                         class="w-full h-full object-cover rounded-full" 
+                         onerror="this.onerror=null; this.src=getStudentAvatarFallback('${it.seller && it.seller.name ? it.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+                  </div>
                   Lender: <strong>${it.seller.name}</strong>
                 </span>
                 <span class="text-slate-300">&bull;</span>
@@ -2487,10 +2505,12 @@ function renderDashboardReviewsPanel() {
           
           <!-- Reviewer Info -->
           <div class="flex items-center space-x-3">
-            <img src="${encodeURI(r.reviewerAvatar || 'Assets/MD Nayan Ahmmed.png')}" 
-                 alt="${r.reviewerName}" 
-                 class="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500/30" 
-                 onerror="this.onerror=null; this.src=getStudentAvatarFallback('${r.reviewerName ? r.reviewerName.replace(/'/g, "\\'") : 'Student'}');" />
+            <div class="w-10 h-10 rounded-full shrink-0 overflow-hidden ring-2 ring-indigo-500/30">
+              <img src="${encodeURI(r.reviewerAvatar || 'assets/MD Nayan Ahmmed.png')}" 
+                   alt="${r.reviewerName}" 
+                   class="w-full h-full object-cover rounded-full" 
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${r.reviewerName ? r.reviewerName.replace(/'/g, "\\'") : 'Student'}');" />
+            </div>
             <div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h5 class="text-xs sm:text-sm font-bold text-slate-900">${r.reviewerName}</h5>
@@ -2836,6 +2856,13 @@ function loadData() {
         }
       });
     }
+
+    // Normalize any legacy cached items to lowercase assets/
+    items.forEach(it => {
+      if (it.seller && it.seller.avatar && it.seller.avatar.startsWith('Assets/')) {
+        it.seller.avatar = 'assets/' + it.seller.avatar.slice(7);
+      }
+    });
 
     // If any core demo items are missing from previous test data, seamlessly restore them
     const existingTitles = new Set(items.map(it => (it.title || '').toLowerCase().trim()));
@@ -4398,10 +4425,12 @@ function generateCardHtml(item) {
       <!-- Card Footer: Seller info + Action Button -->
       <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-100 rounded-b-2xl flex items-center justify-between gap-2">
         <div class="flex items-center space-x-2.5 min-w-0">
-          <img src="${encodeURI(item.seller.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
-               alt="${item.seller.name}" 
-               class="w-8 h-8 rounded-full object-cover ring-2 ring-white shrink-0" 
-               onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+          <div class="w-8 h-8 rounded-full shrink-0 overflow-hidden ring-2 ring-white">
+            <img src="${encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png')}" 
+                 alt="${item.seller.name}" 
+                 class="w-full h-full object-cover rounded-full" 
+                 onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+          </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1">
               <p class="text-xs font-bold text-slate-800 truncate">${item.seller.name}</p>
@@ -4859,10 +4888,12 @@ function openDetailsModal(itemId) {
             </div>
 
             <div class="flex items-center space-x-3.5">
-              <img src="${encodeURI(item.seller.avatar || 'Assets/MD Nayan Ahmmed.png')}" 
-                   alt="${item.seller.name}" 
-                   class="w-12 h-12 rounded-full object-cover ring-2 ring-indigo-300 shrink-0 shadow-xs" 
-                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+              <div class="w-12 h-12 rounded-full shrink-0 overflow-hidden ring-2 ring-indigo-300 shadow-xs">
+                <img src="${encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png')}" 
+                     alt="${item.seller.name}" 
+                     class="w-full h-full object-cover rounded-full" 
+                     onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+              </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
@@ -5089,7 +5120,7 @@ function handleNewListingSubmit(e) {
     seller: {
       name: currentUser.name,
       studentId: currentUser.studentId,
-      avatar: currentUser.avatar || 'Assets/MD Nayan Ahmmed.png',
+      avatar: currentUser.avatar || 'assets/MD Nayan Ahmmed.png',
       major: `${currentUser.department || 'NUB'} '26`,
       badge: 'NUB Verified Student',
       rating: 5.0,
