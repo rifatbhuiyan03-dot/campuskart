@@ -459,10 +459,17 @@ html.dark #mobileMenu {
 #itemDetailsModal,
 #authModal,
 #dashboardModal,
+#editListingModal,
 #requestModal,
+#makeOfferModal,
 #approvalModal,
 #reviewModal {
   z-index: 2000 !important;
+  pointer-events: auto !important;
+}
+
+.modal-backdrop > div {
+  pointer-events: auto !important;
 }
 
 #toastContainer {
@@ -825,6 +832,14 @@ html, body {
   /* Prevent any text or badge overflow on extra narrow phones */
   .item-card {
     max-width: 100% !important;
+  }
+
+  .item-card .course-badge,
+  .item-card .status-pill,
+  .item-card .condition-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 }
 

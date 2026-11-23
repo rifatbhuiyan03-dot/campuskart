@@ -44,7 +44,7 @@
   <!-- Custom CSS -->
   <link rel="stylesheet" href="css/custom.css" />
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
 
   <!-- ================= NAVBAR & STICKY HEADER ================= -->
   <header id="mainHeader" class="sticky-header">
@@ -141,7 +141,9 @@
 
           <!-- + Post an Item CTA Button -->
           <button type="button" 
-                  class="open-post-modal-btn bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md shadow-orange-500/25 flex items-center space-x-1 active:scale-95 shrink-0">
+                  onclick="openPostModal()" 
+                  class="open-post-modal-btn bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md shadow-orange-500/25 flex items-center space-x-1 active:scale-95 shrink-0 cursor-pointer"
+                  title="List an academic item on CampusKart">
             <i class="fa-solid fa-plus text-xs"></i>
             <span class="hidden sm:inline">Post an Item</span>
             <span class="sm:hidden">Post</span>
@@ -254,8 +256,8 @@
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                   </button>
                   <div class="flex items-center gap-2 text-slate-400 text-xs">
-                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white" alt="Rifat" />
-                    <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Rifat Hasan</strong> (⭐ 5.0)</span>
+                    <img src="assets/MD%20Nayan%20Ahmmed.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="MD Nayan Ahmmed" onerror="this.onerror=null; this.src=getStudentAvatarFallback('MD Nayan Ahmmed');" />
+                    <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">MD Nayan Ahmmed</strong> (⭐ 4.9)</span>
                   </div>
                 </div>
               </div>
@@ -318,8 +320,8 @@
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                   </button>
                   <div class="flex items-center gap-2 text-slate-400 text-xs">
-                    <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white" alt="Ruma" />
-                    <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Ruma Akter</strong> (⭐ 4.9)</span>
+                    <img src="assets/Afia%20Afrin.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="Afia Afrin" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Afia Afrin');" />
+                    <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Afia Afrin</strong> (⭐ 5.0)</span>
                   </div>
                 </div>
               </div>
@@ -381,8 +383,8 @@
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                   </button>
                   <div class="flex items-center gap-2 text-slate-400 text-xs">
-                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white" alt="Rifat" />
-                    <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Rifat Hasan</strong> (CSE '25)</span>
+                    <img src="assets/Gaus%20Al%20Munir%20Tushar.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="Gaus Al Munir Tushar" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Gaus Al Munir Tushar');" />
+                    <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Gaus Al Munir Tushar</strong> (CSE '25)</span>
                   </div>
                 </div>
               </div>
@@ -444,8 +446,8 @@
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                   </button>
                   <div class="flex items-center gap-2 text-slate-400 text-xs">
-                    <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white" alt="Ruma" />
-                    <span class="text-[11px] sm:text-xs">Owner: <strong class="text-slate-200">Ruma Akter</strong> (CSE '26)</span>
+                    <img src="assets/Parvez%20mosaraf.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="Parvez Mosaraf" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Parvez Mosaraf');" />
+                    <span class="text-[11px] sm:text-xs">Owner: <strong class="text-slate-200">Parvez Mosaraf</strong> (CSE '25)</span>
                   </div>
                 </div>
               </div>
@@ -508,8 +510,8 @@
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                   </button>
                   <div class="flex items-center gap-2 text-slate-400 text-xs">
-                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white" alt="Rifat" />
-                    <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Rifat Hasan</strong> (CSE '25)</span>
+                    <img src="assets/Meherun%20Anika.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="Meherun Anika" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Meherun Anika');" />
+                    <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Meherun Anika</strong> (CSE '26)</span>
                   </div>
                 </div>
               </div>
@@ -1217,14 +1219,17 @@
   </div>
 
   <!-- ================= ITEM DETAILS / CONTACT MODAL ================= -->
-  <div id="itemDetailsModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-start justify-center p-2 sm:p-4 md:p-6">
+  <div id="itemDetailsModal" 
+       onclick="if(event.target === this) closeDetailsModal();" 
+       class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-start justify-center p-2 sm:p-4 md:p-6">
     <div class="bg-white rounded-2xl sm:rounded-3xl max-w-4xl w-full p-4 sm:p-6 md:p-8 shadow-2xl border border-slate-200 animate-pop my-3 sm:my-6 relative overflow-hidden">
       
       <!-- Close button -->
       <button type="button" 
               id="closeDetailsModal" 
-              class="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition z-20 shadow-xs"
-              title="Close modal">
+              onclick="closeDetailsModal()" 
+              class="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition z-20 shadow-xs cursor-pointer"
+              title="Close modal (Esc)">
         <i class="fa-solid fa-xmark text-sm"></i>
       </button>
 
@@ -1237,14 +1242,17 @@
   </div>
 
   <!-- ================= AUTHENTICATION MODAL (LOGIN & REGISTRATION) ================= -->
-  <div id="authModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+  <div id="authModal" 
+       onclick="if(event.target === this) closeAuthModal();" 
+       class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-pop my-8 relative">
       
       <!-- Close button -->
       <button type="button" 
               id="closeAuthModal" 
-              class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition z-10"
-              title="Close modal">
+              onclick="closeAuthModal()" 
+              class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition z-10 cursor-pointer"
+              title="Close modal (Esc)">
         <i class="fa-solid fa-xmark"></i>
       </button>
 
@@ -1497,7 +1505,7 @@
   </div>
 
   <!-- ================= USER PROFILE & DASHBOARD MODAL ================= -->
-  <div id="dashboardModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-3 sm:p-4">
+  <div id="dashboardModal" onclick="if(event.target === this) closeDashboardModal();" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-7 shadow-2xl border border-slate-200 animate-pop my-6 relative flex flex-col max-h-[92vh]">
       
       <!-- Close button -->
@@ -1516,9 +1524,10 @@
           <div class="flex items-center space-x-3.5">
             <div class="relative shrink-0">
               <img id="dashUserAvatar" 
-                   src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80" 
+                   src="assets/MD%20Nayan%20Ahmmed.png" 
                    alt="Student Avatar" 
-                   class="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl object-cover ring-2 ring-indigo-500 shadow-md shadow-indigo-500/20" />
+                   class="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl object-cover ring-2 ring-indigo-500 shadow-md shadow-indigo-500/20" 
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('Student');" />
               <span class="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center text-[9px] text-white" title="Verified active student">
                 <i class="fa-solid fa-check"></i>
               </span>
@@ -1649,7 +1658,7 @@
   </div>
 
   <!-- ================= EDIT LISTING MODAL ================= -->
-  <div id="editListingModal" class="hidden fixed inset-0 z-[2010] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+  <div id="editListingModal" onclick="if(event.target === this) closeEditListingModal();" class="hidden fixed inset-0 z-[2010] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-slate-200 animate-pop my-8 relative">
       <button type="button" id="closeEditListingModal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
         <i class="fa-solid fa-xmark"></i>
@@ -1763,7 +1772,7 @@
   </div>
 
   <!-- ================= REQUEST TO BORROW / EXCHANGE MODAL ================= -->
-  <div id="requestModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+  <div id="requestModal" onclick="if(event.target === this) closeRequestModal();" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-pop my-8 relative">
       <button type="button" id="closeRequestModal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
         <i class="fa-solid fa-xmark"></i>
@@ -1826,7 +1835,7 @@
   </div>
 
   <!-- ================= MAKE AN OFFER MODAL (FOR SALE ITEMS) ================= -->
-  <div id="makeOfferModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+  <div id="makeOfferModal" onclick="if(event.target === this) closeMakeOfferModal();" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-pop my-8 relative">
       <button type="button" id="closeMakeOfferModal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
         <i class="fa-solid fa-xmark"></i>
@@ -1884,7 +1893,7 @@
   </div>
 
   <!-- ================= APPROVE REQUEST & SET DUE DATE MODAL ================= -->
-  <div id="approvalModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+  <div id="approvalModal" onclick="if(event.target === this) closeApprovalModal();" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-pop my-8 relative">
       <button type="button" id="closeApprovalModal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
         <i class="fa-solid fa-xmark"></i>
@@ -1952,7 +1961,7 @@
   </div>
 
   <!-- ================= SELLER & PEER RATING MODAL ================= -->
-  <div id="reviewModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+  <div id="reviewModal" onclick="if(event.target === this) closeReviewModal();" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-pop my-8 relative">
       <button type="button" id="closeReviewModal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
         <i class="fa-solid fa-xmark"></i>

@@ -553,14 +553,14 @@ function updateAuthUI() {
           <button type="button" 
                   id="navLoginBtn" 
                   onclick="openAuthModal('login')"
-                  class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 bg-white border border-slate-200 transition flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer">
+                  class="px-2 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 bg-white border border-slate-200 transition flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer">
             <i class="fa-solid fa-arrow-right-to-bracket text-xs text-orange-500"></i>
             <span>Login</span>
           </button>
           <button type="button" 
                   id="navRegisterBtn" 
                   onclick="openAuthModal('signup')"
-                  class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition flex items-center gap-1 active:scale-95 shadow-xs cursor-pointer">
+                  class="hidden sm:inline-flex px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 active:scale-95 shadow-xs cursor-pointer">
             <i class="fa-solid fa-user-plus text-xs text-orange-400"></i>
             <span>Sign Up</span>
           </button>
@@ -2062,19 +2062,23 @@ function openEditItemModal(itemId) {
     catSelect.innerHTML = selectableCats.map(cat => `<option value="${cat}">${cat}</option>`).join('');
   }
 
-  // Populate Values
-  document.getElementById('editItemId').value = item.id;
-  document.getElementById('editTitleInput').value = item.title || '';
+  // Populate Values safely with element guards
+  const setInputValue = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+  setInputValue('editItemId', item.id);
+  setInputValue('editTitleInput', item.title || '');
   if (catSelect) catSelect.value = item.category || 'Textbooks';
-  document.getElementById('editCourseInput').value = item.courseCode || '';
-  document.getElementById('editConditionSelect').value = item.condition || 'Like New';
-  document.getElementById('editTransactionSelect').value = item.transaction || 'Sell';
-  document.getElementById('editPriceInput').value = item.price || 0;
-  document.getElementById('editBorrowRateInput').value = item.borrowRate || '৳20 / week';
-  document.getElementById('editBorrowTermsInput').value = item.borrowTerms || '';
-  document.getElementById('editExchangeForInput').value = item.exchangeFor || '';
-  document.getElementById('editLocationInput').value = item.location || 'NUB Central Library';
-  document.getElementById('editDescriptionInput').value = item.description || '';
+  setInputValue('editCourseInput', item.courseCode || '');
+  setInputValue('editConditionSelect', item.condition || 'Like New');
+  setInputValue('editTransactionSelect', item.transaction || 'Sell');
+  setInputValue('editPriceInput', item.price || 0);
+  setInputValue('editBorrowRateInput', item.borrowRate || '৳20 / week');
+  setInputValue('editBorrowTermsInput', item.borrowTerms || '');
+  setInputValue('editExchangeForInput', item.exchangeFor || '');
+  setInputValue('editLocationInput', item.location || 'NUB Central Library');
+  setInputValue('editDescriptionInput', item.description || '');
   
   const imgInput = document.getElementById('editImageUrlInput');
   const imgPreview = document.getElementById('editImagePreview');
@@ -2996,13 +3000,13 @@ function populateDropdowns() {
   }
 
   if (quickCourseChips) {
-    const popularCourses = ['All Courses', 'CSE 111', 'MATH 201', 'CS 101', 'CHEM 121', 'EEE 101', 'BBA 202'];
+    const popularCourses = ['All Courses', 'CSE 111', 'MATH 201', 'EEE 101', 'CSE 3373', 'CSE 123', 'CSE 412', 'ENG 101'];
     quickCourseChips.innerHTML = popularCourses.map(course => {
       const isActive = activeFilters.courseCode === course;
       return `
         <button type="button" 
                 data-course="${course}" 
-                class="quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border ${
+                class="quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border cursor-pointer ${
                   isActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50'
                 }">
           ${course === 'All Courses' ? '<i class="fa-solid fa-layer-group mr-1"></i>All Courses' : `<i class="fa-solid fa-graduation-cap mr-1 text-indigo-400"></i>${course}`}
@@ -3013,8 +3017,12 @@ function populateDropdowns() {
     quickCourseChips.querySelectorAll('.quick-course-chip').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const selected = e.currentTarget.getAttribute('data-course');
-        activeFilters.courseCode = selected;
-        if (courseFilter) courseFilter.value = selected;
+        if (selected === 'All Courses' || activeFilters.courseCode === selected) {
+          activeFilters.courseCode = 'All Courses';
+        } else {
+          activeFilters.courseCode = selected;
+        }
+        if (courseFilter) courseFilter.value = activeFilters.courseCode;
         updateQuickCourseChipsUI();
         renderItems();
       });
@@ -3027,11 +3035,32 @@ function updateQuickCourseChipsUI() {
   chips.forEach(chip => {
     const c = chip.getAttribute('data-course');
     if (c === activeFilters.courseCode) {
-      chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-indigo-600 text-white border-indigo-600 shadow-sm';
+      chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-indigo-600 text-white border-indigo-600 shadow-sm cursor-pointer';
     } else {
-      chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50';
+      chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 cursor-pointer';
     }
   });
+}
+
+function filterByCourseTag(courseCode) {
+  if (!courseCode) return;
+  const targetCode = courseCode.trim();
+  if (activeFilters.courseCode === targetCode) {
+    activeFilters.courseCode = 'All Courses';
+  } else {
+    activeFilters.courseCode = targetCode;
+  }
+  const courseFilter = document.getElementById('filterCourse');
+  if (courseFilter) courseFilter.value = activeFilters.courseCode;
+  updateQuickCourseChipsUI();
+  renderItems();
+  const marketplace = document.getElementById('marketplace');
+  if (marketplace) {
+    marketplace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+if (typeof window !== 'undefined') {
+  window.filterByCourseTag = filterByCourseTag;
 }
 
 function initUI() {
@@ -3892,6 +3921,7 @@ function bindEvents() {
 
   document.getElementById('postItemForm')?.addEventListener('submit', handleNewListingSubmit);
 
+  // Global Escape key listener to close all active modals & menus cleanly
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.keyCode === 27) {
       closePostModal();
@@ -3900,6 +3930,7 @@ function bindEvents() {
       closeDashboardModal();
       closeEditListingModal();
       closeRequestModal();
+      closeMakeOfferModal();
       closeApprovalModal();
       closeReviewModal();
       document.getElementById('userDropdownMenu')?.classList.add('hidden');
@@ -3908,14 +3939,37 @@ function bindEvents() {
 
   document.getElementById('closeDetailsModal')?.addEventListener('click', closeDetailsModal);
 
-  const detailsModal = document.getElementById('itemDetailsModal');
-  [postModal, detailsModal].forEach(modal => {
-    if (modal) {
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-          closePostModal();
-          closeDetailsModal();
-        }
+  // Universal modal backdrop click handler and click isolation for all modal overlays
+  const modalConfigs = [
+    { id: 'postItemModal', closeFn: closePostModal },
+    { id: 'itemDetailsModal', closeFn: closeDetailsModal },
+    { id: 'authModal', closeFn: closeAuthModal },
+    { id: 'dashboardModal', closeFn: closeDashboardModal },
+    { id: 'editListingModal', closeFn: closeEditListingModal },
+    { id: 'requestModal', closeFn: closeRequestModal },
+    { id: 'makeOfferModal', closeFn: closeMakeOfferModal },
+    { id: 'approvalModal', closeFn: closeApprovalModal },
+    { id: 'reviewModal', closeFn: closeReviewModal }
+  ];
+
+  modalConfigs.forEach(({ id, closeFn }) => {
+    const modalEl = document.getElementById(id);
+    if (!modalEl) return;
+
+    // Clicking directly on the backdrop (outside dialog card) closes the modal smoothly
+    modalEl.addEventListener('click', (e) => {
+      if (e.target === modalEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeFn();
+      }
+    });
+
+    // Prevent clicks inside modal dialog content from bubbling to backdrop or underlying page
+    const dialogCard = modalEl.firstElementChild;
+    if (dialogCard) {
+      dialogCard.addEventListener('click', (e) => {
+        e.stopPropagation();
       });
     }
   });
@@ -3989,10 +4043,10 @@ function resetFilters() {
   const transactionTabs = document.querySelectorAll('.transaction-tab');
   transactionTabs.forEach(tab => {
     if (tab.getAttribute('data-transaction') === 'All') {
-      tab.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+      tab.classList.add('bg-orange-500', 'text-white', 'shadow-sm');
       tab.classList.remove('bg-white', 'text-slate-700', 'hover:bg-slate-100');
     } else {
-      tab.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+      tab.classList.remove('bg-orange-500', 'bg-indigo-600', 'text-white', 'shadow-sm');
       tab.classList.add('bg-white', 'text-slate-700', 'hover:bg-slate-100');
     }
   });
@@ -4001,7 +4055,11 @@ function resetFilters() {
   updateQuickCourseChipsUI();
   updateWishlistNavIndicator();
   renderItems();
-  showToast('Filters cleared', 'info');
+  showToast('Filters reset to all items', 'info');
+}
+
+if (typeof window !== 'undefined') {
+  window.resetFilters = resetFilters;
 }
 
 function getFilteredItems() {
@@ -4388,7 +4446,7 @@ function generateCardHtml(item) {
             </span>
 
             <!-- Course Code Tag -->
-            <span class="course-badge px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide bg-white/95 text-slate-800 shadow-xs">
+            <span class="course-badge px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide bg-white/95 text-slate-800 shadow-xs cursor-pointer hover:bg-indigo-50 hover:text-indigo-600 transition" onclick="event.stopPropagation(); filterByCourseTag('${item.courseCode}');" title="Click to filter by ${item.courseCode}">
               <i class="fa-solid fa-book-open text-indigo-600 mr-1 text-[10px]"></i>${item.courseCode}
             </span>
           </div>
@@ -4770,10 +4828,13 @@ function openDetailsModal(itemId) {
               </span>
 
               <!-- Course Code Badge -->
-              <span class="course-badge px-2.5 sm:px-3 py-1 rounded-xl text-xs font-black bg-white/95 text-slate-900 shadow-md flex items-center gap-1">
+              <button type="button" 
+                      onclick="closeDetailsModal(); filterByCourseTag('${item.courseCode}');" 
+                      class="course-badge px-2.5 sm:px-3 py-1 rounded-xl text-xs font-black bg-white/95 text-slate-900 hover:text-indigo-600 hover:bg-white shadow-md flex items-center gap-1 transition cursor-pointer" 
+                      title="Filter listings by ${item.courseCode}">
                 <i class="fa-solid fa-book-open text-indigo-600 text-[10px]"></i>
                 ${item.courseCode}
-              </span>
+              </button>
             </div>
 
             <div class="text-[11px] text-white/90 font-medium bg-black/50 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 shadow-xs">
@@ -5062,14 +5123,14 @@ function handleNewListingSubmit(e) {
     return;
   }
 
-  const title = document.getElementById('postTitle').value.trim();
-  const category = document.getElementById('postCategory').value;
-  const courseCode = document.getElementById('postCourse').value.trim() || 'General';
+  const title = document.getElementById('postTitle')?.value?.trim() || '';
+  const category = document.getElementById('postCategory')?.value || '';
+  const courseCode = document.getElementById('postCourse')?.value?.trim() || 'General';
   const condition = document.querySelector('input[name="postCondition"]:checked')?.value || 'Good';
   const transaction = document.querySelector('input[name="postTransaction"]:checked')?.value || 'Sell';
-  const location = document.getElementById('postLocation').value.trim() || 'NUB Central Library (Ashkona)';
-  const description = document.getElementById('postDescription').value.trim();
-  const imageUrl = currentUploadedImageDataUrl || document.getElementById('postImageUrl')?.value.trim() || PRESET_IMAGES[0].url;
+  const location = document.getElementById('postLocation')?.value?.trim() || 'NUB Central Library (Ashkona)';
+  const description = document.getElementById('postDescription')?.value?.trim() || '';
+  const imageUrl = currentUploadedImageDataUrl || document.getElementById('postImageUrl')?.value?.trim() || PRESET_IMAGES[0].url;
 
   if (!title || !category || !description) {
     showToast({
@@ -5152,6 +5213,25 @@ function handleNewListingSubmit(e) {
   activeFilters.condition = 'All';
   activeFilters.showWishlistOnly = false;
 
+  const headerSearchInput = document.getElementById('headerSearchInput');
+  const searchInput = document.getElementById('searchInput');
+  const mobileStickySearchInput = document.getElementById('mobileStickySearchInput');
+  const headerClearSearchBtn = document.getElementById('headerClearSearchBtn');
+  const mobileClearSearchBtn = document.getElementById('mobileClearSearchBtn');
+
+  if (headerSearchInput) headerSearchInput.value = '';
+  if (searchInput) searchInput.value = '';
+  if (mobileStickySearchInput) mobileStickySearchInput.value = '';
+  if (headerClearSearchBtn) headerClearSearchBtn.classList.add('hidden');
+  if (mobileClearSearchBtn) mobileClearSearchBtn.classList.add('hidden');
+
+  const filterCourse = document.getElementById('filterCourse');
+  const filterCategory = document.getElementById('filterCategory');
+  const filterCondition = document.getElementById('filterCondition');
+  if (filterCourse) filterCourse.value = 'All Courses';
+  if (filterCategory) filterCategory.value = 'All Categories';
+  if (filterCondition) filterCondition.value = 'All';
+
   populateDropdowns();
   updateCategoryPillsUI();
   updateQuickCourseChipsUI();
@@ -5159,8 +5239,8 @@ function handleNewListingSubmit(e) {
   updateNotificationBadges();
 
   showToast({
-    title: 'Listing published successfully! 🎉',
-    message: `"${newItem.title}" (${newItem.courseCode}) is now live on CampusKart NUB!`,
+    title: 'Item posted successfully! 🎉',
+    message: `"${newItem.title}" (${newItem.courseCode}) is now live on CampusKart!`,
     type: 'success',
     actionType: 'item_posted',
     icon: 'fa-solid fa-cloud-arrow-up'
@@ -5340,6 +5420,15 @@ if (typeof window !== 'undefined') {
   window.handleLogout = handleLogout;
   window.openDashboard = openDashboard;
   window.closeDashboardModal = closeDashboardModal;
+  window.closeRequestModal = closeRequestModal;
+  window.closeMakeOfferModal = closeMakeOfferModal;
+  window.closeApprovalModal = closeApprovalModal;
+  window.closeReviewModal = closeReviewModal;
+  window.closeEditListingModal = closeEditListingModal;
+  window.filterByCourseTag = filterByCourseTag;
+  window.resetFilters = resetFilters;
+  window.clearSearch = clearSearch;
+  window.handleHeaderSearch = handleHeaderSearch;
   window.showToast = showToast;
   window.resetDemoData = resetDemoData;
   window.alert = function(msg) {
