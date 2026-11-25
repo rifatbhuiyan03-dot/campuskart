@@ -1834,6 +1834,120 @@
     </div>
   </div>
 
+  <!-- ================= PEER CHAT & OFFER NEGOTIATION MODAL ================= -->
+  <div id="peerChatModal" 
+       onclick="if(event.target === this) closeChatModal();" 
+       class="hidden fixed inset-0 z-[2020] overflow-y-auto modal-backdrop flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 animate-pop my-6 sm:my-8 relative flex flex-col max-h-[90vh] overflow-hidden">
+      
+      <!-- Modal Header: Seller Profile & Online Status -->
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 rounded-t-3xl">
+        <div class="flex items-center space-x-3 min-w-0">
+          <div class="relative w-11 h-11 rounded-full shrink-0 overflow-hidden ring-2 ring-emerald-500/60 shadow-xs">
+            <img id="chatSellerAvatar" src="assets/MD Nayan Ahmmed.png" alt="Seller" class="w-full h-full object-cover rounded-full" />
+            <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Active on campus"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h3 id="chatSellerName" class="text-sm font-extrabold text-slate-900 truncate">Seller Name</h3>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0">
+                <i class="fa-solid fa-circle-check text-[9px]"></i>NUB
+              </span>
+            </div>
+            <p id="chatSellerStatus" class="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Online • Verified Student
+            </p>
+          </div>
+        </div>
+
+        <button type="button" 
+                id="closeChatModalBtn" 
+                onclick="closeChatModal()" 
+                class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition shadow-2xs cursor-pointer"
+                title="Close chat (Esc)">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <!-- Item Context Strip (Sticky Preview) -->
+      <div id="chatItemContext" class="px-5 py-2.5 bg-indigo-50/50 border-b border-indigo-100/60 flex items-center justify-between gap-3 text-xs">
+        <div class="flex items-center space-x-2.5 min-w-0">
+          <img id="chatItemThumb" src="" alt="Item" class="w-10 h-10 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" />
+          <div class="min-w-0">
+            <h4 id="chatItemTitle" class="font-bold text-slate-900 truncate text-xs">Item Title</h4>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+              <span id="chatItemPrice" class="font-extrabold text-orange-600">৳0</span>
+              <span>&bull;</span>
+              <span id="chatItemCourse" class="font-mono text-indigo-600 font-bold">CSE 111</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" 
+                id="chatBackToDetailsBtn" 
+                class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 shrink-0 flex items-center gap-1 hover:underline cursor-pointer">
+          <i class="fa-solid fa-circle-info text-xs"></i>
+          <span class="hidden sm:inline">Details</span>
+        </button>
+      </div>
+
+      <!-- Message History Thread -->
+      <div id="chatMessagesStream" class="flex-1 p-4 sm:p-5 overflow-y-auto space-y-3 bg-slate-50/40 text-xs min-h-[220px] max-h-[320px]">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Typing Indicator (Hidden by default) -->
+      <div id="chatTypingIndicator" class="hidden px-5 py-1 text-[11px] text-slate-400 italic flex items-center gap-1.5 bg-slate-50/40">
+        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce"></span>
+        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.2s]"></span>
+        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.4s]"></span>
+        <span id="chatTypingText">Seller is typing...</span>
+      </div>
+
+      <!-- 3 Preset Quick-Offer Discount Buttons -->
+      <div class="px-4 py-2 border-t border-slate-100 bg-white">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <button type="button" 
+                  id="quickOffer10Btn" 
+                  class="px-2.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200/90 text-orange-700 font-bold text-[11px] shrink-0 transition flex items-center gap-1 active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-tag text-[10px] text-orange-500"></i>
+            <span id="quickOffer10Label">Offer 10% Less</span>
+          </button>
+          <button type="button" 
+                  id="quickOfferExchangeBtn" 
+                  class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200/90 text-sky-700 font-bold text-[11px] shrink-0 transition flex items-center gap-1 active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-right-left text-[10px] text-sky-500"></i>
+            <span>Propose Exchange</span>
+          </button>
+          <button type="button" 
+                  id="quickOfferAvailBtn" 
+                  class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/90 text-indigo-700 font-bold text-[11px] shrink-0 transition flex items-center gap-1 active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-circle-question text-[10px] text-indigo-500"></i>
+            <span>Is this available?</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Message Input Bar -->
+      <form id="peerChatForm" onsubmit="event.preventDefault(); handleSendChatMessage();" class="p-3 sm:p-4 bg-white border-t border-slate-100 rounded-b-3xl">
+        <div class="flex items-center gap-2">
+          <input type="text" 
+                 id="peerChatInput" 
+                 autocomplete="off"
+                 placeholder="Type your message or offer..." 
+                 class="flex-1 text-xs px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition" />
+          <button type="submit" 
+                  id="peerChatSendBtn" 
+                  class="px-4 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-xs rounded-xl shadow-md shadow-orange-500/25 transition flex items-center gap-1.5 active:scale-95 shrink-0 cursor-pointer">
+            <span>Send</span>
+            <i class="fa-solid fa-paper-plane text-xs"></i>
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
   <!-- ================= MAKE AN OFFER MODAL (FOR SALE ITEMS) ================= -->
   <div id="makeOfferModal" onclick="if(event.target === this) closeMakeOfferModal();" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-pop my-8 relative">

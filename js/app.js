@@ -1205,115 +1205,316 @@ function handleRequestFormSubmit(e) {
 
 /**
  * =========================================================================
- * MAKE PRICE OFFER SYSTEM (FOR SALE ITEMS)
+ * PEER CHAT & OFFER NEGOTIATION SYSTEM
  * =========================================================================
  */
+let currentChatActiveItemId = null;
+const CHAT_STORAGE_KEY = 'campuskart_chat_messages_v1';
 
-function openMakeOfferModal(itemId) {
-  const item = items.find(i => i.id === itemId);
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .split('&').join('&amp;')
+    .split('<').join('&lt;')
+    .split('>').join('&gt;')
+    .split('"').join('&quot;')
+    .split("'").join('&#039;');
+}
+
+function loadChatMessages(itemId) {
+  try {
+    const raw = localStorage.getItem(`${CHAT_STORAGE_KEY}_${itemId}`);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    console.warn('Error reading chat messages', e);
+  }
+  return null;
+}
+
+function saveChatMessages(itemId, messages) {
+  try {
+    localStorage.setItem(`${CHAT_STORAGE_KEY}_${itemId}`, JSON.stringify(messages));
+  } catch (e) {
+    console.warn('Error saving chat messages', e);
+  }
+}
+
+function openChatModal(itemId) {
+  let item = items.find(i => i.id === itemId);
+  if (!item && items.length > 0) item = items[0];
   if (!item) return;
 
   if (!currentUser) {
-    pendingAuthAction = () => openMakeOfferModal(itemId);
-    openAuthModal('login', `Please sign in with your @nub.ac.bd account to make an offer on ${item.title}.`);
+    pendingAuthAction = () => openChatModal(itemId);
+    closeDetailsModal();
+    openAuthModal('login', `Please sign in with your @nub.ac.bd account to chat with ${item.seller.name}.`);
     return;
   }
 
   if (item.seller.studentId === currentUser.studentId) {
     showToast({
       title: 'Action Not Allowed',
-      message: 'You cannot make an offer on your own listing!',
+      message: 'You cannot message yourself about your own listing!',
       type: 'warning'
     });
     return;
   }
 
-  const modal = document.getElementById('makeOfferModal');
-  const preview = document.getElementById('makeOfferItemPreview');
-  const itemIdInput = document.getElementById('offerItemId');
-  const priceInput = document.getElementById('offerPriceInput');
-  const chipsContainer = document.getElementById('quickOfferChips');
+  currentChatActiveItemId = item.id;
+  closeDetailsModal();
 
+  const modal = document.getElementById('peerChatModal');
   if (!modal) return;
 
-  itemIdInput.value = item.id;
-  const askingPrice = item.price || 500;
-  const defaultOffer = Math.max(10, Math.round(askingPrice * 0.9));
-  if (priceInput) {
-    priceInput.value = defaultOffer;
+  // 1. Populate Seller Profile Header
+  const sellerAvatar = document.getElementById('chatSellerAvatar');
+  const sellerName = document.getElementById('chatSellerName');
+  if (sellerAvatar) {
+    sellerAvatar.src = encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png');
+    sellerAvatar.alt = item.seller.name;
+    sellerAvatar.onerror = function() {
+      this.onerror = null;
+      this.src = getStudentAvatarFallback(item.seller.name);
+    };
+  }
+  if (sellerName) sellerName.textContent = item.seller.name;
+
+  // 2. Populate Item Context Strip
+  const itemThumb = document.getElementById('chatItemThumb');
+  const itemTitle = document.getElementById('chatItemTitle');
+  const itemPrice = document.getElementById('chatItemPrice');
+  const itemCourse = document.getElementById('chatItemCourse');
+  const backToDetailsBtn = document.getElementById('chatBackToDetailsBtn');
+
+  if (itemThumb) {
+    itemThumb.src = item.image;
+    itemThumb.alt = item.title;
+    itemThumb.onerror = function() {
+      this.onerror = null;
+      this.src = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80';
+    };
+  }
+  if (itemTitle) itemTitle.textContent = item.title;
+  if (itemPrice) itemPrice.textContent = item.priceLabel || `৳${item.price || 0}`;
+  if (itemCourse) itemCourse.textContent = item.courseCode || 'General';
+  if (backToDetailsBtn) {
+    backToDetailsBtn.onclick = () => {
+      closeChatModal();
+      openDetailsModal(item.id);
+    };
   }
 
-  if (preview) {
-    preview.innerHTML = `
-      <img src="${item.image}" alt="${item.title}" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200" />
-      <div class="min-w-0 flex-1">
-        <h4 class="text-xs font-bold text-slate-900 truncate">${item.title}</h4>
-        <p class="text-[11px] text-slate-500">Seller: <strong>${item.seller.name}</strong> • ${item.courseCode}</p>
-        <p class="text-xs text-orange-600 font-extrabold">Asking Price: ৳${askingPrice}</p>
-      </div>
-    `;
+  // 3. Configure 3 Preset Quick-Offer Discount Buttons
+  const askingPrice = typeof item.price === 'number' && item.price > 0 ? item.price : 500;
+  const discountPrice = Math.max(10, Math.round(askingPrice * 0.9));
+  const quickOffer10Btn = document.getElementById('quickOffer10Btn');
+  const quickOffer10Label = document.getElementById('quickOffer10Label');
+  const quickOfferExchangeBtn = document.getElementById('quickOfferExchangeBtn');
+  const quickOfferAvailBtn = document.getElementById('quickOfferAvailBtn');
+
+  const sellerFirstName = (item.seller.name || 'Seller').split(' ')[0];
+
+  if (quickOffer10Label) {
+    quickOffer10Label.textContent = `Offer 10% Less (৳${discountPrice})`;
+  }
+  if (quickOffer10Btn) {
+    quickOffer10Btn.onclick = () => {
+      sendChatMessage(`Hi ${sellerFirstName}, would you accept ৳${discountPrice} (10% less)? I can meet you at the campus library today!`);
+    };
+  }
+  if (quickOfferExchangeBtn) {
+    quickOfferExchangeBtn.onclick = () => {
+      sendChatMessage(`Hi! Would you be open to an exchange for other course materials, notes, or lab gear?`);
+    };
+  }
+  if (quickOfferAvailBtn) {
+    quickOfferAvailBtn.onclick = () => {
+      sendChatMessage(`Hi ${sellerFirstName}, is this item still available for pickup at NUB?`);
+    };
   }
 
-  if (chipsContainer) {
-    const offer90 = Math.max(10, Math.round(askingPrice * 0.9));
-    const offer85 = Math.max(10, Math.round(askingPrice * 0.85));
-    const offer80 = Math.max(10, Math.round(askingPrice * 0.8));
-    chipsContainer.innerHTML = `
-      <span class="text-[10px] text-slate-400 font-bold uppercase mr-1">Quick:</span>
-      <button type="button" onclick="setOfferPrice(${offer90})" class="px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-[10px] border border-orange-200 transition">৳${offer90} (-10%)</button>
-      <button type="button" onclick="setOfferPrice(${offer85})" class="px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-[10px] border border-orange-200 transition">৳${offer85} (-15%)</button>
-      <button type="button" onclick="setOfferPrice(${offer80})" class="px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-[10px] border border-orange-200 transition">৳${offer80} (-20%)</button>
-    `;
-  }
+  // 4. Render Message Stream (Initial greeting if empty)
+  renderChatMessages(item);
 
-  closeDetailsModal();
+  // 5. Reset typing indicator and input
+  const typingIndicator = document.getElementById('chatTypingIndicator');
+  if (typingIndicator) typingIndicator.classList.add('hidden');
+  const input = document.getElementById('peerChatInput');
+  if (input) input.value = '';
+
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
+
+  setTimeout(() => {
+    input?.focus();
+  }, 100);
 }
 
-function setOfferPrice(val) {
-  const priceInput = document.getElementById('offerPriceInput');
-  if (priceInput) priceInput.value = val;
+function renderChatMessages(item) {
+  const container = document.getElementById('chatMessagesStream');
+  if (!container || !item) return;
+
+  let messages = loadChatMessages(item.id);
+  if (!messages || messages.length === 0) {
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    messages = [
+      {
+        sender: 'system',
+        text: `Verified student chat started. Meet at designated campus zones (Library or Cafeteria) for safe handover.`,
+        time: nowTime
+      },
+      {
+        sender: 'seller',
+        senderName: item.seller.name,
+        senderAvatar: item.seller.avatar,
+        text: `Hi! Thanks for checking out my ${item.title}. Feel free to make an offer or propose a pickup time on campus!`,
+        time: nowTime
+      }
+    ];
+    saveChatMessages(item.id, messages);
+  }
+
+  container.innerHTML = messages.map(msg => {
+    if (msg.sender === 'system') {
+      return `
+        <div class="text-center my-2">
+          <span class="inline-block px-3 py-1 bg-slate-200/80 text-slate-600 rounded-full text-[10px] font-medium max-w-sm">
+            <i class="fa-solid fa-shield-halved text-indigo-500 mr-1"></i>${msg.text}
+          </span>
+        </div>
+      `;
+    }
+
+    if (msg.sender === 'me') {
+      return `
+        <div class="flex flex-col items-end space-y-1">
+          <div class="chat-bubble-me max-w-[80%] px-3.5 py-2.5 text-xs text-white">
+            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
+          </div>
+          <div class="flex items-center gap-1 text-[10px] text-slate-400 pr-1">
+            <span>${msg.time || 'Just now'}</span>
+            <i class="fa-solid fa-check-double text-emerald-500 text-[9px]" title="Delivered"></i>
+          </div>
+        </div>
+      `;
+    }
+
+    const avatarSrc = encodeURI(msg.senderAvatar || item.seller.avatar || 'assets/MD Nayan Ahmmed.png');
+    const sellerFallback = getStudentAvatarFallback(msg.senderName || item.seller.name || 'Student');
+    return `
+      <div class="flex items-start space-x-2 max-w-[85%]">
+        <div class="w-7 h-7 rounded-full shrink-0 overflow-hidden ring-1 ring-slate-200 mt-0.5">
+          <img src="${avatarSrc}" alt="${msg.senderName || item.seller.name}" class="w-full h-full object-cover rounded-full" onerror="this.onerror=null; this.src='${sellerFallback}';" />
+        </div>
+        <div class="flex flex-col space-y-1">
+          <div class="chat-bubble-seller px-3.5 py-2.5 text-xs text-slate-800">
+            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
+          </div>
+          <span class="text-[10px] text-slate-400 pl-1">${msg.time || 'Just now'}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.scrollTop = container.scrollHeight;
 }
 
-function closeMakeOfferModal() {
-  const modal = document.getElementById('makeOfferModal');
+function sendChatMessage(text) {
+  if (!text || !text.trim() || !currentChatActiveItemId) return;
+  const item = items.find(i => i.id === currentChatActiveItemId);
+  if (!item) return;
+
+  const msgText = text.trim();
+  const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  let messages = loadChatMessages(item.id) || [];
+  messages.push({
+    sender: 'me',
+    senderName: currentUser ? currentUser.name : 'Student',
+    text: msgText,
+    time: nowTime
+  });
+  saveChatMessages(item.id, messages);
+
+  const input = document.getElementById('peerChatInput');
+  if (input) input.value = '';
+
+  renderChatMessages(item);
+
+  // Trigger subtle green toast notification
+  showToast({
+    title: 'Offer sent to seller!',
+    message: `Message sent to ${item.seller.name}!`,
+    type: 'success',
+    icon: 'fa-solid fa-circle-check'
+  });
+
+  // Typing indicator
+  const typingIndicator = document.getElementById('chatTypingIndicator');
+  const typingText = document.getElementById('chatTypingText');
+  if (typingIndicator) {
+    if (typingText) typingText.textContent = `${(item.seller.name || 'Seller').split(' ')[0]} is typing...`;
+    typingIndicator.classList.remove('hidden');
+    const container = document.getElementById('chatMessagesStream');
+    if (container) container.scrollTop = container.scrollHeight;
+  }
+
+  // Simulated auto-reply from seller
+  setTimeout(() => {
+    if (typingIndicator) typingIndicator.classList.add('hidden');
+
+    let replyText = `Sure! Meet me at NUB Library 2nd Floor around 2 PM.`;
+    const lower = msgText.toLowerCase();
+    if (lower.includes('exchange') || lower.includes('trade')) {
+      replyText = `Sounds great! What course books or lab kits do you have for exchange? Meet me at NUB Library 2nd Floor around 2 PM.`;
+    } else if (lower.includes('available')) {
+      replyText = `Yes, it's still available! Meet me at NUB Library 2nd Floor around 2 PM if you want to inspect it.`;
+    } else if (lower.includes('10%') || lower.includes('discount') || lower.includes('accept') || lower.includes('less') || lower.includes('৳')) {
+      replyText = `Sure! Meet me at NUB Library 2nd Floor around 2 PM.`;
+    }
+
+    const replyTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    let updatedMsgs = loadChatMessages(item.id) || [];
+    updatedMsgs.push({
+      sender: 'seller',
+      senderName: item.seller.name,
+      senderAvatar: item.seller.avatar,
+      text: replyText,
+      time: replyTime
+    });
+    saveChatMessages(item.id, updatedMsgs);
+
+    renderChatMessages(item);
+  }, 650);
+}
+
+function handleSendChatMessage() {
+  const input = document.getElementById('peerChatInput');
+  const val = input ? input.value.trim() : '';
+  if (val) {
+    sendChatMessage(val);
+  }
+}
+
+function closeChatModal() {
+  const modal = document.getElementById('peerChatModal');
   if (modal) {
     modal.classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
   }
 }
 
+function openMakeOfferModal(itemId) {
+  openChatModal(itemId);
+}
+
+function closeMakeOfferModal() {
+  closeChatModal();
+}
+
 function handleMakeOfferFormSubmit(e) {
   e.preventDefault();
-  const itemId = document.getElementById('offerItemId')?.value;
-  const item = items.find(i => i.id === itemId);
-  if (!item || !currentUser) return;
-
-  const rawOffer = document.getElementById('offerPriceInput')?.value;
-  const offeredPrice = parseFloat(rawOffer) || 0;
-  const note = document.getElementById('offerNoteInput')?.value.trim();
-
-  item.offers = item.offers || [];
-  item.offers.push({
-    buyerId: currentUser.studentId,
-    buyerName: currentUser.name,
-    buyerEmail: currentUser.email,
-    offeredPrice: offeredPrice,
-    note: note,
-    date: new Date().toISOString()
-  });
-
-  saveItemsToStorage();
-  closeMakeOfferModal();
-
-  showToast({
-    title: 'Offer submitted to seller! 💬',
-    message: `Price offer of ৳${offeredPrice} submitted to ${item.seller.name} for "${item.title}"!`,
-    type: 'success',
-    actionType: 'offer_made',
-    icon: 'fa-solid fa-comment-dollar'
-  });
+  handleSendChatMessage();
 }
 
 /**
@@ -3926,6 +4127,7 @@ function bindEvents() {
     if (e.key === 'Escape' || e.keyCode === 27) {
       closePostModal();
       closeDetailsModal();
+      closeChatModal();
       closeAuthModal();
       closeDashboardModal();
       closeEditListingModal();
@@ -3938,11 +4140,17 @@ function bindEvents() {
   });
 
   document.getElementById('closeDetailsModal')?.addEventListener('click', closeDetailsModal);
+  document.getElementById('closeChatModalBtn')?.addEventListener('click', closeChatModal);
+  document.getElementById('peerChatForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleSendChatMessage();
+  });
 
   // Universal modal backdrop click handler and click isolation for all modal overlays
   const modalConfigs = [
     { id: 'postItemModal', closeFn: closePostModal },
     { id: 'itemDetailsModal', closeFn: closeDetailsModal },
+    { id: 'peerChatModal', closeFn: closeChatModal },
     { id: 'authModal', closeFn: closeAuthModal },
     { id: 'dashboardModal', closeFn: closeDashboardModal },
     { id: 'editListingModal', closeFn: closeEditListingModal },
@@ -4621,24 +4829,8 @@ function handleDetailsChatOfferAction(itemId) {
     return;
   }
 
-  if (item.transaction === 'Sell') {
-    closeDetailsModal();
-    openMakeOfferModal(itemId);
-  } else {
-    // Focus the direct in-modal chat input
-    const chatInput = document.getElementById('studentChatInput');
-    if (chatInput) {
-      chatInput.focus();
-      chatInput.classList.add('ring-2', 'ring-amber-400');
-      setTimeout(() => chatInput.classList.remove('ring-2', 'ring-amber-400'), 1500);
-      showToast({
-        title: 'Direct Chat Ready',
-        message: `Type your message below to negotiate or arrange pickup with ${item.seller.name}!`,
-        type: 'info',
-        icon: 'fa-solid fa-comments'
-      });
-    }
-  }
+  // Opens the peer messaging and negotiation modal
+  openChatModal(item.id);
 }
 
 /**
@@ -5044,13 +5236,11 @@ function openDetailsModal(itemId) {
       return;
     }
 
-    showToast({
-      title: 'Message Sent Successfully',
-      message: `Message sent from ${currentUser.email} to ${item.seller.name}!`,
-      type: 'success',
-      icon: 'fa-solid fa-paper-plane'
-    });
-    setTimeout(closeDetailsModal, 1200);
+    closeDetailsModal();
+    openChatModal(item.id);
+    setTimeout(() => {
+      sendChatMessage(val);
+    }, 150);
   });
 
   modal.classList.remove('hidden');
@@ -5415,6 +5605,13 @@ if (typeof window !== 'undefined') {
   window.closePostModal = closePostModal;
   window.openDetailsModal = openDetailsModal;
   window.closeDetailsModal = closeDetailsModal;
+  window.openChatModal = openChatModal;
+  window.closeChatModal = closeChatModal;
+  window.handleDetailsChatOfferAction = handleDetailsChatOfferAction;
+  window.handleSendChatMessage = handleSendChatMessage;
+  window.sendChatMessage = sendChatMessage;
+  window.openMakeOfferModal = openChatModal;
+  window.closeMakeOfferModal = closeChatModal;
   window.openAuthModal = openAuthModal;
   window.closeAuthModal = closeAuthModal;
   window.handleLogout = handleLogout;
