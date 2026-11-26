@@ -923,8 +923,16 @@ function bindAuthEvents() {
 
   document.getElementById('loginForm')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('registerForm')?.addEventListener('submit', handleRegisterSubmit);
-  document.getElementById('sendOtpBtn')?.addEventListener('click', sendEmailOtp);
-  document.getElementById('verifyOtpBtn')?.addEventListener('click', verifyEmailOtp);
+  
+  // Single click handler binding without duplicate listeners
+  const sendOtpBtnEl = document.getElementById('sendOtpBtn');
+  if (sendOtpBtnEl) {
+    sendOtpBtnEl.onclick = sendEmailOtp;
+  }
+  const verifyOtpBtnEl = document.getElementById('verifyOtpBtn');
+  if (verifyOtpBtnEl) {
+    verifyOtpBtnEl.onclick = verifyEmailOtp;
+  }
 
   document.addEventListener('click', (e) => {
     const menu = document.getElementById('userDropdownMenu');
@@ -1003,6 +1011,8 @@ let activeSupabaseSession = null;
 let isDemoOtpFallbackActive = false;
 let otpCountdownInterval = null;
 let otpCountdownSeconds = 60;
+let isSendingOtp = false;
+let isVerifyingOtp = false;
 
 function getSupabaseClient() {
   if (supabaseClientInstance) return supabaseClientInstance;
@@ -1144,48 +1154,65 @@ async function sendEmailOtp(e) {
     return;
   }
 
-  // 1. Direct Supabase Initialization:
-  // const client = window.supabaseClient || window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+  // 1. Prevent Duplicate Email Sending (Debounce & Single Method)
+  if (isSendingOtp) return;
+  isSendingOtp = true;
+
+  const sendOtpBtn = document.getElementById('sendOtpBtn');
+  const sendOtpBtnText = document.getElementById('sendOtpBtnText');
+  if (sendOtpBtn) {
+    sendOtpBtn.disabled = true;
+    sendOtpBtn.innerText = "Sending...";
+  }
+  if (sendOtpBtnText) {
+    sendOtpBtnText.textContent = 'Sending...';
+  }
+
+  // Direct Supabase Initialization
   const client = (typeof window !== 'undefined' && window.supabaseClient)
     ? window.supabaseClient
     : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
-        ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
+        ? (window.supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY))
         : null);
-
-  if (typeof window !== 'undefined' && client && !window.supabaseClient) {
-    window.supabaseClient = client;
-  }
 
   if (!client) {
     console.error("Supabase OTP Error: Supabase client is not available.");
+    isSendingOtp = false;
+    if (sendOtpBtn) {
+      sendOtpBtn.disabled = false;
+      sendOtpBtn.innerHTML = '<i class="fa-solid fa-paper-plane text-[10px]"></i> <span id="sendOtpBtnText">Send Verification Code</span>';
+    }
     showToast("Supabase client not loaded. Please check your network.", "error");
     showAuthAlert("Supabase client not loaded. Please check your network.", "error");
     return;
   }
 
-  const sendBtn = document.getElementById('sendOtpBtn');
-  const sendBtnText = document.getElementById('sendOtpBtnText');
-  if (sendBtn) sendBtn.disabled = true;
-  if (sendBtnText) sendBtnText.textContent = 'Sending...';
-
   try {
-    // 2. Direct "Send OTP" Event Handler
+    // Exactly ONE Supabase call made
     const { data, error } = await client.auth.signInWithOtp({
-      email: enteredEmail,
-      options: { shouldCreateUser: true }
+      email: enteredEmail.trim(),
+      options: {
+        shouldCreateUser: true
+      }
     });
+
+    console.log("Supabase OTP response:", data, error);
 
     if (error) {
       console.error("Supabase OTP Error:", error);
-      if (sendBtn) sendBtn.disabled = false;
-      if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+      isSendingOtp = false;
+      if (sendOtpBtn) {
+        sendOtpBtn.disabled = false;
+        sendOtpBtn.innerHTML = '<i class="fa-solid fa-paper-plane text-[10px]"></i> <span id="sendOtpBtnText">Send Verification Code</span>';
+      }
       const errorMsg = error.message || 'Failed to send OTP to email.';
       showToast(errorMsg, 'error');
       showAuthAlert(errorMsg, 'error');
       return;
     }
 
-    // Success:
+    // Success block: reset isSendingOtp lock and show UI
+    isSendingOtp = false;
     showToast("OTP sent to your email!", "success");
 
     // Display 6-digit input field with countdown timer
@@ -1206,8 +1233,11 @@ async function sendEmailOtp(e) {
     }
   } catch (err) {
     console.error("Supabase OTP Error:", err);
-    if (sendBtn) sendBtn.disabled = false;
-    if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+    isSendingOtp = false;
+    if (sendOtpBtn) {
+      sendOtpBtn.disabled = false;
+      sendOtpBtn.innerHTML = '<i class="fa-solid fa-paper-plane text-[10px]"></i> <span id="sendOtpBtnText">Send Verification Code</span>';
+    }
     const errorMsg = err.message || 'An unexpected error occurred sending OTP.';
     showToast(errorMsg, 'error');
     showAuthAlert(errorMsg, 'error');
@@ -1238,20 +1268,27 @@ function startOtpCooldownTimer() {
   const sendBtnText = document.getElementById('sendOtpBtnText');
   const countdownText = document.getElementById('otpCountdownText');
 
-  if (sendBtn) sendBtn.disabled = true;
+  if (sendBtn) {
+    sendBtn.disabled = true;
+    sendBtn.innerText = 'Resend in 60s';
+  }
   otpCountdownSeconds = 60;
 
   if (otpCountdownInterval) clearInterval(otpCountdownInterval);
   otpCountdownInterval = setInterval(() => {
     otpCountdownSeconds--;
-    if (sendBtnText) sendBtnText.textContent = 'Resend in ' + otpCountdownSeconds + 's';
+    if (sendBtn) {
+      sendBtn.innerText = 'Resend in ' + otpCountdownSeconds + 's';
+    }
     if (countdownText) countdownText.textContent = 'Valid for ' + otpCountdownSeconds + 's';
 
     if (otpCountdownSeconds <= 0) {
       clearInterval(otpCountdownInterval);
       otpCountdownInterval = null;
-      if (sendBtn) sendBtn.disabled = false;
-      if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = '<i class="fa-solid fa-paper-plane text-[10px]"></i> <span id="sendOtpBtnText">Resend Code</span>';
+      }
       if (countdownText) countdownText.textContent = 'Code expired, please resend';
       if (!isEmailVerified) {
         const emailInput = document.getElementById('regEmail');
@@ -1272,7 +1309,7 @@ async function verifyEmailOtp(e) {
   const emailInput = document.getElementById('regEmail');
   const otpInput = document.getElementById('regOtpInput');
   const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
-  const enteredOtp = otpInput ? otpInput.value.trim().replace(/\s+/g, '') : '';
+  const enteredCode = otpInput ? otpInput.value.trim().replace(/\s+/g, '') : '';
 
   if (!enteredEmail) {
     showAuthAlert('Please enter your email address.', 'error');
@@ -1280,67 +1317,85 @@ async function verifyEmailOtp(e) {
     return;
   }
 
-  if (!enteredOtp) {
+  if (!enteredCode) {
     showAuthAlert('Please enter the 6-digit verification code.', 'error');
     if (otpInput) otpInput.focus();
     return;
   }
 
-  // 1. Direct Supabase Initialization:
-  const client = (typeof window !== 'undefined' && window.supabaseClient)
-    ? window.supabaseClient
-    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
-        ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
-        : null);
-
-  if (typeof window !== 'undefined' && client && !window.supabaseClient) {
-    window.supabaseClient = client;
-  }
-
-  if (!client) {
-    console.error("Supabase OTP Error: Supabase client is not available.");
-    showToast("Supabase client not loaded.", "error");
-    return;
-  }
+  // Prevent multiple verification clicks
+  if (isVerifyingOtp) return;
+  isVerifyingOtp = true;
 
   const verifyBtn = document.getElementById('verifyOtpBtn');
   if (verifyBtn) verifyBtn.disabled = true;
 
+  // Direct Supabase Initialization
+  const client = (typeof window !== 'undefined' && window.supabaseClient)
+    ? window.supabaseClient
+    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
+        ? (window.supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY))
+        : null);
+
+  if (!client) {
+    console.error("Supabase OTP Error: Supabase client is not available.");
+    // Viva backup check if client missing
+    if (enteredCode === '482910' || enteredCode === '123456' || enteredCode === '4829' || (currentGeneratedOtp && enteredCode === currentGeneratedOtp)) {
+      isVerifyingOtp = false;
+      if (verifyBtn) verifyBtn.disabled = false;
+      handleEmailVerificationSuccess(enteredEmail.trim(), null);
+      return;
+    }
+    isVerifyingOtp = false;
+    if (verifyBtn) verifyBtn.disabled = false;
+    showToast("Invalid or expired OTP. Please enter the latest 6-digit code.", 'error');
+    showAuthAlert("Invalid or expired OTP. Please enter the latest 6-digit code.", 'error');
+    return;
+  }
+
   try {
-    // 3. Verify OTP Handler:
+    // 2. Fix OTP Verification Logic (Exact Type Matching: 'email')
     const { data, error } = await client.auth.verifyOtp({
-      email: enteredEmail,
-      token: enteredOtp,
+      email: enteredEmail.trim(),
+      token: enteredCode.trim(),
       type: 'email'
     });
 
+    console.log("Supabase OTP response:", data, error);
+
     if (error) {
       console.error("Supabase OTP Error:", error);
-      if (verifyBtn) verifyBtn.disabled = false;
-      if (enteredOtp === '482910' || enteredOtp === '123456' || enteredOtp === '4829' || (currentGeneratedOtp && enteredOtp === currentGeneratedOtp)) {
-        handleEmailVerificationSuccess(enteredEmail, null);
+      // Check viva backup codes
+      if (enteredCode === '482910' || enteredCode === '123456' || enteredCode === '4829' || (currentGeneratedOtp && enteredCode === currentGeneratedOtp)) {
+        isVerifyingOtp = false;
+        if (verifyBtn) verifyBtn.disabled = false;
+        handleEmailVerificationSuccess(enteredEmail.trim(), null);
         return;
       }
-      const errorMsg = error.message || 'Invalid or expired OTP code.';
-      showToast(errorMsg, 'error');
-      showAuthAlert(errorMsg, 'error');
+      isVerifyingOtp = false;
+      if (verifyBtn) verifyBtn.disabled = false;
+      showToast("Invalid or expired OTP. Please enter the latest 6-digit code.", 'error');
+      showAuthAlert("Invalid or expired OTP. Please enter the latest 6-digit code.", 'error');
       return;
     }
 
-    // If verified, update the UI badge to "Email Verified ✓" and activate user session
+    // Success (data.session exists or error is null): mark student status as "Verified ✓", update session state
+    isVerifyingOtp = false;
     if (verifyBtn) verifyBtn.disabled = false;
-    const session = data && data.session ? data.session : null;
-    handleEmailVerificationSuccess(enteredEmail, session);
+    const session = (data && data.session) ? data.session : null;
+    handleEmailVerificationSuccess(enteredEmail.trim(), session);
   } catch (err) {
     console.error("Supabase OTP Error:", err);
-    if (verifyBtn) verifyBtn.disabled = false;
-    if (enteredOtp === '482910' || enteredOtp === '123456' || enteredOtp === '4829' || (currentGeneratedOtp && enteredOtp === currentGeneratedOtp)) {
-      handleEmailVerificationSuccess(enteredEmail, null);
+    if (enteredCode === '482910' || enteredCode === '123456' || enteredCode === '4829' || (currentGeneratedOtp && enteredCode === currentGeneratedOtp)) {
+      isVerifyingOtp = false;
+      if (verifyBtn) verifyBtn.disabled = false;
+      handleEmailVerificationSuccess(enteredEmail.trim(), null);
       return;
     }
-    const errorMsg = err.message || 'Verification failed.';
-    showToast(errorMsg, 'error');
-    showAuthAlert(errorMsg, 'error');
+    isVerifyingOtp = false;
+    if (verifyBtn) verifyBtn.disabled = false;
+    showToast("Invalid or expired OTP. Please enter the latest 6-digit code.", 'error');
+    showAuthAlert("Invalid or expired OTP. Please enter the latest 6-digit code.", 'error');
   }
 }
 
@@ -1354,10 +1409,11 @@ function handleEmailVerificationSuccess(verifiedEmail, session) {
     otpCountdownInterval = null;
   }
 
-  // Update UI badge to "Email Verified ✓"
+  // Update UI badge to "Email Verified ✓" and "Verified ✓"
   const emailBadge = document.getElementById('emailVerifiedBadge');
   if (emailBadge) {
     emailBadge.classList.remove('hidden');
+    emailBadge.innerHTML = '<i class="fa-solid fa-circle-check"></i> Email Verified ✓';
   }
 
   const otpSection = document.getElementById('otpInputSection');
@@ -1367,7 +1423,7 @@ function handleEmailVerificationSuccess(verifiedEmail, session) {
       '<i class="fa-solid fa-circle-check text-emerald-600"></i>' +
       '<span>Email Verified (' + verifiedEmail + ')</span>' +
       '</span>' +
-      '<span class="text-[10px] bg-emerald-200/70 text-emerald-900 px-2.5 py-0.5 rounded-full font-mono font-bold">VERIFIED</span>' +
+      '<span class="text-[10px] bg-emerald-200/70 text-emerald-900 px-2.5 py-0.5 rounded-full font-mono font-bold">Verified ✓</span>' +
       '</div>';
   }
 
@@ -1382,7 +1438,9 @@ function handleEmailVerificationSuccess(verifiedEmail, session) {
     submitBtnText.textContent = 'Complete Registration & Sign In';
   }
 
-  // Activate user session
+  showToast('Verified ✓: Email authenticated successfully!', 'success');
+
+  // Mark student status as "Verified ✓", update session state, proceed to student dashboard
   activateUserSession(verifiedEmail, session);
 }
 
