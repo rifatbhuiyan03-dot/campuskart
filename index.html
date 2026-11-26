@@ -1511,83 +1511,87 @@
           </div>
         </div>
 
-        <!-- STEP 2: MANDATORY PHONE NUMBER OTP VERIFICATION & OPTIONAL EMAIL -->
-        <div class="p-3 bg-gradient-to-r from-amber-50/70 to-orange-50/70 rounded-2xl border border-amber-200/90 space-y-2.5">
+        <!-- STEP 2: MANDATORY EMAIL OTP VERIFICATION (SUPABASE AUTH) -->
+        <div class="p-3.5 bg-gradient-to-r from-blue-50/80 to-indigo-50/80 rounded-2xl border border-indigo-200/90 space-y-2.5">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
-              <i class="fa-solid fa-mobile-screen-button text-orange-600"></i>
-              <span>Step 2: Phone Verification (Mandatory)</span> <span class="text-rose-500">*</span>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-950 flex items-center gap-1.5">
+              <i class="fa-solid fa-envelope-circle-check text-indigo-600"></i>
+              <span>Step 2: Email Verification (Mandatory)</span> <span class="text-rose-500">*</span>
             </span>
-            <span id="phoneVerifiedBadge" class="hidden text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1">
-              <i class="fa-solid fa-circle-check"></i> Phone Verified ✓
-            </span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[9px] font-bold text-emerald-800 bg-emerald-100/90 border border-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <i class="fa-solid fa-bolt text-[9px] text-emerald-600"></i> Supabase Auth
+              </span>
+              <span id="emailVerifiedBadge" class="hidden text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <i class="fa-solid fa-circle-check"></i> Email Verified ✓
+              </span>
+            </div>
           </div>
 
-          <!-- Phone Input + Send OTP Button -->
+          <!-- Mandatory Email Input + Send Verification Code Button -->
           <div>
-            <label for="regPhone" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Phone Number <span class="text-rose-500">* (Mandatory)</span>
+            <label for="regEmail" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+              University or Personal Email <span class="text-rose-500">* (Mandatory)</span>
             </label>
             <div class="flex gap-2">
               <div class="relative flex-1">
-                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500 text-xs font-bold">
-                  +880
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <i class="fa-solid fa-envelope text-xs"></i>
                 </span>
-                <input type="tel" 
-                       id="regPhone" 
+                <input type="email" 
+                       id="regEmail" 
                        required 
-                       maxlength="11" 
-                       placeholder="17XXXXXXXX" 
-                       class="w-full text-xs font-medium pl-14 pr-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 transition" />
+                       placeholder="e.g. yourname@nub.ac.bd or personal email" 
+                       class="w-full text-xs font-medium pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
               </div>
               <button type="button" 
                       id="sendOtpBtn" 
-                      onclick="sendPhoneOtp()" 
-                      class="px-3.5 py-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95">
+                      onclick="sendEmailOtp()" 
+                      class="px-3.5 py-2 bg-gradient-to-r from-blue-700 to-indigo-600 hover:from-blue-800 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95">
                 <i class="fa-solid fa-paper-plane text-[10px]"></i>
-                <span id="sendOtpBtnText">Send OTP Code</span>
+                <span id="sendOtpBtnText">Send Verification Code</span>
               </button>
             </div>
           </div>
 
-          <!-- OTP Input & Verification Row -->
+          <!-- 6-Digit Email OTP Input & Verification Row -->
           <div id="otpInputSection" class="hidden pt-1 space-y-1.5">
             <div class="flex items-center justify-between text-[11px]">
-              <span class="font-bold text-slate-700">Enter 4-Digit OTP Code:</span>
-              <span id="otpCountdownText" class="text-orange-700 font-semibold font-mono text-[10px]">Valid for 60s</span>
+              <span class="font-bold text-slate-700">Enter 6-Digit Email Verification Code:</span>
+              <span id="otpCountdownText" class="text-indigo-700 font-semibold font-mono text-[10px]">Valid for 60s</span>
             </div>
             <div class="flex gap-2">
               <div class="relative flex-1">
                 <input type="text" 
                        id="regOtpInput" 
-                       maxlength="4" 
-                       placeholder="••••" 
-                       class="otp-digit-input w-full text-center text-sm font-bold tracking-[0.4em] py-2 bg-white border border-orange-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 transition" />
+                       maxlength="8" 
+                       placeholder="••••••" 
+                       class="otp-digit-input w-full text-center text-sm font-bold tracking-[0.35em] py-2 bg-white border border-indigo-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
               </div>
               <button type="button" 
                       id="verifyOtpBtn" 
-                      onclick="verifyPhoneOtp()" 
+                      onclick="verifyEmailOtp()" 
                       class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95">
                 <i class="fa-solid fa-check text-xs"></i>
                 <span>Verify Code</span>
               </button>
             </div>
-            <p class="text-[10px] text-slate-500 italic">Check the green toast notification for your 4-digit demo code.</p>
+            <p class="text-[10px] text-slate-500 italic">Please check your inbox or spam folder for the verification code.</p>
           </div>
 
-          <!-- Optional University Email Field -->
-          <div class="pt-1 border-t border-amber-200/60">
+          <!-- Phone Number Field (Optional contact) -->
+          <div class="pt-1 border-t border-indigo-100">
             <div class="flex items-center justify-between mb-0.5">
-              <label for="regEmail" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                University Email <span class="text-slate-400 font-normal lowercase">(optional)</span>
+              <label for="regPhone" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                Mobile Number <span class="text-slate-400 font-normal lowercase">(optional contact)</span>
               </label>
-              <span class="text-[9px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
-                @nub.ac.bd
+              <span class="text-[9px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200">
+                +880
               </span>
             </div>
-            <input type="email" 
-                   id="regEmail" 
-                   placeholder="studentname@nub.ac.bd (optional)" 
+            <input type="tel" 
+                   id="regPhone" 
+                   placeholder="017XXXXXXXX (optional)" 
                    class="w-full text-xs px-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
           </div>
         </div>
@@ -1643,13 +1647,13 @@
           </label>
         </div>
 
-        <!-- Submit Button (Disabled until Phone OTP is verified) -->
+        <!-- Submit Button (Disabled until Email OTP is verified) -->
         <button type="submit" 
                 id="submitRegBtn" 
                 disabled
                 class="w-full py-2.5 bg-gradient-to-r from-blue-700 to-indigo-600 hover:from-blue-800 hover:to-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-600/30 transition flex items-center justify-center space-x-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:from-blue-700 disabled:hover:to-indigo-600">
           <i class="fa-solid fa-user-check text-xs"></i>
-          <span id="submitRegBtnText">Complete Registration (Verify Phone First)</span>
+          <span id="submitRegBtnText">Complete Registration (Verify Email First)</span>
         </button>
       </form>
 
