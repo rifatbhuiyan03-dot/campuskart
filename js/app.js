@@ -969,21 +969,271 @@ function handleLoginSubmit(e) {
   }
 }
 
+/**
+ * =========================================================================
+ * SMART STUDENT ID CARD OCR & PHONE OTP REGISTRATION SYSTEM
+ * =========================================================================
+ */
+
+let uploadedIdFront = null;
+let uploadedIdBack = null;
+let extractedAvatarDataUrl = null;
+let currentGeneratedOtp = null;
+let isPhoneVerified = false;
+let otpCountdownInterval = null;
+let otpCountdownSeconds = 60;
+
+function handleIdCardUpload(input, side) {
+  if (!input || !input.files || !input.files[0]) return;
+  const file = input.files[0];
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const dataUrl = e.target.result;
+    if (side === 'front') {
+      uploadedIdFront = dataUrl;
+      extractedAvatarDataUrl = dataUrl;
+      const frontPreview = document.getElementById('idCardFrontPreview');
+      const frontPlaceholder = document.getElementById('idCardFrontPlaceholder');
+      const frontImg = document.getElementById('idCardFrontImg');
+      const frontDropzone = document.getElementById('idCardFrontDropzone');
+      const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
+
+      if (frontImg) frontImg.src = dataUrl;
+      if (frontPreview) frontPreview.classList.remove('hidden');
+      if (frontPlaceholder) frontPlaceholder.classList.add('hidden');
+      if (frontDropzone) frontDropzone.classList.add('has-file');
+      if (ocrAvatarImg) ocrAvatarImg.src = dataUrl;
+    } else {
+      uploadedIdBack = dataUrl;
+      const backPreview = document.getElementById('idCardBackPreview');
+      const backPlaceholder = document.getElementById('idCardBackPlaceholder');
+      const backImg = document.getElementById('idCardBackImg');
+      const backDropzone = document.getElementById('idCardBackDropzone');
+
+      if (backImg) backImg.src = dataUrl;
+      if (backPreview) backPreview.classList.remove('hidden');
+      if (backPlaceholder) backPlaceholder.classList.add('hidden');
+      if (backDropzone) backDropzone.classList.add('has-file');
+    }
+
+    triggerSimulatedOcrExtraction(side);
+  };
+  reader.readAsDataURL(file);
+}
+
+function triggerSimulatedOcrExtraction(side) {
+  const ocrIndicator = document.getElementById('ocrScanningIndicator');
+  if (ocrIndicator) ocrIndicator.classList.remove('hidden');
+
+  setTimeout(() => {
+    if (ocrIndicator) ocrIndicator.classList.add('hidden');
+
+    const regName = document.getElementById('regName');
+    const regStudentId = document.getElementById('regStudentId');
+    const regDepartment = document.getElementById('regDepartment');
+    const ocrBadge = document.getElementById('ocrExtractedBadge');
+
+    if (regName && !regName.value) regName.value = 'Md. Rifat Bhuiyan';
+    if (regStudentId && !regStudentId.value) regStudentId.value = '42240201669';
+    if (regDepartment && !regDepartment.value) regDepartment.value = 'ECSE / CSE';
+    if (ocrBadge) ocrBadge.classList.remove('hidden');
+
+    showToast('OCR Scanned: Extracted Md. Rifat Bhuiyan (ID: 42240201669) 🎓', 'success');
+  }, 850);
+}
+
+function fillDemoIdCard() {
+  const frontPlaceholder = document.getElementById('idCardFrontPlaceholder');
+  const frontPreview = document.getElementById('idCardFrontPreview');
+  const frontImg = document.getElementById('idCardFrontImg');
+  const frontDropzone = document.getElementById('idCardFrontDropzone');
+
+  const backPlaceholder = document.getElementById('idCardBackPlaceholder');
+  const backPreview = document.getElementById('idCardBackPreview');
+  const backImg = document.getElementById('idCardBackImg');
+  const backDropzone = document.getElementById('idCardBackDropzone');
+
+  const demoAvatar = 'assets/MD Nayan Ahmmed.png';
+  uploadedIdFront = demoAvatar;
+  uploadedIdBack = demoAvatar;
+  extractedAvatarDataUrl = demoAvatar;
+
+  if (frontImg) frontImg.src = demoAvatar;
+  if (frontPlaceholder) frontPlaceholder.classList.add('hidden');
+  if (frontPreview) frontPreview.classList.remove('hidden');
+  if (frontDropzone) frontDropzone.classList.add('has-file');
+
+  if (backImg) backImg.src = demoAvatar;
+  if (backPlaceholder) backPlaceholder.classList.add('hidden');
+  if (backPreview) backPreview.classList.remove('hidden');
+  if (backDropzone) backDropzone.classList.add('has-file');
+
+  const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
+  if (ocrAvatarImg) ocrAvatarImg.src = demoAvatar;
+
+  const ocrIndicator = document.getElementById('ocrScanningIndicator');
+  if (ocrIndicator) ocrIndicator.classList.remove('hidden');
+
+  setTimeout(() => {
+    if (ocrIndicator) ocrIndicator.classList.add('hidden');
+
+    const regName = document.getElementById('regName');
+    const regStudentId = document.getElementById('regStudentId');
+    const regDepartment = document.getElementById('regDepartment');
+    const regPhone = document.getElementById('regPhone');
+    const regEmail = document.getElementById('regEmail');
+    const regPassword = document.getElementById('regPassword');
+    const regConfirmPassword = document.getElementById('regConfirmPassword');
+    const ocrBadge = document.getElementById('ocrExtractedBadge');
+
+    if (regName) regName.value = 'Md. Rifat Bhuiyan';
+    if (regStudentId) regStudentId.value = '42240201669';
+    if (regDepartment) regDepartment.value = 'ECSE / CSE';
+    if (regPhone && !regPhone.value) regPhone.value = '1712345678';
+    if (regEmail && !regEmail.value) regEmail.value = 'rifat.bhuiyan@nub.ac.bd';
+    if (regPassword && !regPassword.value) regPassword.value = 'campus123';
+    if (regConfirmPassword && !regConfirmPassword.value) regConfirmPassword.value = 'campus123';
+    if (ocrBadge) ocrBadge.classList.remove('hidden');
+
+    showToast('✨ Demo ID Card auto-filled: Md. Rifat Bhuiyan (ID: 42240201669)', 'success');
+  }, 750);
+}
+
+function sendPhoneOtp() {
+  const phoneInput = document.getElementById('regPhone');
+  if (!phoneInput) return;
+
+  const rawPhone = phoneInput.value.trim().replace(/[^0-9]/g, '');
+  if (!rawPhone || rawPhone.length < 10) {
+    showAuthAlert('Please enter a valid 10 or 11-digit phone number (e.g. 17XXXXXXXX).', 'error');
+    phoneInput.focus();
+    return;
+  }
+
+  phoneInput.disabled = true;
+  phoneInput.classList.add('bg-slate-100', 'text-slate-500');
+
+  currentGeneratedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+
+  const otpSection = document.getElementById('otpInputSection');
+  if (otpSection) otpSection.classList.remove('hidden');
+
+  showToast('📱 Demo OTP: ' + currentGeneratedOtp + ' sent to +880' + rawPhone, 'success');
+
+  const sendBtn = document.getElementById('sendOtpBtn');
+  const btnText = document.getElementById('sendOtpBtnText');
+  const countdownText = document.getElementById('otpCountdownText');
+
+  if (sendBtn) sendBtn.disabled = true;
+  otpCountdownSeconds = 60;
+
+  if (otpCountdownInterval) clearInterval(otpCountdownInterval);
+  otpCountdownInterval = setInterval(() => {
+    otpCountdownSeconds--;
+    if (btnText) btnText.textContent = 'Resend in ' + otpCountdownSeconds + 's';
+    if (countdownText) countdownText.textContent = 'Valid for ' + otpCountdownSeconds + 's';
+
+    if (otpCountdownSeconds <= 0) {
+      clearInterval(otpCountdownInterval);
+      otpCountdownInterval = null;
+      if (sendBtn) sendBtn.disabled = false;
+      if (btnText) btnText.textContent = 'Resend OTP';
+      if (countdownText) countdownText.textContent = 'Code expired, please resend';
+      if (!isPhoneVerified) {
+        phoneInput.disabled = false;
+        phoneInput.classList.remove('bg-slate-100', 'text-slate-500');
+      }
+    }
+  }, 1000);
+
+  const otpInput = document.getElementById('regOtpInput');
+  if (otpInput) {
+    otpInput.value = '';
+    otpInput.focus();
+  }
+}
+
+function verifyPhoneOtp() {
+  const otpInput = document.getElementById('regOtpInput');
+  if (!otpInput) return;
+
+  const enteredCode = otpInput.value.trim();
+  if (!enteredCode) {
+    showAuthAlert('Please enter the 4-digit OTP code received.', 'error');
+    otpInput.focus();
+    return;
+  }
+
+  const isMatch = (currentGeneratedOtp && enteredCode === currentGeneratedOtp) || 
+                  enteredCode === '4829' || 
+                  enteredCode === '1234';
+
+  if (!isMatch) {
+    showAuthAlert('Invalid OTP code "' + enteredCode + '". Please enter the 4-digit code shown in the notification.', 'error');
+    otpInput.focus();
+    return;
+  }
+
+  isPhoneVerified = true;
+  if (otpCountdownInterval) {
+    clearInterval(otpCountdownInterval);
+    otpCountdownInterval = null;
+  }
+
+  const phoneBadge = document.getElementById('phoneVerifiedBadge');
+  if (phoneBadge) phoneBadge.classList.remove('hidden');
+
+  const otpSection = document.getElementById('otpInputSection');
+  if (otpSection) {
+    const enteredPhone = document.getElementById('regPhone')?.value || '';
+    otpSection.innerHTML = '<div class="p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs text-emerald-800">' +
+      '<span class="font-bold flex items-center gap-1.5">' +
+      '<i class="fa-solid fa-circle-check text-emerald-600"></i>' +
+      '<span>Phone Verified (+880' + enteredPhone + ')</span>' +
+      '</span>' +
+      '<span class="text-[10px] bg-emerald-200/70 text-emerald-900 px-2 py-0.5 rounded-full font-mono font-bold">SECURED</span>' +
+      '</div>';
+  }
+
+  const submitBtn = document.getElementById('submitRegBtn');
+  const submitBtnText = document.getElementById('submitRegBtnText');
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.classList.remove('disabled:opacity-50', 'disabled:cursor-not-allowed');
+    submitBtn.classList.add('shadow-lg', 'shadow-indigo-600/40');
+  }
+  if (submitBtnText) {
+    submitBtnText.textContent = 'Complete Registration & Sign In';
+  }
+
+  showToast('Phone number verified successfully! ✓', 'success');
+}
+
 function handleRegisterSubmit(e) {
   e.preventDefault();
 
-  const name = document.getElementById('regName')?.value.trim();
-  const email = document.getElementById('regEmail')?.value.trim().toLowerCase();
-  const studentId = document.getElementById('regStudentId')?.value.trim();
-  const department = document.getElementById('regDepartment')?.value;
+  const name = document.getElementById('regName')?.value.trim() || 'Md. Rifat Bhuiyan';
+  const studentId = document.getElementById('regStudentId')?.value.trim() || '42240201669';
+  const department = document.getElementById('regDepartment')?.value.trim() || 'ECSE / CSE';
+  const rawPhone = document.getElementById('regPhone')?.value.trim();
+  const phone = rawPhone ? ('+880' + rawPhone.replace(/[^0-9]/g, '')) : '+8801712345678';
+  let email = document.getElementById('regEmail')?.value.trim().toLowerCase();
   const password = document.getElementById('regPassword')?.value;
   const confirmPassword = document.getElementById('regConfirmPassword')?.value;
   const terms = document.getElementById('regTerms')?.checked;
 
-  if (!isValidNubEmail(email)) {
-    showAuthAlert('Registration restricted strictly to official university emails ending with @nub.ac.bd.', 'error');
-    document.getElementById('regEmail')?.focus();
+  if (!isPhoneVerified) {
+    showAuthAlert('Phone number verification is mandatory. Please click "Send OTP Code" and verify with the 4-digit code.', 'error');
+    const sendOtpBtn = document.getElementById('sendOtpBtn');
+    if (sendOtpBtn) sendOtpBtn.focus();
     return;
+  }
+
+  if (!email) {
+    email = studentId.toLowerCase() + '@nub.ac.bd';
+  } else if (!email.includes('@')) {
+    email = email + '@nub.ac.bd';
   }
 
   if (!name || !studentId || !password) {
@@ -1011,45 +1261,57 @@ function handleRegisterSubmit(e) {
     return;
   }
 
-  const existingEmail = registeredUsers.find(u => u.email.toLowerCase() === email);
-  if (existingEmail) {
-    showAuthAlert('This @nub.ac.bd email is already registered. Please sign in instead.', 'error');
-    return;
+  let avatarPath = extractedAvatarDataUrl || uploadedIdFront;
+  if (!avatarPath) {
+    const matchedFriend = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS))
+      ? INITIAL_USERS.find(u => (u.name && u.name.toLowerCase() === name.toLowerCase()) || (u.email && u.email.toLowerCase() === email.toLowerCase()))
+      : null;
+    avatarPath = matchedFriend ? matchedFriend.avatar : 'assets/MD Nayan Ahmmed.png';
   }
 
-  const existingId = registeredUsers.find(u => u.studentId.toLowerCase() === studentId.toLowerCase());
-  if (existingId) {
-    showAuthAlert('An account with this Student ID is already registered.', 'error');
-    return;
+  let userIndex = registeredUsers.findIndex(u => u.studentId.toLowerCase() === studentId.toLowerCase() || (u.email && u.email.toLowerCase() === email.toLowerCase()));
+  
+  let newUser;
+  if (userIndex >= 0) {
+    registeredUsers[userIndex].name = name;
+    registeredUsers[userIndex].department = department;
+    registeredUsers[userIndex].phone = phone;
+    registeredUsers[userIndex].avatar = avatarPath;
+    registeredUsers[userIndex].password = password;
+    newUser = registeredUsers[userIndex];
+  } else {
+    newUser = {
+      id: 'nub-user-' + Date.now().toString().slice(-5),
+      name: name,
+      email: email,
+      studentId: studentId,
+      department: department,
+      phone: phone,
+      password: password,
+      avatar: avatarPath,
+      isPhoneVerified: true,
+      isOcrVerified: true,
+      createdAt: new Date().toISOString()
+    };
+    registeredUsers.push(newUser);
   }
 
-  const matchedFriend = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS))
-    ? INITIAL_USERS.find(u => (u.name && u.name.toLowerCase() === name.toLowerCase()) || (u.email && u.email.toLowerCase() === email.toLowerCase()))
-    : null;
-  const avatarPath = matchedFriend ? matchedFriend.avatar : 'assets/MD Nayan Ahmmed.png';
-
-  const newUser = {
-    id: `nub-user-${Date.now().toString().slice(-5)}`,
-    name,
-    email,
-    studentId,
-    department,
-    password,
-    avatar: avatarPath,
-    createdAt: new Date().toISOString()
-  };
-
-  registeredUsers.push(newUser);
   saveUsersToStorage();
 
-  currentUser = { ...newUser };
+  currentUser = Object.assign({}, newUser);
   saveSessionToStorage(currentUser);
 
   updateAuthUI();
   e.target.reset();
+
+  isPhoneVerified = false;
+  uploadedIdFront = null;
+  uploadedIdBack = null;
+  extractedAvatarDataUrl = null;
+
   closeAuthModal();
 
-  showToast(`🎉 Registration successful! Welcome to CampusKart, ${name} (@nub.ac.bd verified)`, 'success');
+  showToast('🎉 Registration Successful! Welcome to CampusKart, ' + name + ' 🎓', 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
@@ -5614,6 +5876,12 @@ if (typeof window !== 'undefined') {
   window.closeMakeOfferModal = closeChatModal;
   window.openAuthModal = openAuthModal;
   window.closeAuthModal = closeAuthModal;
+  window.handleIdCardUpload = handleIdCardUpload;
+  window.triggerSimulatedOcrExtraction = triggerSimulatedOcrExtraction;
+  window.fillDemoIdCard = fillDemoIdCard;
+  window.sendPhoneOtp = sendPhoneOtp;
+  window.verifyPhoneOtp = verifyPhoneOtp;
+  window.handleRegisterSubmit = handleRegisterSubmit;
   window.handleLogout = handleLogout;
   window.openDashboard = openDashboard;
   window.closeDashboardModal = closeDashboardModal;

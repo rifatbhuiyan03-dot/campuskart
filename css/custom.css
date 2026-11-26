@@ -462,6 +462,7 @@ html.dark #mobileMenu {
 #editListingModal,
 #requestModal,
 #makeOfferModal,
+#peerChatModal,
 #approvalModal,
 #reviewModal {
   z-index: 2000 !important;
@@ -843,7 +844,79 @@ html, body {
   }
 }
 
+/* ==========================================================================
+   PEER CHAT & OFFER NEGOTIATION STYLES
+   ========================================================================== */
+.chat-bubble-me {
+  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+  color: #ffffff;
+  border-radius: 1.25rem 1.25rem 0.25rem 1.25rem;
+  box-shadow: 0 4px 6px -1px rgba(234, 88, 12, 0.2);
+}
 
+.chat-bubble-seller {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+  border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
 
+/* ==========================================================================
+   SMART STUDENT ID OCR & PHONE OTP VERIFICATION STYLES
+   ========================================================================== */
+.ocr-scanner-box {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
 
+.ocr-scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #3b82f6, #6366f1, #3b82f6, transparent);
+  box-shadow: 0 0 14px 3px rgba(99, 102, 241, 0.85);
+  animation: ocrScanMotion 1.5s ease-in-out infinite alternate;
+  z-index: 20;
+}
+
+@keyframes ocrScanMotion {
+  0% {
+    top: 5%;
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    top: 95%;
+    opacity: 0.8;
+  }
+}
+
+.id-card-dropzone {
+  border: 2px dashed #cbd5e1;
+  background-color: #f8fafc;
+  transition: all 0.2s ease-in-out;
+  cursor: pointer;
+}
+
+.id-card-dropzone:hover,
+.id-card-dropzone.dragover {
+  border-color: #6366f1;
+  background-color: #eef2ff;
+}
+
+.id-card-dropzone.has-file {
+  border-style: solid;
+  border-color: #10b981;
+  background-color: #f0fdf4;
+}
+
+.otp-digit-input {
+  letter-spacing: 0.35em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
 
