@@ -79,6 +79,7 @@ function initSupabaseClient() {
           autoRefreshToken: false
         }
       });
+      window.supabaseClient = supabaseClient;
       supabaseBackendState.isConfigured = true;
       console.log('✅ Supabase client initialized with cloud URL:', url);
       return supabaseClient;
@@ -469,6 +470,8 @@ const SupabaseService = {
 
 // Initialize on script load
 if (typeof window !== 'undefined') {
+  window.DEFAULT_SUPABASE_URL = DEFAULT_SUPABASE_URL;
+  window.DEFAULT_SUPABASE_ANON_KEY = DEFAULT_SUPABASE_ANON_KEY;
   window.SupabaseService = SupabaseService;
   window.initSupabaseClient = initSupabaseClient;
   window.isSupabaseConfigured = isSupabaseConfigured;
@@ -479,5 +482,6 @@ if (typeof window !== 'undefined') {
   // Try initializing if library already loaded
   if (typeof window.supabase !== 'undefined') {
     initSupabaseClient();
+    window.supabaseClient = supabaseClient;
   }
 }

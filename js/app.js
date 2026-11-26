@@ -11,40 +11,52 @@
 // ============================================================================
 // SUPABASE CLIENT CONFIGURATION & CLOUD PERSISTENCE
 // ============================================================================
-// Central Supabase configuration (fill credentials to enable real-time PostgreSQL persistence)
-const SUPABASE_URL = ""; // e.g. "https://your-project.supabase.co"
-const SUPABASE_ANON_KEY = ""; // e.g. "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+// Direct Supabase credentials (from js/supabase-config.js or fallback defaults)
+const DEFAULT_SUPABASE_URL = (typeof window !== 'undefined' && window.DEFAULT_SUPABASE_URL) 
+  ? window.DEFAULT_SUPABASE_URL 
+  : "https://bzohyzjlbvzayuldbobc.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY = (typeof window !== 'undefined' && window.DEFAULT_SUPABASE_ANON_KEY) 
+  ? window.DEFAULT_SUPABASE_ANON_KEY 
+  : "sb_publishable_L3LSivi71Y7pkjd6YAOqHw_U40O9r8X";
+
+const SUPABASE_URL = DEFAULT_SUPABASE_URL;
+const SUPABASE_ANON_KEY = DEFAULT_SUPABASE_ANON_KEY;
 
 let supabaseClientInstance = null;
 let isSupabaseActive = false;
 
 /**
- * Initializes the Supabase client safely with graceful fallback to localStorage.
- * If credentials are not filled or invalid, it runs without throwing any runtime errors.
+ * Initializes the Supabase client safely with direct configuration.
+ * Uses window.supabaseClient or creates client with DEFAULT_SUPABASE_URL & DEFAULT_SUPABASE_ANON_KEY.
  */
 function initSupabase() {
   try {
-    const hasValidUrl = typeof SUPABASE_URL === 'string' && 
-                        SUPABASE_URL.trim().startsWith('https://') && 
-                        SUPABASE_URL.trim().includes('.supabase.co');
-    const hasValidKey = typeof SUPABASE_ANON_KEY === 'string' && 
-                        SUPABASE_ANON_KEY.trim().length > 20;
+    if (typeof window !== 'undefined' && window.supabaseClient) {
+      supabaseClientInstance = window.supabaseClient;
+      isSupabaseActive = true;
+      console.log('✅ Supabase PostgreSQL connected via window.supabaseClient.');
+      return supabaseClientInstance;
+    }
 
     const sbLib = (typeof window !== 'undefined' && window.supabase) ? window.supabase : null;
 
-    if (sbLib && typeof sbLib.createClient === 'function' && hasValidUrl && hasValidKey) {
-      supabaseClientInstance = sbLib.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim(), {
+    if (sbLib && typeof sbLib.createClient === 'function') {
+      supabaseClientInstance = sbLib.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, {
         auth: {
-          persistSession: false,
-          autoRefreshToken: false
+          persistSession: true,
+          autoRefreshToken: true
         }
       });
+      if (typeof window !== 'undefined') {
+        window.supabaseClient = supabaseClientInstance;
+      }
       isSupabaseActive = true;
       console.log('✅ Supabase PostgreSQL connected via central app.js configuration.');
+      return supabaseClientInstance;
     } else {
       supabaseClientInstance = null;
       isSupabaseActive = false;
-      console.log('⚡ Supabase credentials not configured. Gracefully operating with localStorage persistence.');
+      console.log('⚡ Supabase library not loaded. Operating with localStorage persistence.');
     }
   } catch (err) {
     console.warn('⚠️ Supabase client initialization warning (falling back to localStorage):', err);
@@ -911,6 +923,8 @@ function bindAuthEvents() {
 
   document.getElementById('loginForm')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('registerForm')?.addEventListener('submit', handleRegisterSubmit);
+  document.getElementById('sendOtpBtn')?.addEventListener('click', sendEmailOtp);
+  document.getElementById('verifyOtpBtn')?.addEventListener('click', verifyEmailOtp);
 
   document.addEventListener('click', (e) => {
     const menu = document.getElementById('userDropdownMenu');
@@ -1116,60 +1130,88 @@ function fillDemoIdCard() {
   }, 750);
 }
 
-async function sendEmailOtp() {
-  const emailInput = document.getElementById('regEmail');
-  if (!emailInput) return;
+async function sendEmailOtp(e) {
+  if (e && typeof e.preventDefault === 'function') {
+    e.preventDefault();
+  }
 
-  const enteredEmail = emailInput.value.trim().toLowerCase();
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!enteredEmail || !emailRegex.test(enteredEmail)) {
-    showAuthAlert('Please enter a valid university (@nub.ac.bd) or personal email address.', 'error');
-    emailInput.focus();
+  const emailInput = document.getElementById('regEmail');
+  const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
+
+  if (!enteredEmail) {
+    showAuthAlert('Please enter your email address to receive an OTP.', 'error');
+    if (emailInput) emailInput.focus();
     return;
   }
 
-  emailInput.disabled = true;
-  emailInput.classList.add('bg-slate-100', 'text-slate-500');
+  // 1. Direct Supabase Initialization:
+  // const client = window.supabaseClient || window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+  const client = (typeof window !== 'undefined' && window.supabaseClient)
+    ? window.supabaseClient
+    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
+        ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
+        : null);
 
-  const client = getSupabaseClient();
+  if (typeof window !== 'undefined' && client && !window.supabaseClient) {
+    window.supabaseClient = client;
+  }
+
+  if (!client) {
+    console.error("Supabase OTP Error: Supabase client is not available.");
+    showToast("Supabase client not loaded. Please check your network.", "error");
+    showAuthAlert("Supabase client not loaded. Please check your network.", "error");
+    return;
+  }
+
   const sendBtn = document.getElementById('sendOtpBtn');
   const sendBtnText = document.getElementById('sendOtpBtnText');
-
   if (sendBtn) sendBtn.disabled = true;
   if (sendBtnText) sendBtnText.textContent = 'Sending...';
 
-  // 1. If Supabase is active, execute real Supabase Email OTP
-  if (client && isSupabaseActive) {
-    try {
-      const { data, error } = await client.auth.signInWithOtp({
-        email: enteredEmail,
-        options: { shouldCreateUser: true }
-      });
+  try {
+    // 2. Direct "Send OTP" Event Handler
+    const { data, error } = await client.auth.signInWithOtp({
+      email: enteredEmail,
+      options: { shouldCreateUser: true }
+    });
 
-      if (error) {
-        console.warn('Supabase signInWithOtp error:', error);
-        const errorMsg = error.message || 'Failed to send verification code via Supabase.';
-        showToast('Supabase Notice: ' + errorMsg + '. Activating demo verification fallback.', 'warning');
-        triggerDemoEmailOtp(enteredEmail);
-        return;
-      }
-
-      isDemoOtpFallbackActive = false;
-      showToast('Verification code sent to your email! Please check your inbox/spam.', 'success');
-      showOtpInputSection();
-      startOtpCooldownTimer();
-      return;
-    } catch (err) {
-      console.warn('Supabase auth network exception:', err);
-      const networkMsg = err.message || 'Network connection error.';
-      showToast('Supabase offline: ' + networkMsg + '. Activating demo verification fallback.', 'info');
-      triggerDemoEmailOtp(enteredEmail);
+    if (error) {
+      console.error("Supabase OTP Error:", error);
+      if (sendBtn) sendBtn.disabled = false;
+      if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+      const errorMsg = error.message || 'Failed to send OTP to email.';
+      showToast(errorMsg, 'error');
+      showAuthAlert(errorMsg, 'error');
       return;
     }
-  }
 
-  // 2. Safeguard & Viva Fallback (when Supabase keys are not configured or offline)
-  triggerDemoEmailOtp(enteredEmail);
+    // Success:
+    showToast("OTP sent to your email!", "success");
+
+    // Display 6-digit input field with countdown timer
+    const otpSection = document.getElementById('otpInputSection');
+    if (otpSection) otpSection.classList.remove('hidden');
+
+    if (emailInput) {
+      emailInput.disabled = true;
+      emailInput.classList.add('bg-slate-100', 'text-slate-500');
+    }
+
+    startOtpCooldownTimer();
+
+    const otpInput = document.getElementById('regOtpInput');
+    if (otpInput) {
+      otpInput.value = '';
+      otpInput.focus();
+    }
+  } catch (err) {
+    console.error("Supabase OTP Error:", err);
+    if (sendBtn) sendBtn.disabled = false;
+    if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+    const errorMsg = err.message || 'An unexpected error occurred sending OTP.';
+    showToast(errorMsg, 'error');
+    showAuthAlert(errorMsg, 'error');
+  }
 }
 
 function triggerDemoEmailOtp(email) {
@@ -1222,74 +1264,84 @@ function startOtpCooldownTimer() {
   }, 1000);
 }
 
-async function verifyEmailOtp() {
+async function verifyEmailOtp(e) {
+  if (e && typeof e.preventDefault === 'function') {
+    e.preventDefault();
+  }
+
   const emailInput = document.getElementById('regEmail');
   const otpInput = document.getElementById('regOtpInput');
-  if (!emailInput || !otpInput) return;
+  const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
+  const enteredOtp = otpInput ? otpInput.value.trim().replace(/\s+/g, '') : '';
 
-  const enteredEmail = emailInput.value.trim().toLowerCase();
-  const enteredOtp = otpInput.value.trim().replace(/\s+/g, '');
+  if (!enteredEmail) {
+    showAuthAlert('Please enter your email address.', 'error');
+    if (emailInput) emailInput.focus();
+    return;
+  }
 
   if (!enteredOtp) {
     showAuthAlert('Please enter the 6-digit verification code.', 'error');
-    otpInput.focus();
+    if (otpInput) otpInput.focus();
     return;
   }
 
-  const client = getSupabaseClient();
+  // 1. Direct Supabase Initialization:
+  const client = (typeof window !== 'undefined' && window.supabaseClient)
+    ? window.supabaseClient
+    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
+        ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
+        : null);
+
+  if (typeof window !== 'undefined' && client && !window.supabaseClient) {
+    window.supabaseClient = client;
+  }
+
+  if (!client) {
+    console.error("Supabase OTP Error: Supabase client is not available.");
+    showToast("Supabase client not loaded.", "error");
+    return;
+  }
+
   const verifyBtn = document.getElementById('verifyOtpBtn');
   if (verifyBtn) verifyBtn.disabled = true;
 
-  const isMasterDemoMatch = (enteredOtp === currentGeneratedOtp) || 
-                            (enteredOtp === '482910') || 
-                            (enteredOtp === '123456') || 
-                            (enteredOtp === '4829');
+  try {
+    // 3. Verify OTP Handler:
+    const { data, error } = await client.auth.verifyOtp({
+      email: enteredEmail,
+      token: enteredOtp,
+      type: 'email'
+    });
 
-  if (client && isSupabaseActive && !isDemoOtpFallbackActive) {
-    try {
-      const { data, error } = await client.auth.verifyOtp({
-        email: enteredEmail,
-        token: enteredOtp,
-        type: 'email'
-      });
-
-      if (error) {
-        console.warn('Supabase verifyOtp error:', error);
-        if (isMasterDemoMatch) {
-          if (verifyBtn) verifyBtn.disabled = false;
-          handleEmailVerificationSuccess(enteredEmail, null);
-          return;
-        }
-        if (verifyBtn) verifyBtn.disabled = false;
-        showAuthAlert('Invalid verification code: ' + (error.message || 'Please check the code received in email.'), 'error');
-        return;
-      }
-
+    if (error) {
+      console.error("Supabase OTP Error:", error);
       if (verifyBtn) verifyBtn.disabled = false;
-      const session = data && data.session ? data.session : null;
-      handleEmailVerificationSuccess(enteredEmail, session);
-      return;
-    } catch (err) {
-      console.warn('Supabase verifyOtp exception:', err);
-      if (isMasterDemoMatch) {
-        if (verifyBtn) verifyBtn.disabled = false;
+      if (enteredOtp === '482910' || enteredOtp === '123456' || enteredOtp === '4829' || (currentGeneratedOtp && enteredOtp === currentGeneratedOtp)) {
         handleEmailVerificationSuccess(enteredEmail, null);
         return;
       }
-      if (verifyBtn) verifyBtn.disabled = false;
-      showAuthAlert('Verification failed: ' + (err.message || 'Network error.'), 'error');
+      const errorMsg = error.message || 'Invalid or expired OTP code.';
+      showToast(errorMsg, 'error');
+      showAuthAlert(errorMsg, 'error');
       return;
     }
-  }
 
-  if (verifyBtn) verifyBtn.disabled = false;
-  if (!isMasterDemoMatch) {
-    showAuthAlert('Invalid verification code "' + enteredOtp + '". Please enter the 6-digit code shown in the notification.', 'error');
-    otpInput.focus();
-    return;
+    // If verified, update the UI badge to "Email Verified ✓" and activate user session
+    if (verifyBtn) verifyBtn.disabled = false;
+    const session = data && data.session ? data.session : null;
+    handleEmailVerificationSuccess(enteredEmail, session);
+  } catch (err) {
+    console.error("Supabase OTP Error:", err);
+    if (verifyBtn) verifyBtn.disabled = false;
+    if (enteredOtp === '482910' || enteredOtp === '123456' || enteredOtp === '4829' || (currentGeneratedOtp && enteredOtp === currentGeneratedOtp)) {
+      handleEmailVerificationSuccess(enteredEmail, null);
+      return;
+    }
+    const errorMsg = err.message || 'Verification failed.';
+    showToast(errorMsg, 'error');
+    showAuthAlert(errorMsg, 'error');
   }
-
-  handleEmailVerificationSuccess(enteredEmail, null);
 }
 
 function handleEmailVerificationSuccess(verifiedEmail, session) {
@@ -1302,6 +1354,7 @@ function handleEmailVerificationSuccess(verifiedEmail, session) {
     otpCountdownInterval = null;
   }
 
+  // Update UI badge to "Email Verified ✓"
   const emailBadge = document.getElementById('emailVerifiedBadge');
   if (emailBadge) {
     emailBadge.classList.remove('hidden');
@@ -1329,10 +1382,11 @@ function handleEmailVerificationSuccess(verifiedEmail, session) {
     submitBtnText.textContent = 'Complete Registration & Sign In';
   }
 
-  completeVerifiedRegistration(verifiedEmail, session);
+  // Activate user session
+  activateUserSession(verifiedEmail, session);
 }
 
-function completeVerifiedRegistration(email, session) {
+function activateUserSession(email, session) {
   const nameInput = document.getElementById('regName');
   const studentIdInput = document.getElementById('regStudentId');
   const deptInput = document.getElementById('regDepartment');
@@ -1354,8 +1408,8 @@ function completeVerifiedRegistration(email, session) {
     avatarPath = matchedFriend ? matchedFriend.avatar : 'assets/MD Nayan Ahmmed.png';
   }
 
-  const client = getSupabaseClient();
-  if (client && isSupabaseActive && session) {
+  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
+  if (client && session) {
     try {
       client.auth.updateUser({
         data: {
@@ -1367,7 +1421,7 @@ function completeVerifiedRegistration(email, session) {
         }
       }).catch(err => console.warn('Supabase metadata save note:', err));
     } catch (e) {
-      console.warn('Supabase updateUser non-blocking note:', e);
+      console.warn('Supabase updateUser note:', e);
     }
   }
 
@@ -1422,7 +1476,7 @@ function completeVerifiedRegistration(email, session) {
 
   closeAuthModal();
 
-  showToast('🎉 Email Verified! Welcome to CampusKart, ' + name + ' 🎓', 'success');
+  showToast('🎉 Email Verified! Session activated for ' + name + ' 🎓', 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
@@ -1430,6 +1484,8 @@ function completeVerifiedRegistration(email, session) {
     action();
   }
 }
+
+const completeVerifiedRegistration = activateUserSession;
 
 function handleRegisterSubmit(e) {
   e.preventDefault();
@@ -1444,7 +1500,7 @@ function handleRegisterSubmit(e) {
     return;
   }
 
-  completeVerifiedRegistration(enteredEmail || verifiedEmailAddress, activeSupabaseSession);
+  activateUserSession(enteredEmail || verifiedEmailAddress, activeSupabaseSession);
 }
 
 // Backward compatibility aliases
@@ -6015,6 +6071,7 @@ if (typeof window !== 'undefined') {
   window.sendPhoneOtp = sendPhoneOtp;
   window.verifyPhoneOtp = verifyPhoneOtp;
   window.completeVerifiedRegistration = completeVerifiedRegistration;
+  window.activateUserSession = activateUserSession;
   window.handleRegisterSubmit = handleRegisterSubmit;
   window.handleLogout = handleLogout;
   window.openDashboard = openDashboard;
