@@ -218,9 +218,16 @@ const CSE_DEMO_ITEMS = [
 let currentDemoItemIndex = 0;
 let currentUploadedImageDataUrl = null;
 
-// Initialize application on DOM loaded
-document.addEventListener('DOMContentLoaded', () => {
-  // 1. Core synchronous data initialization with immediate fallback to INITIAL_ITEMS
+// Robust, non-blocking boot procedure for CampusKart
+function bootCampusKart() {
+  // 1. Safe live campus clock runs first & independently so header clock never hangs at "--:--:--"
+  try {
+    startCampusClock();
+  } catch (e) {
+    console.warn('Safe campus clock initialization notice:', e);
+  }
+
+  // 2. Core synchronous data initialization with immediate fallback to INITIAL_ITEMS
   try {
     loadAuthData();
   } catch (e) {
@@ -245,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 2. Immediate synchronous rendering of items grid & hero carousel
+  // 3. Immediate synchronous rendering of items grid & hero carousel
   try {
     populateDropdowns();
   } catch (e) {
@@ -264,20 +271,20 @@ document.addEventListener('DOMContentLoaded', () => {
     console.warn('initHeroCarousel notice:', e);
   }
 
-  // 3. Safe live campus clock and countdown timers
+  // 4. Safe live campus countdown timers with try/catch inside interval callback
   try {
-    startCampusClock();
-  } catch (e) {
-    console.warn('Safe campus clock initialization notice:', e);
-  }
-
-  try {
-    setInterval(updateBorrowedCountdowns, 1000);
+    setInterval(() => {
+      try {
+        updateBorrowedCountdowns();
+      } catch (err) {
+        console.warn('Borrowed countdowns error:', err);
+      }
+    }, 1000);
   } catch (e) {
     console.warn('updateBorrowedCountdowns notice:', e);
   }
 
-  // 4. UI and event binding
+  // 5. UI and event binding
   try {
     initUI();
     setupImageUploadAndPreview();
@@ -292,14 +299,23 @@ document.addEventListener('DOMContentLoaded', () => {
     console.warn('UI setup notice:', e);
   }
 
-  // 5. Supabase non-blocking background initialization & listings fetch (never blocks rendering)
+  // 6. Supabase non-blocking background initialization & listings fetch (never blocks rendering)
   try {
     initSupabase();
     loadItems();
   } catch (e) {
     console.warn('Supabase init notice:', e);
   }
-});
+}
+
+// Global safe boot: runs on DOMContentLoaded or immediately if DOM is already ready
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootCampusKart);
+  } else {
+    bootCampusKart();
+  }
+}
 
 /**
  * =========================================================================
@@ -740,14 +756,28 @@ let campusClockInterval = null;
 
 /**
  * Initializes and starts the live campus clock ticking every second.
- * Safely handles DOM elements and avoids duplicate intervals.
+ * Runs independently inside its own setInterval wrapped in try/catch,
+ * so the header clock never hangs at "--:--:--".
  */
 function startCampusClock() {
-  updateCampusClock();
+  try {
+    updateCampusClock();
+  } catch (e) {
+    console.warn('Initial updateCampusClock notice:', e);
+  }
+
   if (campusClockInterval) {
     clearInterval(campusClockInterval);
   }
-  campusClockInterval = setInterval(updateCampusClock, 1000);
+
+  campusClockInterval = setInterval(() => {
+    try {
+      updateCampusClock();
+    } catch (err) {
+      console.warn('Campus clock tick safely skipped:', err);
+    }
+  }, 1000);
+
   return campusClockInterval;
 }
 
@@ -763,6 +793,11 @@ if (typeof window !== 'undefined') {
   window.startClock = startCampusClock;
   window.initClock = startCampusClock;
 }
+
+// Immediate independent clock tick on script evaluation
+try {
+  startCampusClock();
+} catch (e) {}
 
 /**
  * =========================================================================
@@ -993,7 +1028,7 @@ function bindAuthEvents() {
 
 function togglePasswordVisibility(inputId, btn) {
   const input = document.getElementById(inputId);
-  if (!input) return;
+  if (!input || !btn) return;
   const icon = btn.querySelector('i');
   if (input.type === 'password') {
     input.type = 'text';
@@ -1745,7 +1780,7 @@ function openRequestModal(itemId) {
     return;
   }
 
-  if (item.seller.studentId === currentUser.studentId) {
+  if (item.seller?.studentId === currentUser.studentId) {
     showToast('You own this listing! You cannot request your own item.', 'warning');
     return;
   }
@@ -1911,7 +1946,7 @@ function openChatModal(itemId) {
     return;
   }
 
-  if (item.seller.studentId === currentUser.studentId) {
+  if (item.seller?.studentId === currentUser.studentId) {
     showToast({
       title: 'Action Not Allowed',
       message: 'You cannot message yourself about your own listing!',
@@ -1930,14 +1965,16 @@ function openChatModal(itemId) {
   const sellerAvatar = document.getElementById('chatSellerAvatar');
   const sellerName = document.getElementById('chatSellerName');
   if (sellerAvatar) {
-    sellerAvatar.src = encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png');
-    sellerAvatar.alt = item.seller.name;
+    const sAvatar = (item.seller && item.seller.avatar) || 'assets/MD Nayan Ahmmed.png';
+    const sName = (item.seller && item.seller.name) || 'Seller';
+    sellerAvatar.src = encodeURI(sAvatar);
+    sellerAvatar.alt = sName;
     sellerAvatar.onerror = function() {
       this.onerror = null;
-      this.src = getStudentAvatarFallback(item.seller.name);
+      this.src = getStudentAvatarFallback(sName);
     };
   }
-  if (sellerName) sellerName.textContent = item.seller.name;
+  if (sellerName) sellerName.textContent = (item.seller && item.seller.name) || 'NUB Student';
 
   // 2. Populate Item Context Strip
   const itemThumb = document.getElementById('chatItemThumb');
@@ -2025,8 +2062,8 @@ function renderChatMessages(item) {
       },
       {
         sender: 'seller',
-        senderName: item.seller.name,
-        senderAvatar: item.seller.avatar,
+        senderName: (item.seller && item.seller.name) || 'Seller',
+        senderAvatar: (item.seller && item.seller.avatar) || 'assets/MD Nayan Ahmmed.png',
         text: `Hi! Thanks for checking out my ${item.title}. Feel free to make an offer or propose a pickup time on campus!`,
         time: nowTime
       }
@@ -2059,12 +2096,12 @@ function renderChatMessages(item) {
       `;
     }
 
-    const avatarSrc = encodeURI(msg.senderAvatar || item.seller.avatar || 'assets/MD Nayan Ahmmed.png');
-    const sellerFallback = getStudentAvatarFallback(msg.senderName || item.seller.name || 'Student');
+    const avatarSrc = encodeURI(msg.senderAvatar || (item.seller && item.seller.avatar) || 'assets/MD Nayan Ahmmed.png');
+    const sellerFallback = getStudentAvatarFallback(msg.senderName || (item.seller && item.seller.name) || 'Student');
     return `
       <div class="flex items-start space-x-2 max-w-[85%]">
         <div class="w-7 h-7 rounded-full shrink-0 overflow-hidden ring-1 ring-slate-200 mt-0.5">
-          <img src="${avatarSrc}" alt="${msg.senderName || item.seller.name}" class="w-full h-full object-cover rounded-full" onerror="this.onerror=null; this.src='${sellerFallback}';" />
+          <img src="${avatarSrc}" alt="${msg.senderName || (item.seller && item.seller.name) || 'Seller'}" class="w-full h-full object-cover rounded-full" onerror="this.onerror=null; this.src='${sellerFallback}';" />
         </div>
         <div class="flex flex-col space-y-1">
           <div class="chat-bubble-seller px-3.5 py-2.5 text-xs text-slate-800">
@@ -2104,7 +2141,7 @@ function sendChatMessage(text) {
   // Trigger subtle green toast notification
   showToast({
     title: 'Offer sent to seller!',
-    message: `Message sent to ${item.seller.name}!`,
+    message: `Message sent to ${(item.seller && item.seller.name) || 'Seller'}!`,
     type: 'success',
     icon: 'fa-solid fa-circle-check'
   });
@@ -2113,7 +2150,7 @@ function sendChatMessage(text) {
   const typingIndicator = document.getElementById('chatTypingIndicator');
   const typingText = document.getElementById('chatTypingText');
   if (typingIndicator) {
-    if (typingText) typingText.textContent = `${(item.seller.name || 'Seller').split(' ')[0]} is typing...`;
+    if (typingText) typingText.textContent = `${((item.seller && item.seller.name) || 'Seller').split(' ')[0]} is typing...`;
     typingIndicator.classList.remove('hidden');
     const container = document.getElementById('chatMessagesStream');
     if (container) container.scrollTop = container.scrollHeight;
@@ -2137,8 +2174,8 @@ function sendChatMessage(text) {
     let updatedMsgs = loadChatMessages(item.id) || [];
     updatedMsgs.push({
       sender: 'seller',
-      senderName: item.seller.name,
-      senderAvatar: item.seller.avatar,
+      senderName: (item.seller && item.seller.name) || 'Seller',
+      senderAvatar: (item.seller && item.seller.avatar) || 'assets/MD Nayan Ahmmed.png',
       text: replyText,
       time: replyTime
     });
@@ -2369,10 +2406,10 @@ function openReviewModal(itemId) {
 
   if (!modal) return;
 
-  reviewSellerId.value = item.seller.studentId;
-  reviewItemId.value = item.id;
+  if (reviewSellerId) reviewSellerId.value = item.seller?.studentId || '';
+  if (reviewItemId) reviewItemId.value = item.id;
 
-  targetSub.textContent = `Rate ${item.seller.name} for "${item.title}"`;
+  if (targetSub) targetSub.textContent = `Rate ${item.seller?.name || 'Seller'} for "${item.title || 'item'}"`;
   setStarRating(5);
 
   modal.classList.remove('hidden');
@@ -2458,7 +2495,8 @@ function handleReviewFormSubmit(e) {
 
   // Update on all items owned by this seller
   items.forEach(it => {
-    if (it.seller.studentId === sellerId) {
+    if (it && it.seller?.studentId === sellerId) {
+      it.seller = it.seller || {};
       it.seller.rating = formattedAvg;
       it.seller.reviewsCount = sellerReviews.length;
     }
@@ -2469,7 +2507,7 @@ function handleReviewFormSubmit(e) {
   renderItems();
   renderDashboard();
 
-  showToast(`⭐ Thank you! Your ${rating}-star review for ${item.seller.name} has been published.`, 'success');
+  showToast(`⭐ Thank you! Your ${rating}-star review for ${item.seller?.name || 'Seller'} has been published.`, 'success');
 }
 
 /**
@@ -2592,7 +2630,7 @@ function filterDashListings(status) {
 function renderDashboard() {
   if (!currentUser) return;
 
-  const myListings = items.filter(it => it.seller.studentId === currentUser.studentId);
+  const myListings = items.filter(it => it && it.seller?.studentId === currentUser.studentId);
   const myBorrows = items.filter(it => 
     (it.borrowDetails && it.borrowDetails.borrowerId === currentUser.studentId) ||
     (it.activeRequest && it.activeRequest.requesterId === currentUser.studentId)
@@ -2676,7 +2714,7 @@ function renderDashboard() {
 
 function renderDashboardListingsPanel() {
   if (!currentUser) return;
-  const myListings = items.filter(it => it.seller.studentId === currentUser.studentId);
+  const myListings = items.filter(it => it && it.seller?.studentId === currentUser.studentId);
   const container = document.getElementById('dashListingsContainer');
   const summaryText = document.getElementById('dashListingsSummaryText');
 
@@ -2846,7 +2884,7 @@ function handleToggleSold(itemId) {
   const item = items.find(i => i.id === itemId);
   if (!item || !currentUser) return;
 
-  if (item.seller.studentId !== currentUser.studentId) {
+  if (item.seller?.studentId !== currentUser.studentId) {
     showToast('You can only modify your own listings.', 'warning');
     return;
   }
@@ -2885,7 +2923,7 @@ function handleDeleteListing(itemId) {
   const item = items.find(i => i.id === itemId);
   if (!item || !currentUser) return;
 
-  if (item.seller.studentId !== currentUser.studentId) {
+  if (item.seller?.studentId !== currentUser.studentId) {
     showToast('You can only delete your own listings.', 'warning');
     return;
   }
@@ -3456,15 +3494,16 @@ function renderDashboardReviewsPanel() {
 }
 
 function updateNotificationBadges() {
+  const navBadge = document.getElementById('navRequestsBadge');
+  const menuBadge = document.getElementById('menuRequestBadge');
+
   if (!currentUser) {
-    const navBadge = document.getElementById('navRequestsBadge');
     if (navBadge) navBadge.classList.add('hidden');
+    if (menuBadge) menuBadge.classList.add('hidden');
     return;
   }
 
-  const pendingRequests = items.filter(it => it.seller.studentId === currentUser.studentId && it.status === 'Requested');
-  const navBadge = document.getElementById('navRequestsBadge');
-  const menuBadge = document.getElementById('menuRequestBadge');
+  const pendingRequests = items.filter(it => it && it.seller?.studentId === currentUser?.studentId && it.status === 'Requested');
 
   if (navBadge) {
     if (pendingRequests.length > 0) {
@@ -3545,9 +3584,9 @@ function bindStateMachineEvents() {
   document.getElementById('reviewForm')?.addEventListener('submit', handleReviewFormSubmit);
 
   // Star selector clicks
-  document.querySelectorAll('.star-rating-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      const val = parseInt(e.currentTarget.getAttribute('data-val') || 5);
+  document.querySelectorAll('.star-rating-btn')?.forEach(btn => {
+    btn?.addEventListener('click', (e) => {
+      const val = parseInt(e.currentTarget?.getAttribute('data-val') || 5);
       setStarRating(val);
     });
   });
@@ -3897,12 +3936,26 @@ function normalizeDbItem(dbItem) {
 }
 
 /**
- * Safe Database Fetching with Instant Fallback
- * Attempts to fetch listings from Supabase 'items' table.
- * If Supabase is unavailable, table not found, RLS error, network error, or empty data,
- * gracefully falls back to default mock items from js/data.js.
+ * Non-blocking Item Fetching with Default Fallback
+ * Attempts to fetch listings from Supabase 'items' table with timeout protection.
+ * If Supabase query fails, times out, or returns an error/empty array:
+ *  - Immediately catches the error without breaking execution.
+ *  - Falls back to the local demo data array (from js/data.js or DEFAULT_ITEMS).
+ *  - Calls renderItems(fallbackItems) immediately so product cards appear on the UI.
  */
 async function loadItems() {
+  const fallbackItems = getFallbackMockItems();
+
+  // If items is currently empty, immediately render fallback items so product cards appear right away
+  if (!items || !Array.isArray(items) || items.length === 0) {
+    items = fallbackItems;
+    try {
+      renderItems(fallbackItems);
+    } catch (e) {
+      console.warn('Immediate fallback render notice:', e);
+    }
+  }
+
   const client = (typeof window !== 'undefined' && window.supabaseClient)
     ? window.supabaseClient
     : (supabaseClientInstance || (typeof getSupabaseClient === 'function' ? getSupabaseClient() : null) || (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
@@ -3913,36 +3966,47 @@ async function loadItems() {
 
   try {
     if (client && typeof client.from === 'function') {
-      const { data, error } = await client.from('items').select('*');
+      // 3000ms timeout guard to prevent UI hanging when network/Supabase is unreachable
+      const queryPromise = client.from('items').select('*');
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Supabase items fetch timed out after 3000ms')), 3000)
+      );
+
+      const res = await Promise.race([queryPromise, timeoutPromise]);
+      const { data, error } = res || {};
 
       if (error || !data || !Array.isArray(data) || data.length === 0) {
-        console.warn("Supabase items table unavailable or empty. Falling back to default mock items from js/data.js:", error);
-        fetchedData = getFallbackMockItems();
+        console.warn("Supabase items table unavailable or empty. Falling back to default mock items from js/data.js:", error || 'Empty result');
+        fetchedData = fallbackItems;
       } else {
         console.log("✅ Successfully fetched " + data.length + " listings from Supabase 'items' table.");
         fetchedData = data.map(dbItem => normalizeDbItem(dbItem));
       }
     } else {
       console.warn("Supabase items table unavailable or empty. Falling back to default mock items from js/data.js: Client not initialized");
-      fetchedData = getFallbackMockItems();
+      fetchedData = fallbackItems;
     }
   } catch (err) {
     console.warn("Supabase items table unavailable or empty. Falling back to default mock items from js/data.js:", err);
-    fetchedData = getFallbackMockItems();
+    fetchedData = fallbackItems;
   }
 
   if (Array.isArray(fetchedData) && fetchedData.length > 0) {
     items = fetchedData;
     saveItemsToStorage();
   } else if (!Array.isArray(items) || items.length === 0) {
-    items = getFallbackMockItems();
+    items = fallbackItems;
     saveItemsToStorage();
   }
 
   // Ensure "Loading campus items..." is immediately replaced with product cards
-  renderItems(items);
-  updateCategoryPillsUI();
-  updateQuickCourseChipsUI();
+  try {
+    renderItems(items);
+    updateCategoryPillsUI();
+    updateQuickCourseChipsUI();
+  } catch (e) {
+    console.warn('Render after loadItems notice:', e);
+  }
   return items;
 }
 
@@ -4016,9 +4080,9 @@ function populateDropdowns() {
       `;
     }).join('');
 
-    quickCourseChips.querySelectorAll('.quick-course-chip').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const selected = e.currentTarget.getAttribute('data-course');
+    quickCourseChips.querySelectorAll('.quick-course-chip')?.forEach(btn => {
+      btn?.addEventListener('click', (e) => {
+        const selected = e.currentTarget?.getAttribute('data-course');
         if (selected === 'All Courses' || activeFilters.courseCode === selected) {
           activeFilters.courseCode = 'All Courses';
         } else {
@@ -4034,8 +4098,8 @@ function populateDropdowns() {
 
 function updateQuickCourseChipsUI() {
   const chips = document.querySelectorAll('.quick-course-chip');
-  chips.forEach(chip => {
-    const c = chip.getAttribute('data-course');
+  chips?.forEach(chip => {
+    const c = chip?.getAttribute('data-course');
     if (c === activeFilters.courseCode) {
       chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-indigo-600 text-white border-indigo-600 shadow-sm cursor-pointer';
     } else {
@@ -4071,8 +4135,8 @@ function initUI() {
     presetContainer.innerHTML = PRESET_IMAGES.map((preset, idx) => `
       <button type="button" 
               class="preset-image-btn text-left p-1.5 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/20 transition-all group flex items-center space-x-2 ${idx === 0 ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500' : 'bg-white'}" 
-              data-url="${preset.url}"
-              data-label="${preset.label}"
+              data-url="${preset.url}" 
+              data-label="${preset.label}" 
               data-type="${preset.type || 'Course Material'}">
         <img src="${preset.url}" class="w-8 h-8 rounded-lg object-cover shadow-xs shrink-0" alt="${preset.label}" />
         <div class="min-w-0 flex-1">
@@ -4082,24 +4146,24 @@ function initUI() {
       </button>
     `).join('');
 
-    presetContainer.querySelectorAll('.preset-image-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        presetContainer.querySelectorAll('.preset-image-btn').forEach(b => {
-          b.classList.remove('border-indigo-500', 'bg-indigo-50/40', 'ring-1', 'ring-indigo-500');
-          b.classList.add('border-slate-200', 'bg-white');
+    presetContainer.querySelectorAll('.preset-image-btn')?.forEach(btn => {
+      btn?.addEventListener('click', (e) => {
+        presetContainer.querySelectorAll('.preset-image-btn')?.forEach(b => {
+          b?.classList?.remove('border-indigo-500', 'bg-indigo-50/40', 'ring-1', 'ring-indigo-500');
+          b?.classList?.add('border-slate-200', 'bg-white');
         });
         const current = e.currentTarget;
-        current.classList.add('border-indigo-500', 'bg-indigo-50/40', 'ring-1', 'ring-indigo-500');
-        current.classList.remove('border-slate-200', 'bg-white');
+        current?.classList?.add('border-indigo-500', 'bg-indigo-50/40', 'ring-1', 'ring-indigo-500');
+        current?.classList?.remove('border-slate-200', 'bg-white');
         
         currentUploadedImageDataUrl = null;
         const uploadStatus = document.getElementById('uploadedFileStatus');
         if (uploadStatus) uploadStatus.classList.add('hidden');
 
         const urlInput = document.getElementById('postImageUrl');
-        const selectedUrl = current.getAttribute('data-url');
-        const selectedType = current.getAttribute('data-type');
-        const selectedLabel = current.getAttribute('data-label');
+        const selectedUrl = current?.getAttribute('data-url');
+        const selectedType = current?.getAttribute('data-type');
+        const selectedLabel = current?.getAttribute('data-label');
         if (urlInput) {
           urlInput.value = selectedUrl;
         }
@@ -4598,9 +4662,9 @@ function initHeroCarousel() {
               aria-label="Go to slide ${i + 1}"></button>
     `).join('');
 
-    dotsContainer.querySelectorAll('.carousel-dot').forEach(dot => {
-      dot.addEventListener('click', (e) => {
-        const idx = parseInt(e.currentTarget.getAttribute('data-slide') || '0', 10);
+    dotsContainer.querySelectorAll('.carousel-dot')?.forEach(dot => {
+      dot?.addEventListener('click', (e) => {
+        const idx = parseInt(e.currentTarget?.getAttribute('data-slide') || '0', 10);
         goToHeroSlide(idx);
         startAutoPlay();
       });
@@ -4610,7 +4674,7 @@ function initHeroCarousel() {
   function updateSlidePosition() {
     track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
     if (dotsContainer) {
-      dotsContainer.querySelectorAll('.carousel-dot').forEach((dot, idx) => {
+      dotsContainer.querySelectorAll('.carousel-dot')?.forEach((dot, idx) => {
         if (idx === currentHeroSlide) {
           dot.classList.add('active');
         } else {
@@ -4818,9 +4882,9 @@ function bindEvents() {
   }
 
   const categoryPills = document.querySelectorAll('.category-pill');
-  categoryPills.forEach(pill => {
-    pill.addEventListener('click', (e) => {
-      const selected = e.currentTarget.getAttribute('data-category');
+  categoryPills?.forEach(pill => {
+    pill?.addEventListener('click', (e) => {
+      const selected = e.currentTarget?.getAttribute('data-category');
       activeFilters.category = selected;
       if (filterCategory) filterCategory.value = selected;
       updateCategoryPillsUI();
@@ -4829,17 +4893,17 @@ function bindEvents() {
   });
 
   const transactionTabs = document.querySelectorAll('.transaction-tab');
-  transactionTabs.forEach(tab => {
-    tab.addEventListener('click', (e) => {
+  transactionTabs?.forEach(tab => {
+    tab?.addEventListener('click', (e) => {
       transactionTabs.forEach(t => {
-        t.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
-        t.classList.add('bg-white', 'text-slate-700', 'hover:bg-slate-100');
+        t?.classList?.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+        t?.classList?.add('bg-white', 'text-slate-700', 'hover:bg-slate-100');
       });
       const current = e.currentTarget;
-      current.classList.remove('bg-white', 'text-slate-700', 'hover:bg-slate-100');
-      current.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+      current?.classList?.remove('bg-white', 'text-slate-700', 'hover:bg-slate-100');
+      current?.classList?.add('bg-indigo-600', 'text-white', 'shadow-sm');
 
-      activeFilters.transaction = current.getAttribute('data-transaction');
+      activeFilters.transaction = current?.getAttribute('data-transaction') || 'All';
       renderItems();
     });
   });
@@ -4888,30 +4952,26 @@ function bindEvents() {
   const closePostModalBtn = document.getElementById('closePostModal');
   const cancelPostModalBtn = document.getElementById('cancelPostModal');
 
-  openPostModalBtns.forEach(btn => {
-    btn.addEventListener('click', (e) => {
+  openPostModalBtns?.forEach(btn => {
+    btn?.addEventListener('click', (e) => {
       e.preventDefault();
       openPostModal();
     });
   });
 
-  if (closePostModalBtn) {
-    closePostModalBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      closePostModal();
-    });
-  }
+  closePostModalBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    closePostModal();
+  });
 
-  if (cancelPostModalBtn) {
-    cancelPostModalBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      closePostModal();
-    });
-  }
+  cancelPostModalBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    closePostModal();
+  });
 
   const postTransactionInputs = document.querySelectorAll('input[name="postTransaction"]');
-  postTransactionInputs.forEach(radio => {
-    radio.addEventListener('change', updatePostModalFields);
+  postTransactionInputs?.forEach(radio => {
+    radio?.addEventListener('change', updatePostModalFields);
   });
 
   const postImageUrlInput = document.getElementById('postImageUrl');
@@ -4984,8 +5044,8 @@ function bindEvents() {
   });
 
   // Wire all Reset Demo Data buttons across Dashboard, Profile Menu, Footer, and Mobile Drawer
-  document.querySelectorAll('.reset-demo-btn, #dashResetDemoBtn, #footerResetDemoBtn, #menuResetDemoBtn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+  document.querySelectorAll('.reset-demo-btn, #dashResetDemoBtn, #footerResetDemoBtn, #menuResetDemoBtn')?.forEach(btn => {
+    btn?.addEventListener('click', (e) => {
       e.preventDefault();
       resetDemoData();
     });
@@ -4994,7 +5054,7 @@ function bindEvents() {
 
 function updateCategoryPillsUI() {
   const pills = document.querySelectorAll('.category-pill');
-  pills.forEach(p => {
+  pills?.forEach(p => {
     const cat = p.getAttribute('data-category');
     if (cat === activeFilters.category) {
       p.classList.add('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
@@ -5249,8 +5309,8 @@ function renderItems(customItems) {
       </div>
     `;
 
-    container.querySelectorAll('.open-post-modal-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    container.querySelectorAll('.open-post-modal-btn')?.forEach(btn => {
+      btn?.addEventListener('click', () => {
         openPostModal();
       });
     });
@@ -5259,23 +5319,23 @@ function renderItems(customItems) {
 
   container.innerHTML = filtered.map(item => generateCardHtml(item)).join('');
 
-  container.querySelectorAll('.wishlist-toggle-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+  container.querySelectorAll('.wishlist-toggle-btn')?.forEach(btn => {
+    btn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const itemId = btn.getAttribute('data-id');
       toggleWishlist(itemId, btn);
     });
   });
 
-  container.querySelectorAll('.view-details-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
+  container.querySelectorAll('.view-details-btn')?.forEach(btn => {
+    btn?.addEventListener('click', () => {
       const itemId = btn.getAttribute('data-id');
       openDetailsModal(itemId);
     });
   });
 
-  container.querySelectorAll('.card-action-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+  container.querySelectorAll('.card-action-btn')?.forEach(btn => {
+    btn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const itemId = btn.getAttribute('data-id');
       const action = btn.getAttribute('data-action');
@@ -5527,23 +5587,23 @@ function generateCardHtml(item) {
       <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-100 rounded-b-2xl flex items-center justify-between gap-2">
         <div class="flex items-center space-x-2.5 min-w-0">
           <div class="w-8 h-8 rounded-full shrink-0 overflow-hidden ring-2 ring-white">
-            <img src="${encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png')}" 
-                 alt="${item.seller.name}" 
+            <img src="${encodeURI((item.seller && item.seller.avatar) || 'assets/MD Nayan Ahmmed.png')}" 
+                 alt="${(item.seller && item.seller.name) || 'Seller'}" 
                  class="w-full h-full object-cover rounded-full" 
                  onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1">
-              <p class="text-xs font-bold text-slate-800 truncate">${item.seller.name}</p>
+              <p class="text-xs font-bold text-slate-800 truncate">${(item.seller && item.seller.name) || 'NUB Student'}</p>
               <i class="fa-solid fa-circle-check text-blue-600 text-[10px]" title="NUB Verified Student"></i>
             </div>
             <div class="flex items-center gap-1.5 text-[10px] text-slate-500">
               <span class="text-amber-500 font-bold flex items-center">
-                <i class="fa-solid fa-star text-[9px] mr-0.5"></i>${item.seller.rating || 5.0}
-                <span class="text-slate-400 font-normal ml-0.5">(${item.seller.reviewsCount || 1})</span>
+                <i class="fa-solid fa-star text-[9px] mr-0.5"></i>${(item.seller && item.seller.rating) || 5.0}
+                <span class="text-slate-400 font-normal ml-0.5">(${(item.seller && item.seller.reviewsCount) || 1})</span>
               </span>
               <span>&bull;</span>
-              <span class="truncate">${item.location.split(',')[0]}</span>
+              <span class="truncate">${(item.location || 'Campus').split(',')[0]}</span>
             </div>
           </div>
         </div>
@@ -5570,14 +5630,14 @@ function toggleWishlist(itemId, btnElement) {
 
   if (activeFilters.showWishlistOnly) {
     renderItems();
-  } else {
+  } else if (btnElement) {
     const icon = btnElement.querySelector('i');
     if (wishlist.has(itemId)) {
       btnElement.classList.add('text-rose-500');
-      icon.className = 'fa-solid fa-heart text-rose-500 text-sm heart-bounce';
+      if (icon) icon.className = 'fa-solid fa-heart text-rose-500 text-sm heart-bounce';
     } else {
       btnElement.classList.remove('text-rose-500');
-      icon.className = 'fa-regular fa-heart text-sm';
+      if (icon) icon.className = 'fa-regular fa-heart text-sm';
     }
   }
 }
@@ -5651,11 +5711,11 @@ function handleDetailsChatOfferAction(itemId) {
 
   if (!currentUser) {
     closeDetailsModal();
-    openAuthModal('login', `Please sign in with your @nub.ac.bd account to make an offer or message ${item.seller.name}.`);
+    openAuthModal('login', `Please sign in with your @nub.ac.bd account to make an offer or message ${item.seller?.name || 'the seller'}.`);
     return;
   }
 
-  if (item.seller.studentId === currentUser.studentId) {
+  if (item.seller?.studentId === currentUser.studentId) {
     showToast({
       title: 'Action Not Allowed',
       message: 'You cannot make an offer on your own listing!',
@@ -5677,11 +5737,11 @@ function handleDetailsBorrowAction(itemId) {
 
   if (!currentUser) {
     closeDetailsModal();
-    openAuthModal('login', `Please sign in with your @nub.ac.bd account to request to borrow from ${item.seller.name}.`);
+    openAuthModal('login', `Please sign in with your @nub.ac.bd account to request to borrow from ${item.seller?.name || 'the seller'}.`);
     return;
   }
 
-  if (item.seller.studentId === currentUser.studentId) {
+  if (item.seller?.studentId === currentUser.studentId) {
     showToast({
       title: 'Action Not Allowed',
       message: 'You cannot borrow your own listing!',
@@ -5719,7 +5779,7 @@ function openDetailsModal(itemId) {
   if (!modal || !content) return;
 
   const isWishlisted = wishlist.has(item.id);
-  const isOwner = currentUser && item.seller.studentId === currentUser.studentId;
+  const isOwner = currentUser && item.seller?.studentId === currentUser.studentId;
 
   // Condition Badge Styling
   let conditionClass = 'condition-good';
@@ -5809,7 +5869,7 @@ function openDetailsModal(itemId) {
   }
 
   // Seller recent peer reviews
-  const sellerReviews = reviews.filter(r => r.sellerId === item.seller.studentId).slice(0, 2);
+  const sellerReviews = reviews.filter(r => r.sellerId === (item.seller ? item.seller.studentId : '')).slice(0, 2);
 
   content.innerHTML = `
     <div class="space-y-5">
@@ -5977,14 +6037,14 @@ function openDetailsModal(itemId) {
 
             <div class="flex items-center space-x-3.5">
               <div class="w-12 h-12 rounded-full shrink-0 overflow-hidden ring-2 ring-indigo-300 shadow-xs">
-                <img src="${encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png')}" 
-                     alt="${item.seller.name}" 
+                <img src="${encodeURI((item.seller && item.seller.avatar) || 'assets/MD Nayan Ahmmed.png')}" 
+                     alt="${(item.seller && item.seller.name) || 'Seller'}" 
                      class="w-full h-full object-cover rounded-full" 
                      onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
-                  <h4 class="text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
+                  <h4 class="text-sm font-extrabold text-slate-900 truncate">${(item.seller && item.seller.name) || 'NUB Student'}</h4>
                   <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0">
                     <i class="fa-solid fa-circle-check text-[9px]"></i>Verified
                   </span>
@@ -5992,12 +6052,12 @@ function openDetailsModal(itemId) {
                 
                 <!-- Masked Student ID for Privacy -->
                 <p class="text-[11px] text-slate-500 font-mono mt-0.5">
-                  <i class="fa-solid fa-id-card text-indigo-500 mr-1 text-[10px]"></i>ID: ${maskStudentId(item.seller.studentId)}
+                  <i class="fa-solid fa-id-card text-indigo-500 mr-1 text-[10px]"></i>ID: ${maskStudentId(item.seller ? item.seller.studentId : '202110045')}
                 </p>
 
                 <!-- Department -->
                 <p class="text-[11px] text-slate-600 font-medium truncate mt-0.5">
-                  <i class="fa-solid fa-graduation-cap text-indigo-500 mr-1 text-[10px]"></i>${item.seller.department || item.seller.major || 'Computer Science & Engineering (CSE)'}
+                  <i class="fa-solid fa-graduation-cap text-indigo-500 mr-1 text-[10px]"></i>${(item.seller && (item.seller.department || item.seller.major)) || 'Computer Science & Engineering (CSE)'}
                 </p>
               </div>
             </div>
@@ -6005,12 +6065,12 @@ function openDetailsModal(itemId) {
             <!-- Rating (1-5 Stars) & Response Time -->
             <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs">
               <div class="flex items-center gap-1">
-                <div class="flex text-xs">${renderStarRating(item.seller.rating || 5.0)}</div>
-                <span class="font-bold text-slate-800 ml-1">${item.seller.rating || 5.0}</span>
-                <span class="text-slate-400 text-[11px]">(${item.seller.reviewsCount || 1} reviews)</span>
+                <div class="flex text-xs">${renderStarRating((item.seller && item.seller.rating) || 5.0)}</div>
+                <span class="font-bold text-slate-800 ml-1">${(item.seller && item.seller.rating) || 5.0}</span>
+                <span class="text-slate-400 text-[11px]">(${(item.seller && item.seller.reviewsCount) || 1} reviews)</span>
               </div>
               <span class="text-[11px] font-semibold text-slate-500">
-                <i class="fa-regular fa-clock mr-1 text-indigo-500"></i>${item.seller.responseTime || '< 10 mins'}
+                <i class="fa-regular fa-clock mr-1 text-indigo-500"></i>${(item.seller && item.seller.responseTime) || '< 10 mins'}
               </span>
             </div>
 
@@ -6019,7 +6079,7 @@ function openDetailsModal(itemId) {
               <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
               <div>
                 <span class="font-bold text-slate-800 block text-[11px]">Campus Pickup Point:</span>
-                <span class="text-slate-600 text-xs">${item.location}</span>
+                <span class="text-slate-600 text-xs">${item.location || 'NUB Campus'}</span>
               </div>
             </div>
           </div>
@@ -6032,14 +6092,14 @@ function openDetailsModal(itemId) {
           <!-- DIRECT INLINE CHAT MESSAGE BOX -->
           <div class="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-2">
             <label for="studentChatInput" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
-              <span><i class="fa-solid fa-paper-plane text-indigo-600 mr-1"></i>Direct Message to ${item.seller.name.split(' ')[0]}</span>
+              <span><i class="fa-solid fa-paper-plane text-indigo-600 mr-1"></i>Direct Message to ${((item.seller && item.seller.name) || 'Seller').split(' ')[0]}</span>
               <span class="text-[10px] text-slate-400 font-normal">@nub.ac.bd</span>
             </label>
             <div class="flex gap-1.5">
               <input type="text" 
                      id="studentChatInput" 
-                     placeholder="Type message to ${item.seller.name.split(' ')[0]}..." 
-                     value="Hi ${item.seller.name.split(' ')[0]}, I am interested in '${item.title.substring(0, 30)}...'. Can we meet at ${item.location.split(',')[0]}?" 
+                     placeholder="Type message to ${((item.seller && item.seller.name) || 'Seller').split(' ')[0]}..." 
+                     value="Hi ${((item.seller && item.seller.name) || 'Seller').split(' ')[0]}, I am interested in '${(item.title || 'this item').substring(0, 30)}...'. Can we meet at ${(item.location || 'Campus').split(',')[0]}?" 
                      class="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               <button type="button" 
                       id="sendCampusMessageBtn" 
