@@ -589,47 +589,64 @@ function updateAuthUI() {
     if (currentUser) {
       const initials = getStudentInitials(currentUser.name);
       mobileContainer.innerHTML = `
-        <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
-          <div class="flex items-center space-x-3 mb-2.5">
-            <div class="relative w-10 h-10 rounded-full shrink-0 ring-2 ring-indigo-500">
+        <div class="p-3.5 bg-slate-50/90 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-xs">
+          <div class="flex items-center space-x-3 mb-3">
+            <div class="relative w-11 h-11 rounded-full shrink-0 ring-2 ring-indigo-500 shadow-xs">
               <img src="${encodeURI(currentUser.avatar || 'assets/MD Nayan Ahmmed.png')}" 
                    alt="${currentUser.name}" 
                    class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
+              <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white"></span>
             </div>
-            <div>
-              <div class="flex items-center gap-1">
-                <p class="text-xs font-bold text-slate-900">${currentUser.name}</p>
-                <i class="fa-solid fa-shield-check text-blue-600 text-[10px]"></i>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <p class="text-xs font-bold text-slate-900 truncate">${currentUser.name}</p>
+                <i class="fa-solid fa-circle-check text-blue-600 text-[10px]" title="Verified @nub.ac.bd student"></i>
               </div>
               <p class="text-[10px] text-slate-500 font-mono">ID: ${currentUser.studentId}</p>
-              <p class="text-[10px] text-indigo-600 font-medium truncate">${currentUser.department || 'NUB Student'}</p>
+              <p class="text-[10px] text-indigo-600 font-semibold truncate">${currentUser.department || 'NUB Student'}</p>
             </div>
           </div>
-          <div class="grid grid-cols-3 gap-1.5 mb-2">
-            <button type="button" onclick="openDashboard('listings')" class="py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] font-bold text-center">
-              Profile
+          <!-- Sleek horizontal pill bar with subtle glassmorphism / outline styling, gap-2, min 42px height -->
+          <div class="mobile-pill-bar flex items-center gap-2 w-full overflow-x-auto no-scrollbar py-0.5">
+            <button type="button" 
+                    onclick="openDashboard('listings')" 
+                    class="mobile-pill-btn mobile-pill-btn-primary flex-1 min-h-[42px] px-3.5 py-2 rounded-full bg-white/90 backdrop-blur-sm border border-indigo-200/90 hover:border-indigo-400 text-indigo-700 hover:bg-indigo-50/80 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95 shrink-0 cursor-pointer">
+              <i class="fa-solid fa-id-badge text-xs text-indigo-600"></i>
+              <span>Profile</span>
             </button>
-            <button type="button" onclick="openDashboard('borrowed')" class="py-1.5 px-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-[11px] font-bold text-center">
-              Transactions
+            <button type="button" 
+                    onclick="openDashboard('borrowed')" 
+                    class="mobile-pill-btn mobile-pill-btn-secondary flex-1 min-h-[42px] px-3.5 py-2 rounded-full bg-white/90 backdrop-blur-sm border border-slate-200 hover:border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95 shrink-0 cursor-pointer">
+              <i class="fa-solid fa-arrows-rotate text-xs text-slate-600"></i>
+              <span>Transactions</span>
             </button>
-            <button type="button" onclick="handleLogout()" class="py-1.5 px-2 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-[11px] font-semibold text-center">
-              Sign Out
+            <button type="button" 
+                    onclick="handleLogout()" 
+                    class="mobile-pill-btn mobile-pill-btn-danger flex-1 min-h-[42px] px-3.5 py-2 rounded-full bg-white/90 backdrop-blur-sm border border-rose-200 hover:border-rose-300 text-rose-600 hover:bg-rose-50 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95 shrink-0 cursor-pointer">
+              <i class="fa-solid fa-arrow-right-from-bracket text-xs text-rose-500"></i>
+              <span>Sign Out</span>
             </button>
           </div>
         </div>
       `;
     } else {
       mobileContainer.innerHTML = `
-        <div class="p-3 bg-indigo-50/70 border border-indigo-100 rounded-2xl text-center">
-          <p class="text-xs font-bold text-indigo-950 mb-0.5">Northern University Bangladesh</p>
-          <p class="text-[11px] text-indigo-700 mb-2.5">Access verified marketplace with your @nub.ac.bd ID</p>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="openAuthModal('login')" class="py-2 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl text-xs font-bold shadow-xs">
-              Login
+        <div class="p-3.5 bg-indigo-50/80 backdrop-blur-md border border-indigo-100 rounded-2xl text-center shadow-xs">
+          <p class="text-xs font-extrabold text-indigo-950 mb-0.5">Northern University Bangladesh</p>
+          <p class="text-[11px] text-indigo-700 mb-3 font-medium">Access verified marketplace with your @nub.ac.bd ID</p>
+          <div class="flex items-center gap-2 w-full">
+            <button type="button" 
+                    onclick="openAuthModal('login')" 
+                    class="mobile-pill-btn flex-1 min-h-[42px] px-3.5 py-2 rounded-full bg-white/90 backdrop-blur-sm border border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer">
+              <i class="fa-solid fa-arrow-right-to-bracket text-xs"></i>
+              <span>Login</span>
             </button>
-            <button type="button" onclick="openAuthModal('signup')" class="py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm">
-              Sign Up
+            <button type="button" 
+                    onclick="openAuthModal('signup')" 
+                    class="mobile-pill-btn flex-1 min-h-[42px] px-3.5 py-2 rounded-full bg-slate-900 text-white hover:bg-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer">
+              <i class="fa-solid fa-user-plus text-xs text-orange-400"></i>
+              <span>Sign Up</span>
             </button>
           </div>
         </div>
@@ -820,6 +837,7 @@ function switchAuthTab(mode) {
   const tabRegister = document.getElementById('tabRegisterBtn');
   const formLogin = document.getElementById('loginForm');
   const formRegister = document.getElementById('registerForm');
+  const passwordCard = document.getElementById('passwordSetupCard');
   const alertBox = document.getElementById('authAlert');
 
   if (alertBox) alertBox.classList.add('hidden');
@@ -832,14 +850,21 @@ function switchAuthTab(mode) {
 
     formLogin?.classList.remove('hidden');
     formRegister?.classList.add('hidden');
+    if (passwordCard) passwordCard.classList.add('hidden');
   } else {
     tabRegister?.classList.add('active', 'text-indigo-600');
     tabRegister?.classList.remove('text-slate-500');
     tabLogin?.classList.remove('active', 'text-indigo-600');
     tabLogin?.classList.add('text-slate-500');
 
-    formRegister?.classList.remove('hidden');
     formLogin?.classList.add('hidden');
+    if (isEmailVerified) {
+      if (passwordCard) passwordCard.classList.remove('hidden');
+      if (formRegister) formRegister.classList.add('hidden');
+    } else {
+      if (formRegister) formRegister.classList.remove('hidden');
+      if (passwordCard) passwordCard.classList.add('hidden');
+    }
   }
 }
 
@@ -1435,28 +1460,130 @@ function handleEmailVerificationSuccess(verifiedEmail, session) {
     submitBtn.classList.add('shadow-lg', 'shadow-indigo-600/40');
   }
   if (submitBtnText) {
-    submitBtnText.textContent = 'Complete Registration & Sign In';
+    submitBtnText.textContent = 'Set Account Password →';
   }
 
-  showToast('Verified ✓: Email authenticated successfully!', 'success');
+  showToast('Email verified! Please set your account password.', 'success');
 
-  // Mark student status as "Verified ✓", update session state, proceed to student dashboard
-  activateUserSession(verifiedEmail, session);
+  // Mandatory Password Setup Post-OTP: Do NOT redirect immediately; open "Set Account Password" card
+  openPasswordSetupCard(verifiedEmail, session);
 }
 
-function activateUserSession(email, session) {
+function openPasswordSetupCard(verifiedEmail, session) {
+  const regForm = document.getElementById('registerForm');
+  const loginForm = document.getElementById('loginForm');
+  const passwordCard = document.getElementById('passwordSetupCard');
+  const tabLoginBtn = document.getElementById('tabLoginBtn');
+  const tabRegisterBtn = document.getElementById('tabRegisterBtn');
+  const alertBox = document.getElementById('authAlert');
+
+  if (alertBox) alertBox.classList.add('hidden');
+  if (regForm) regForm.classList.add('hidden');
+  if (loginForm) loginForm.classList.add('hidden');
+  if (passwordCard) passwordCard.classList.remove('hidden');
+
+  // Highlight Register tab
+  if (tabRegisterBtn) {
+    tabRegisterBtn.classList.add('active', 'text-indigo-600');
+    tabRegisterBtn.classList.remove('text-slate-500');
+  }
+  if (tabLoginBtn) {
+    tabLoginBtn.classList.remove('active', 'text-indigo-600');
+    tabLoginBtn.classList.add('text-slate-500');
+  }
+
+  // Populate verified student identity info
+  const regNameInput = document.getElementById('regName');
+  const studentName = (regNameInput && regNameInput.value.trim()) ? regNameInput.value.trim() : 'Md. Rifat Bhuiyan';
+  const nameDisplay = document.getElementById('pwdSetupStudentName');
+  const emailDisplay = document.getElementById('pwdSetupEmail');
+
+  if (nameDisplay) nameDisplay.textContent = studentName;
+  if (emailDisplay) emailDisplay.textContent = verifiedEmail || verifiedEmailAddress || 'student@nub.ac.bd';
+
+  // Check if user already typed password into step 3 of registerForm
+  const regPassword = document.getElementById('regPassword');
+  const regConfirmPassword = document.getElementById('regConfirmPassword');
+  const postOtpPass = document.getElementById('postOtpPassword');
+  const postOtpConfirm = document.getElementById('postOtpConfirmPassword');
+
+  if (postOtpPass && regPassword && regPassword.value) {
+    postOtpPass.value = regPassword.value;
+  }
+  if (postOtpConfirm && regConfirmPassword && regConfirmPassword.value) {
+    postOtpConfirm.value = regConfirmPassword.value;
+  }
+
+  setTimeout(() => {
+    if (postOtpPass) postOtpPass.focus();
+  }, 100);
+}
+
+async function handlePasswordSetupSubmit() {
+  const passInput = document.getElementById('postOtpPassword');
+  const confirmPassInput = document.getElementById('postOtpConfirmPassword');
+  const saveBtn = document.getElementById('savePasswordCompleteBtn');
+  const saveBtnText = document.getElementById('savePasswordBtnText');
+
+  const enteredPassword = passInput ? passInput.value.trim() : '';
+  const confirmPassword = confirmPassInput ? confirmPassInput.value.trim() : '';
+
+  if (!enteredPassword || enteredPassword.length < 6) {
+    showAuthAlert('Password must be at least 6 characters long.', 'error');
+    if (passInput) passInput.focus();
+    return;
+  }
+
+  if (enteredPassword !== confirmPassword) {
+    showAuthAlert('Passwords do not match. Please ensure both passwords match.', 'error');
+    if (confirmPassInput) confirmPassInput.focus();
+    return;
+  }
+
+  if (saveBtn) saveBtn.disabled = true;
+  if (saveBtnText) saveBtnText.textContent = 'Saving & Registering...';
+
+  const client = (typeof window !== 'undefined' && window.supabaseClient)
+    ? window.supabaseClient
+    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
+        ? (window.supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY))
+        : null);
+
+  // Call Supabase updateUser to set password:
+  // const { data, error } = await window.supabaseClient.auth.updateUser({ password: enteredPassword });
+  if (client && client.auth) {
+    try {
+      const { data, error } = await client.auth.updateUser({
+        password: enteredPassword
+      });
+      console.log("Supabase password update response:", data, error);
+      if (error) {
+        console.warn("Supabase updateUser password notice:", error.message);
+      }
+    } catch (err) {
+      console.warn("Supabase updateUser error catch:", err);
+    }
+  }
+
+  const verifiedEmail = verifiedEmailAddress || (document.getElementById('regEmail')?.value.trim().toLowerCase()) || 'student@nub.ac.bd';
+
+  // Persist student details to Supabase metadata and local database, display toast and log in
+  activateUserSession(verifiedEmail, activeSupabaseSession, enteredPassword);
+}
+
+function activateUserSession(email, session, chosenPassword) {
   const nameInput = document.getElementById('regName');
   const studentIdInput = document.getElementById('regStudentId');
   const deptInput = document.getElementById('regDepartment');
   const phoneInput = document.getElementById('regPhone');
-  const passInput = document.getElementById('regPassword');
+  const passInput = document.getElementById('postOtpPassword') || document.getElementById('regPassword');
 
   const name = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : 'Md. Rifat Bhuiyan';
   const studentId = (studentIdInput && studentIdInput.value.trim()) ? studentIdInput.value.trim() : '42240201669';
   const department = (deptInput && deptInput.value.trim()) ? deptInput.value.trim() : 'ECSE / CSE';
   const rawPhone = phoneInput ? phoneInput.value.trim() : '';
   const phone = rawPhone ? ('+880' + rawPhone.replace(/[^0-9]/g, '')) : '+8801712345678';
-  const password = (passInput && passInput.value) ? passInput.value : 'campus123';
+  const password = chosenPassword || (passInput && passInput.value ? passInput.value : 'campus123');
 
   let avatarPath = extractedAvatarDataUrl || uploadedIdFront;
   if (!avatarPath) {
@@ -1467,7 +1594,7 @@ function activateUserSession(email, session) {
   }
 
   const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
-  if (client && session) {
+  if (client && client.auth) {
     try {
       client.auth.updateUser({
         data: {
@@ -1525,6 +1652,10 @@ function activateUserSession(email, session) {
 
   const regForm = document.getElementById('registerForm');
   if (regForm) regForm.reset();
+  const pwdForm = document.getElementById('passwordSetupForm');
+  if (pwdForm) pwdForm.reset();
+  const pwdCard = document.getElementById('passwordSetupCard');
+  if (pwdCard) pwdCard.classList.add('hidden');
 
   isEmailVerified = false;
   verifiedEmailAddress = null;
@@ -1534,7 +1665,7 @@ function activateUserSession(email, session) {
 
   closeAuthModal();
 
-  showToast('🎉 Email Verified! Session activated for ' + name + ' 🎓', 'success');
+  showToast('Registration Complete! Welcome to CampusKart', 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
@@ -1558,7 +1689,8 @@ function handleRegisterSubmit(e) {
     return;
   }
 
-  activateUserSession(enteredEmail || verifiedEmailAddress, activeSupabaseSession);
+  // If email is verified, open the mandatory password setup card
+  openPasswordSetupCard(enteredEmail || verifiedEmailAddress, activeSupabaseSession);
 }
 
 // Backward compatibility aliases
@@ -6130,6 +6262,8 @@ if (typeof window !== 'undefined') {
   window.verifyPhoneOtp = verifyPhoneOtp;
   window.completeVerifiedRegistration = completeVerifiedRegistration;
   window.activateUserSession = activateUserSession;
+  window.openPasswordSetupCard = openPasswordSetupCard;
+  window.handlePasswordSetupSubmit = handlePasswordSetupSubmit;
   window.handleRegisterSubmit = handleRegisterSubmit;
   window.handleLogout = handleLogout;
   window.openDashboard = openDashboard;

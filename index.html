@@ -43,6 +43,7 @@
 
   <!-- Custom CSS -->
   <link rel="stylesheet" href="css/custom.css" />
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -181,12 +182,42 @@
       <div id="mobileAuthContainer" class="mb-3">
         <!-- Rendered dynamically -->
       </div>
-      <button type="button" onclick="filterByCategoryNav('All Categories')" class="w-full text-left px-3 py-2 text-sm font-medium text-slate-700 hover:bg-indigo-50 rounded-lg">All Categories</button>
-      <button type="button" onclick="filterByCategoryNav('Textbooks')" class="w-full text-left px-3 py-2 text-sm font-medium text-slate-700 hover:bg-indigo-50 rounded-lg">Textbooks</button>
-      <button type="button" onclick="filterByCategoryNav('Tech & Electronics')" class="w-full text-left px-3 py-2 text-sm font-medium text-slate-700 hover:bg-indigo-50 rounded-lg">Tech & Electronics</button>
-      <button type="button" onclick="filterByCategoryNav('Lab & Engineering')" class="w-full text-left px-3 py-2 text-sm font-medium text-slate-700 hover:bg-indigo-50 rounded-lg">Lab Gear & Tools</button>
-      <button type="button" onclick="filterByCategoryNav('Dorm & Living')" class="w-full text-left px-3 py-2 text-sm font-medium text-slate-700 hover:bg-indigo-50 rounded-lg">Dorm & Living</button>
-      <button type="button" onclick="filterByCategoryNav('Notes & Study Kits')" class="w-full text-left px-3 py-2 text-sm font-medium text-slate-700 hover:bg-indigo-50 rounded-lg">Notes & Study Kits</button>
+      <!-- Modern Horizontally Scrollable Category Chips Row -->
+      <div class="py-2">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+            <i class="fa-solid fa-tags text-indigo-500 text-[10px]"></i>
+            <span>All Categories</span>
+          </span>
+          <span class="text-[10px] text-slate-400 font-medium">Scroll horizontally →</span>
+        </div>
+        <div class="flex flex-row items-center gap-2 overflow-x-auto no-scrollbar py-1 text-xs font-semibold">
+          <button type="button" onclick="filterByCategoryNav('All Categories')" class="px-4 py-2.5 rounded-full border border-indigo-600 bg-indigo-600 text-white shrink-0 whitespace-nowrap shadow-xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-border-all text-xs"></i>
+            <span>All Items</span>
+          </button>
+          <button type="button" onclick="filterByCategoryNav('Textbooks')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-book text-indigo-500 text-xs"></i>
+            <span>Textbooks</span>
+          </button>
+          <button type="button" onclick="filterByCategoryNav('Tech & Electronics')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-laptop text-blue-500 text-xs"></i>
+            <span>Tech & Electronics</span>
+          </button>
+          <button type="button" onclick="filterByCategoryNav('Lab & Engineering')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-flask text-emerald-500 text-xs"></i>
+            <span>Lab Gear</span>
+          </button>
+          <button type="button" onclick="filterByCategoryNav('Dorm & Living')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-couch text-amber-500 text-xs"></i>
+            <span>Dorm & Living</span>
+          </button>
+          <button type="button" onclick="filterByCategoryNav('Notes & Study Kits')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-highlighter text-rose-500 text-xs"></i>
+            <span>Notes & Kits</span>
+          </button>
+        </div>
+      </div>
       <div class="pt-2 border-t border-slate-200">
         <button type="button" 
                 onclick="resetDemoData()" 
@@ -569,24 +600,24 @@
       <div class="flex items-center justify-between">
         
         <!-- Category Buttons Horizontal Scroll (No awkward wrapping) -->
-        <div class="category-scroll-container flex items-center gap-2 overflow-x-auto whitespace-nowrap py-1 px-0.5 no-scrollbar text-xs font-medium w-full">
-          <button type="button" data-category="All Categories" class="category-pill filter-pill active px-3.5 py-1.5 rounded-xl border border-indigo-600 bg-indigo-600 text-white shrink-0 whitespace-nowrap shadow-xs">
-            <i class="fa-solid fa-border-all mr-1.5 text-xs"></i>All Items
+        <div class="category-scroll-container flex items-center gap-2 overflow-x-auto whitespace-nowrap py-1.5 px-0.5 no-scrollbar text-xs font-semibold w-full">
+          <button type="button" data-category="All Categories" class="category-pill filter-pill active px-4 py-2 rounded-full border border-indigo-600 bg-indigo-600 text-white shrink-0 whitespace-nowrap shadow-xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-border-all text-xs"></i><span>All Items</span>
           </button>
-          <button type="button" data-category="Textbooks" class="category-pill filter-pill px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 shrink-0 whitespace-nowrap">
-            <i class="fa-solid fa-book mr-1.5 text-indigo-500"></i>Textbooks
+          <button type="button" data-category="Textbooks" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-book text-indigo-500 text-xs"></i><span>Textbooks</span>
           </button>
-          <button type="button" data-category="Tech & Electronics" class="category-pill filter-pill px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 shrink-0 whitespace-nowrap">
-            <i class="fa-solid fa-laptop mr-1.5 text-blue-500"></i>Tech & Electronics
+          <button type="button" data-category="Tech & Electronics" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-laptop text-blue-500 text-xs"></i><span>Tech & Electronics</span>
           </button>
-          <button type="button" data-category="Lab & Engineering" class="category-pill filter-pill px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 shrink-0 whitespace-nowrap">
-            <i class="fa-solid fa-flask mr-1.5 text-emerald-500"></i>Lab & Engineering
+          <button type="button" data-category="Lab & Engineering" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-flask text-emerald-500 text-xs"></i><span>Lab & Engineering</span>
           </button>
-          <button type="button" data-category="Dorm & Living" class="category-pill filter-pill px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 shrink-0 whitespace-nowrap">
-            <i class="fa-solid fa-couch mr-1.5 text-amber-500"></i>Dorm & Living
+          <button type="button" data-category="Dorm & Living" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-couch text-amber-500 text-xs"></i><span>Dorm & Living</span>
           </button>
-          <button type="button" data-category="Notes & Study Kits" class="category-pill filter-pill px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 shrink-0 whitespace-nowrap">
-            <i class="fa-solid fa-highlighter mr-1.5 text-rose-500"></i>Notes & Study Kits
+          <button type="button" data-category="Notes & Study Kits" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-highlighter text-rose-500 text-xs"></i><span>Notes & Study Kits</span>
           </button>
         </div>
 
@@ -601,7 +632,7 @@
   </section>
 
   <!-- ================= MAIN MARKETPLACE LISTINGS ================= -->
-  <main id="marketplace" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full">
+  <main id="marketplace" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-8 w-full">
     
     <!-- Quick Filter & Course Discovery Toolbar (Daraz-Style Catalog Filters) -->
     <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/90 mb-6">
@@ -1657,6 +1688,96 @@
         </button>
       </form>
 
+      <!-- ================= POST-OTP: SET ACCOUNT PASSWORD CARD ================= -->
+      <div id="passwordSetupCard" class="hidden space-y-4 animate-pop">
+        <div class="p-4 bg-gradient-to-r from-indigo-50/90 via-blue-50/90 to-emerald-50/90 rounded-2xl border border-indigo-200/90 shadow-2xs">
+          <div class="flex items-center gap-2.5 mb-2">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <i class="fa-solid fa-key text-sm"></i>
+            </div>
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900 tracking-tight">Set Account Password</h4>
+              <p class="text-[11px] text-slate-500 font-medium">Create a secure password to finalize your registration</p>
+            </div>
+          </div>
+
+          <!-- Verified Student Identity Banner -->
+          <div class="p-2.5 bg-white/95 rounded-xl border border-indigo-100/80 flex items-center justify-between text-xs shadow-2xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 ring-2 ring-emerald-200"></span>
+              <div class="truncate">
+                <span id="pwdSetupStudentName" class="font-bold text-slate-800">Md. Rifat Bhuiyan</span>
+                <span class="text-slate-400 mx-1">•</span>
+                <span id="pwdSetupEmail" class="font-mono text-indigo-700 font-semibold text-[11px]">student@nub.ac.bd</span>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1">
+              <i class="fa-solid fa-circle-check text-emerald-600"></i> Verified ✓
+            </span>
+          </div>
+        </div>
+
+        <form id="passwordSetupForm" onsubmit="event.preventDefault(); handlePasswordSetupSubmit();" class="space-y-3.5">
+          <!-- Create Password -->
+          <div>
+            <label for="postOtpPassword" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Create Password <span class="text-rose-500">* (Min 6 chars)</span>
+            </label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <i class="fa-solid fa-lock text-xs"></i>
+              </span>
+              <input type="password" 
+                     id="postOtpPassword" 
+                     required 
+                     minlength="6"
+                     placeholder="Create password (min 6 characters)" 
+                     class="w-full text-xs sm:text-sm pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+              <button type="button" 
+                      id="togglePostOtpPassBtn" 
+                      onclick="togglePasswordVisibility('postOtpPassword', this)"
+                      class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                <i class="fa-solid fa-eye text-xs"></i>
+              </button>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">Choose a password with at least 6 characters.</p>
+          </div>
+
+          <!-- Confirm Password -->
+          <div>
+            <label for="postOtpConfirmPassword" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Confirm Password <span class="text-rose-500">*</span>
+            </label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <i class="fa-solid fa-shield-halved text-xs"></i>
+              </span>
+              <input type="password" 
+                     id="postOtpConfirmPassword" 
+                     required 
+                     minlength="6"
+                     placeholder="Confirm your password" 
+                     class="w-full text-xs sm:text-sm pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+              <button type="button" 
+                      id="togglePostOtpConfirmPassBtn" 
+                      onclick="togglePasswordVisibility('postOtpConfirmPassword', this)"
+                      class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                <i class="fa-solid fa-eye text-xs"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Save & Complete Registration Button -->
+          <button type="button" 
+                  id="savePasswordCompleteBtn" 
+                  onclick="handlePasswordSetupSubmit()"
+                  class="w-full py-3 bg-gradient-to-r from-emerald-600 via-indigo-600 to-blue-700 hover:from-emerald-700 hover:via-indigo-700 hover:to-blue-800 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg shadow-indigo-600/30 transition flex items-center justify-center space-x-2 active:scale-[0.99] cursor-pointer">
+            <i class="fa-solid fa-circle-check text-xs"></i>
+            <span id="savePasswordBtnText">Save & Complete Registration</span>
+          </button>
+        </form>
+      </div>
+
     </div>
   </div>
 
@@ -2367,6 +2488,7 @@
   <!-- Supabase Client JS (v2 via official jsDelivr CDN) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/data.js"></script>
+  <script src="js/supabase-config.js"></script>
   <script src="js/app.js"></script>
 
   <!-- Helper shortcut scripts for footer & nav items -->
@@ -2393,6 +2515,18 @@
       }
     }
   </script>
+
+  <!-- ================= MOBILE FLOATING QUICK-ACTION BUTTON (FAB) ================= -->
+  <button type="button" 
+          id="mobileFloatingPostBtn" 
+          onclick="openPostModal()" 
+          class="fixed bottom-6 right-5 md:hidden z-30 w-14 h-14 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xl shadow-orange-500/35 border-2 border-white/90 flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer group"
+          style="bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); right: calc(1.25rem + env(safe-area-inset-right, 0px));"
+          aria-label="Post an Item"
+          title="Post an Item on CampusKart">
+    <i class="fa-solid fa-plus text-xl transition-transform duration-200 group-hover:rotate-90"></i>
+  </button>
+
   <!-- ================= MODERN TOAST CONTAINER ================= -->
   <!-- Top-center on mobile (< sm), Top-right on desktop (sm+) -->
   <div id="toastContainer" class="fixed top-3 sm:top-5 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-[3000] flex flex-col items-center sm:items-end gap-2.5 w-[92vw] max-w-sm sm:max-w-md pointer-events-none">
