@@ -266,8 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 3. Safe live campus clock and countdown timers
   try {
-    updateCampusClock();
-    setInterval(updateCampusClock, 1000);
+    startCampusClock();
   } catch (e) {
     console.warn('Safe campus clock initialization notice:', e);
   }
@@ -293,9 +292,10 @@ document.addEventListener('DOMContentLoaded', () => {
     console.warn('UI setup notice:', e);
   }
 
-  // 5. Supabase non-blocking background initialization (never blocks rendering)
+  // 5. Supabase non-blocking background initialization & listings fetch (never blocks rendering)
   try {
     initSupabase();
+    loadItems();
   } catch (e) {
     console.warn('Supabase init notice:', e);
   }
@@ -736,11 +736,32 @@ function updateCampusClock() {
   }
 }
 
+let campusClockInterval = null;
+
+/**
+ * Initializes and starts the live campus clock ticking every second.
+ * Safely handles DOM elements and avoids duplicate intervals.
+ */
+function startCampusClock() {
+  updateCampusClock();
+  if (campusClockInterval) {
+    clearInterval(campusClockInterval);
+  }
+  campusClockInterval = setInterval(updateCampusClock, 1000);
+  return campusClockInterval;
+}
+
 // Aliases for compatibility
 const updateClock = updateCampusClock;
+const startClock = startCampusClock;
+const initClock = startCampusClock;
+
 if (typeof window !== 'undefined') {
   window.updateCampusClock = updateCampusClock;
   window.updateClock = updateCampusClock;
+  window.startCampusClock = startCampusClock;
+  window.startClock = startCampusClock;
+  window.initClock = startCampusClock;
 }
 
 /**
@@ -3786,6 +3807,147 @@ function loadData() {
   }
 }
 
+/**
+ * Retrieves the fallback mock listings from js/data.js (DEFAULT_ITEMS, mockItems, INITIAL_ITEMS)
+ */
+function getFallbackMockItems() {
+  if (typeof DEFAULT_ITEMS !== 'undefined' && Array.isArray(DEFAULT_ITEMS) && DEFAULT_ITEMS.length > 0) {
+    return JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+  }
+  if (typeof window !== 'undefined' && Array.isArray(window.DEFAULT_ITEMS) && window.DEFAULT_ITEMS.length > 0) {
+    return JSON.parse(JSON.stringify(window.DEFAULT_ITEMS));
+  }
+  if (typeof mockItems !== 'undefined' && Array.isArray(mockItems) && mockItems.length > 0) {
+    return JSON.parse(JSON.stringify(mockItems));
+  }
+  if (typeof window !== 'undefined' && Array.isArray(window.mockItems) && window.mockItems.length > 0) {
+    return JSON.parse(JSON.stringify(window.mockItems));
+  }
+  if (typeof INITIAL_ITEMS !== 'undefined' && Array.isArray(INITIAL_ITEMS) && INITIAL_ITEMS.length > 0) {
+    return JSON.parse(JSON.stringify(INITIAL_ITEMS));
+  }
+  if (typeof window !== 'undefined' && Array.isArray(window.INITIAL_ITEMS) && window.INITIAL_ITEMS.length > 0) {
+    return JSON.parse(JSON.stringify(window.INITIAL_ITEMS));
+  }
+  return [];
+}
+
+/**
+ * Normalizes a record from the database into the CampusKart item schema.
+ */
+function normalizeDbItem(dbItem) {
+  if (!dbItem || typeof dbItem !== 'object') return null;
+
+  let numPrice = typeof dbItem.price === 'number' ? dbItem.price : (parseFloat(dbItem.price) || 0);
+  let formattedPriceLabel = dbItem.priceLabel || dbItem.price_label;
+  if (!formattedPriceLabel) {
+    formattedPriceLabel = numPrice === 0 ? 'Free' : `৳${numPrice}`;
+    if (dbItem.transaction === 'Borrow' || dbItem.transaction_type === 'Borrow') {
+      formattedPriceLabel = dbItem.borrow_rate || dbItem.borrowRate || `${formattedPriceLabel} / week`;
+    }
+  }
+
+  let sellerObj = dbItem.seller;
+  if (!sellerObj || typeof sellerObj !== 'object') {
+    sellerObj = {
+      name: dbItem.seller_name || 'NUB Student',
+      studentId: dbItem.seller_student_id || dbItem.seller_id || '202110045',
+      role: dbItem.seller_role || "Student (CSE '25)",
+      avatar: (dbItem.seller_avatar && dbItem.seller_avatar.startsWith('Assets/'))
+        ? 'assets/' + dbItem.seller_avatar.slice(7)
+        : (dbItem.seller_avatar || 'assets/MD Nayan Ahmmed.png'),
+      email: dbItem.seller_email || 'student@nub.ac.bd',
+      department: dbItem.seller_department || 'Computer Science & Engineering (CSE)',
+      rating: dbItem.seller_rating || 4.9,
+      reviewsCount: dbItem.seller_reviews_count || 3,
+      responseTime: dbItem.seller_response_time || '< 15 mins'
+    };
+  } else {
+    if (sellerObj.avatar && sellerObj.avatar.startsWith('Assets/')) {
+      sellerObj.avatar = 'assets/' + sellerObj.avatar.slice(7);
+    }
+  }
+
+  return {
+    id: String(dbItem.id || 'item-' + Math.random().toString(36).substr(2, 9)),
+    title: dbItem.title || 'Untitled Campus Item',
+    category: dbItem.category || 'Textbooks',
+    courseCode: dbItem.course_code || dbItem.courseCode || 'GENERAL',
+    condition: dbItem.condition || 'Good',
+    transaction: dbItem.transaction || dbItem.transaction_type || 'Sell',
+    transactionType: dbItem.transaction || dbItem.transaction_type || 'Sell',
+    price: numPrice,
+    priceLabel: formattedPriceLabel,
+    currency: dbItem.currency || '৳',
+    borrowRate: dbItem.borrow_rate || dbItem.borrowRate || null,
+    borrowTerms: dbItem.borrow_terms || dbItem.borrowTerms || null,
+    exchangeFor: dbItem.exchange_for || dbItem.exchangeFor || null,
+    status: dbItem.status || 'Available',
+    location: dbItem.location || 'NUB Main Campus',
+    seller: sellerObj,
+    image: dbItem.image_url || dbItem.image || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80',
+    image_url: dbItem.image_url || dbItem.image || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80',
+    description: dbItem.description || '',
+    datePosted: dbItem.date_posted || dbItem.datePosted || 'Recently posted',
+    views: typeof dbItem.views === 'number' ? dbItem.views : 12,
+    isFeatured: Boolean(dbItem.is_featured || dbItem.isFeatured || dbItem.featured),
+    activeRequest: dbItem.active_request || dbItem.activeRequest || null,
+    borrowDetails: dbItem.borrow_details || dbItem.borrowDetails || null
+  };
+}
+
+/**
+ * Safe Database Fetching with Instant Fallback
+ * Attempts to fetch listings from Supabase 'items' table.
+ * If Supabase is unavailable, table not found, RLS error, network error, or empty data,
+ * gracefully falls back to default mock items from js/data.js.
+ */
+async function loadItems() {
+  const client = (typeof window !== 'undefined' && window.supabaseClient)
+    ? window.supabaseClient
+    : (supabaseClientInstance || (typeof getSupabaseClient === 'function' ? getSupabaseClient() : null) || (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
+        ? (window.supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY))
+        : null));
+
+  let fetchedData = null;
+
+  try {
+    if (client && typeof client.from === 'function') {
+      const { data, error } = await client.from('items').select('*');
+
+      if (error || !data || !Array.isArray(data) || data.length === 0) {
+        console.warn("Supabase items table unavailable or empty. Falling back to default mock items from js/data.js:", error);
+        fetchedData = getFallbackMockItems();
+      } else {
+        console.log("✅ Successfully fetched " + data.length + " listings from Supabase 'items' table.");
+        fetchedData = data.map(dbItem => normalizeDbItem(dbItem));
+      }
+    } else {
+      console.warn("Supabase items table unavailable or empty. Falling back to default mock items from js/data.js: Client not initialized");
+      fetchedData = getFallbackMockItems();
+    }
+  } catch (err) {
+    console.warn("Supabase items table unavailable or empty. Falling back to default mock items from js/data.js:", err);
+    fetchedData = getFallbackMockItems();
+  }
+
+  if (Array.isArray(fetchedData) && fetchedData.length > 0) {
+    items = fetchedData;
+    saveItemsToStorage();
+  } else if (!Array.isArray(items) || items.length === 0) {
+    items = getFallbackMockItems();
+    saveItemsToStorage();
+  }
+
+  // Ensure "Loading campus items..." is immediately replaced with product cards
+  renderItems(items);
+  updateCategoryPillsUI();
+  updateQuickCourseChipsUI();
+  return items;
+}
+
+const renderCampusListings = loadItems;
+
 function saveItemsToStorage() {
   try {
     localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(items));
@@ -4836,12 +4998,40 @@ function updateCategoryPillsUI() {
     const cat = p.getAttribute('data-category');
     if (cat === activeFilters.category) {
       p.classList.add('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
-      p.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+      p.classList.remove('bg-white', 'text-slate-600', 'border-slate-200', 'bg-white/90', 'text-slate-700');
     } else {
       p.classList.remove('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
       p.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
     }
   });
+}
+
+function filterByCategoryNav(cat) {
+  if (typeof activeFilters !== 'undefined') {
+    activeFilters.category = cat;
+    const sel = document.getElementById('filterCategory');
+    if (sel) sel.value = cat;
+    updateCategoryPillsUI();
+    renderItems();
+    const marketplace = document.getElementById('marketplace');
+    if (marketplace) {
+      marketplace.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+}
+
+function filterByCourseQuick(course) {
+  if (typeof activeFilters !== 'undefined') {
+    activeFilters.courseCode = course;
+    const sel = document.getElementById('filterCourse');
+    if (sel) sel.value = course;
+    updateQuickCourseChipsUI();
+    renderItems();
+    const marketplace = document.getElementById('marketplace');
+    if (marketplace) {
+      marketplace.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
 }
 
 function updateWishlistNavIndicator() {
@@ -4971,7 +5161,13 @@ function getFilteredItems() {
 /**
  * Render items into the marketplace grid with status badges
  */
-function renderItems() {
+function renderItems(customItems) {
+  if (customItems && Array.isArray(customItems) && customItems.length > 0) {
+    items = customItems;
+  }
+  if (!items || !Array.isArray(items) || items.length === 0) {
+    items = getFallbackMockItems();
+  }
   const container = document.getElementById('itemsGrid');
   const countDisplay = document.getElementById('resultsCount');
   const activeFiltersContainer = document.getElementById('activeFilterPills');
@@ -6279,6 +6475,15 @@ if (typeof window !== 'undefined') {
   window.handleHeaderSearch = handleHeaderSearch;
   window.showToast = showToast;
   window.resetDemoData = resetDemoData;
+  window.loadItems = loadItems;
+  window.renderCampusListings = renderCampusListings;
+  window.startCampusClock = startCampusClock;
+  window.startClock = startCampusClock;
+  window.initClock = startCampusClock;
+  window.updateCampusClock = updateCampusClock;
+  window.updateClock = updateCampusClock;
+  window.filterByCategoryNav = filterByCategoryNav;
+  window.filterByCourseQuick = filterByCourseQuick;
   window.alert = function(msg) {
     showToast({
       title: 'Campus Notice',
