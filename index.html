@@ -1273,29 +1273,23 @@
   </div>
 
   <!-- ================= AUTHENTICATION MODAL (LOGIN & REGISTRATION) ================= -->
-<<<<<<< HEAD
   <div id="authModal" 
        onclick="if(event.target === this) closeAuthModal();" 
        class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-pop my-8 relative">
-=======
   <div id="authModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop auth-modal-overlay flex items-center justify-center p-4">
     <div class="auth-modal-card bg-white rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl border border-slate-200/90 animate-pop relative">
->>>>>>> origin/ruma-dev
       
       <!-- Close button -->
       <button type="button" 
               id="closeAuthModal" 
-<<<<<<< HEAD
               onclick="closeAuthModal()" 
               class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition z-10 cursor-pointer"
               title="Close modal (Esc)">
         <i class="fa-solid fa-xmark"></i>
-=======
               class="auth-close-btn absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition z-10"
               title="Close modal">
         <i class="fa-solid fa-xmark text-sm"></i>
->>>>>>> origin/ruma-dev
       </button>
 
       <!-- University Branding & Domain Verification Badge -->
@@ -2109,14 +2103,11 @@
 
         <!-- Submit Button (Disabled until Email OTP is verified) -->
         <button type="submit" 
-<<<<<<< HEAD
                 id="submitRegBtn" 
                 disabled
                 class="w-full py-2.5 bg-gradient-to-r from-blue-700 to-indigo-600 hover:from-blue-800 hover:to-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-600/30 transition flex items-center justify-center space-x-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:from-blue-700 disabled:hover:to-indigo-600">
-=======
                 id="registerSubmitBtn"
                 class="reg-submit-btn w-full py-3 text-white rounded-xl text-sm font-bold transition flex items-center justify-center space-x-2 active:scale-[0.99]">
->>>>>>> origin/ruma-dev
           <i class="fa-solid fa-user-check text-xs"></i>
           <span id="submitRegBtnText">Complete Registration (Verify Email First)</span>
         </button>
