@@ -845,6 +845,7 @@ html, body {
 }
 
 /* ==========================================================================
+<<<<<<< HEAD
    PEER CHAT & OFFER NEGOTIATION STYLES
    ========================================================================== */
 .chat-bubble-me {
@@ -853,6 +854,796 @@ html, body {
   border-radius: 1.25rem 1.25rem 0.25rem 1.25rem;
   box-shadow: 0 4px 6px -1px rgba(234, 88, 12, 0.2);
 }
+=======
+   STUDENT REGISTRATION MODAL (NUB THEME, MULTI-STEP CARDS & VERIFICATION UI)
+   ========================================================================== */
+
+/* Centered overlay with subtle backdrop blur & smooth mobile scroll */
+#authModal.auth-modal-overlay {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  background-color: rgba(15, 23, 42, 0.62);
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  padding: 1.25rem 1rem 2.75rem !important;
+}
+
+#authModal.auth-modal-overlay.hidden {
+  display: none !important;
+}
+
+/* margin: auto centers vertically when shorter than viewport & never clips top on overflow */
+#authModal .auth-modal-card {
+  margin: auto !important;
+  width: 100%;
+  max-width: 36rem;
+  box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(226, 232, 240, 0.85);
+  box-sizing: border-box;
+}
+
+/* NUB Blue & Amber Branding Emblem */
+.auth-brand-emblem {
+  background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 58%, #f59e0b 130%);
+  box-shadow: 0 10px 22px -6px rgba(29, 78, 216, 0.42);
+}
+
+.nub-domain-pill {
+  background: linear-gradient(90deg, #eff6ff 0%, #fffbeb 100%);
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+
+.nub-amber-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+
+/* Registration Progress Stepper */
+.reg-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  border: 1px solid #e2e8f0;
+}
+
+.reg-stepper-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.reg-stepper-item.is-active {
+  color: #1e3a8a;
+}
+
+.reg-stepper-dot {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 800;
+  background-color: #e2e8f0;
+  color: #475569;
+  transition: all 0.2s ease;
+}
+
+.reg-stepper-item.is-active .reg-stepper-dot {
+  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+  color: #ffffff;
+  box-shadow: 0 4px 10px -2px rgba(37, 99, 235, 0.45);
+}
+
+.reg-stepper-line {
+  flex: 1;
+  height: 2px;
+  min-width: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #93c5fd 0%, #fde68a 100%);
+}
+
+/* Rounded-2xl Step Cards */
+.reg-step-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 1rem;
+  box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.14), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.reg-step-card:focus-within {
+  border-color: #93c5fd;
+  box-shadow: 0 12px 28px -14px rgba(29, 78, 216, 0.22), 0 0 0 3px rgba(59, 130, 246, 0.08);
+}
+
+.reg-step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.875rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.reg-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #1e40af, #2563eb);
+  color: #ffffff;
+  box-shadow: 0 3px 8px -2px rgba(37, 99, 235, 0.4);
+  flex-shrink: 0;
+}
+
+.reg-step-badge-amber {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  box-shadow: 0 3px 8px -2px rgba(245, 158, 11, 0.4);
+}
+
+.reg-accent-chip,
+.reg-autofill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  background-color: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.reg-autofill-chip {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+/* Step 1: Dual ID Card Dropzones */
+.id-dropzone-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.id-dropzone-card {
+  background-color: #f8fafc;
+  border: 1.5px dashed #93c5fd;
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.id-dropzone-card:hover {
+  background-color: #eff6ff;
+  border-color: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -10px rgba(37, 99, 235, 0.32);
+}
+
+#idBackDropzone.id-dropzone-card {
+  border-color: #fcd34d;
+}
+
+#idBackDropzone.id-dropzone-card:hover {
+  background-color: #fffbeb;
+  border-color: #d97706;
+  box-shadow: 0 8px 18px -10px rgba(217, 119, 6, 0.28);
+}
+
+.id-dropzone-card.dropzone-dragover {
+  border-style: solid !important;
+  border-color: #1d4ed8 !important;
+  background-color: #dbeafe !important;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16) !important;
+}
+
+.id-card-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+}
+
+.id-side-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.id-side-tag {
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.id-side-tag-amber {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.id-dropzone-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.25rem;
+  padding: 0.55rem 0.4rem;
+  cursor: pointer;
+}
+
+.id-upload-icon-wrap {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  background: linear-gradient(135deg, #dbeafe, #eff6ff);
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  margin-bottom: 0.15rem;
+  transition: transform 0.2s ease;
+}
+
+.id-upload-icon-amber {
+  background: linear-gradient(135deg, #fef3c7, #fffbeb);
+  color: #d97706;
+  border-color: #fde68a;
+}
+
+.id-dropzone-card:hover .id-upload-icon-wrap {
+  transform: scale(1.08);
+}
+
+/* ID Preview Container */
+.id-preview-container {
+  position: relative;
+  height: 4.5rem;
+  width: 100%;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.id-preview-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #94a3b8;
+  padding: 0 0.5rem;
+  text-align: center;
+}
+
+.id-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.id-preview-remove {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 9999px;
+  background-color: rgba(15, 23, 42, 0.75);
+  color: #ffffff;
+  font-size: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease;
+}
+
+.id-preview-remove:hover {
+  background-color: #e11d48;
+}
+
+/* Step 2: Avatar Preview & Auto-filled Inputs */
+.reg-profile-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+
+.reg-avatar-preview-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 4.75rem;
+}
+
+.reg-avatar-frame {
+  position: relative;
+  width: 4.25rem;
+  height: 4.25rem;
+  padding: 3px;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #2563eb 0%, #f59e0b 100%);
+  box-shadow: 0 8px 18px -6px rgba(37, 99, 235, 0.35);
+}
+
+.reg-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0.8rem;
+  background-color: #f8fafc;
+  border: 2px solid #ffffff;
+}
+
+.reg-avatar-edit-btn {
+  position: absolute;
+  bottom: -0.25rem;
+  right: -0.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background-color: #1e40af;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.reg-avatar-edit-btn:hover {
+  background-color: #d97706;
+  transform: scale(1.08);
+}
+
+.reg-field-label {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.25rem;
+}
+
+.reg-input-icon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  padding-left: 0.85rem;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+
+.reg-input {
+  width: 100%;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #0f172a;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  transition: all 0.18s ease;
+}
+
+.reg-input-with-icon {
+  padding-left: 2.35rem;
+}
+
+.reg-input::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.reg-input:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.reg-input.is-autofilled {
+  background-color: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.reg-select {
+  font-size: 0.8rem;
+  padding-right: 0.5rem;
+}
+
+/* Step 3: Phone (+880), Send OTP, 4-Digit OTP Boxes, Timer & Phone Verified Badge */
+.phone-input-group {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.85rem;
+  overflow: hidden;
+  transition: all 0.18s ease;
+}
+
+.phone-input-group:focus-within {
+  background-color: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.phone-prefix-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.75rem;
+  background: linear-gradient(180deg, #eff6ff 0%, #e0e7ff 100%);
+  border-right: 1px solid #cbd5e1;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #1e3a8a;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bd-flag-dot {
+  width: 0.85rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  background-color: #006a4e;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.bd-flag-dot::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 46%;
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 9999px;
+  background-color: #f42a41;
+  transform: translate(-50%, -50%);
+}
+
+.phone-number-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0.58rem 0.7rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #0f172a;
+  letter-spacing: 0.02em;
+}
+
+.phone-number-input:focus {
+  outline: none;
+}
+
+.phone-number-input::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.send-otp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0 0.9rem;
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: filter 0.15s ease, transform 0.15s ease;
+  cursor: pointer;
+}
+
+.send-otp-btn:hover {
+  filter: brightness(1.06);
+}
+
+.send-otp-btn:active {
+  transform: scale(0.98);
+}
+
+.send-otp-btn:disabled {
+  background: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+/* OTP Verification Panel */
+.otp-verification-panel {
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  border: 1px solid #dbeafe;
+  padding: 0.8rem 0.9rem;
+}
+
+.otp-boxes-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.otp-boxes-container {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.otp-digit-input {
+  width: 2.75rem;
+  height: 2.9rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid #cbd5e1;
+  background-color: #ffffff;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.04);
+  transition: all 0.18s ease;
+}
+
+.otp-digit-input::placeholder {
+  color: #cbd5e1;
+}
+
+.otp-digit-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  transform: translateY(-1px);
+}
+
+.otp-digit-input.is-verified {
+  border-color: #10b981;
+  background-color: #ecfdf5;
+  color: #065f46;
+}
+
+.verify-otp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.625rem 0.95rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.35);
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.verify-otp-btn:hover {
+  filter: brightness(1.07);
+}
+
+/* Countdown Timer Pill */
+.otp-timer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 9999px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.otp-timer-badge strong {
+  color: #b45309;
+  font-weight: 800;
+}
+
+.otp-timer-badge.is-expired {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+/* Phone Verified Status Badge */
+.phone-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border: 1px solid #6ee7b7;
+  color: #047857;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 3px 10px -3px rgba(16, 185, 129, 0.35);
+  white-space: nowrap;
+}
+
+.phone-verified-badge i {
+  color: #059669;
+  font-size: 0.75rem;
+}
+
+/* Account Security Footer Card & Submit CTA */
+.reg-security-card {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 0.9rem 1rem;
+}
+
+.reg-submit-btn {
+  background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #4f46e5 100%);
+  box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.45);
+}
+
+.reg-submit-btn:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 12px 28px -6px rgba(37, 99, 235, 0.55);
+}
+
+/* Mobile & Narrow Viewport Responsiveness */
+@media (max-width: 640px) {
+  #authModal.auth-modal-overlay {
+    padding: 0.75rem 0.625rem 3.25rem !important;
+  }
+
+  #authModal .auth-modal-card {
+    padding: 1.125rem 1rem 1.35rem !important;
+    border-radius: 1.35rem !important;
+  }
+
+  .reg-stepper {
+    padding: 0.45rem 0.5rem;
+    gap: 0.25rem;
+  }
+
+  .reg-stepper-item {
+    gap: 0.25rem;
+  }
+
+  .reg-stepper-dot {
+    width: 1.15rem;
+    height: 1.15rem;
+    font-size: 0.6rem;
+    flex-shrink: 0;
+  }
+
+  .reg-stepper-label {
+    font-size: 0.6rem;
+  }
+
+  .reg-stepper-line {
+    min-width: 6px;
+  }
+
+  .id-dropzone-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .reg-profile-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .reg-avatar-preview-box {
+    flex-direction: row;
+    width: 100%;
+    gap: 0.75rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.875rem;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+  }
+
+  .reg-avatar-preview-box span {
+    margin-top: 0;
+    text-align: left;
+    font-size: 0.75rem;
+    color: #334155;
+  }
+
+  .otp-boxes-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .otp-boxes-container {
+    justify-content: space-between;
+  }
+
+  .otp-digit-input {
+    flex: 1;
+    max-width: 3.25rem;
+  }
+
+  .verify-otp-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .phone-input-group {
+    flex-wrap: wrap;
+  }
+
+  .phone-prefix-badge {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .send-otp-btn {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border-top: 1px solid rgba(217, 119, 6, 0.25);
+  }
+}
+
+
+>>>>>>> origin/ruma-dev
 
 .chat-bubble-seller {
   background: #ffffff;

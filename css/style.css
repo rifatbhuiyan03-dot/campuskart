@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /**
  * ==========================================================================
  * CampusKart - Mobile UI Polish & Responsive Stylesheet (css/style.css)
@@ -207,4 +208,319 @@
 
 #passwordSetupCard input:focus {
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+=======
+/* ==========================================================================
+   CampusKart - NUB Student ID Scanner & Registration Fields Styles
+   Companion stylesheet for NUB ID OCR Scanner & Responsive Field Grid.
+   Preserves existing app-level styles in css/custom.css.
+   ========================================================================== */
+
+/* Step 1: NUB Student ID OCR Upload & Camera Trigger Area */
+.nub-ocr-scanner-box {
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  border: 2px dashed #93c5fd;
+  border-radius: 1rem;
+  padding: 1.15rem 1rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  cursor: pointer;
+}
+
+.nub-ocr-scanner-box:hover {
+  border-color: #2563eb;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 65%, #fffbeb 100%);
+  box-shadow: 0 10px 24px -12px rgba(37, 99, 235, 0.32);
+}
+
+.nub-ocr-scanner-box.dropzone-dragover,
+.nub-ocr-scanner-box.is-dragover {
+  border-style: solid;
+  border-color: #1d4ed8;
+  background: #dbeafe;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
+  transform: scale(1.005);
+}
+
+.nub-ocr-icon-badge {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: #1d4ed8;
+  background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 6px 14px -6px rgba(29, 78, 216, 0.35);
+  transition: transform 0.2s ease;
+}
+
+.nub-ocr-scanner-box:hover .nub-ocr-icon-badge {
+  transform: translateY(-2px) scale(1.05);
+}
+
+.nub-scan-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.15rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #1e40af 0%, #2563eb 65%, #1d4ed8 100%);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 18px -6px rgba(29, 78, 216, 0.45);
+  cursor: pointer;
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nub-scan-btn:hover {
+  filter: brightness(1.07);
+  box-shadow: 0 10px 22px -6px rgba(29, 78, 216, 0.55);
+}
+
+.nub-scan-btn:active {
+  transform: scale(0.98);
+}
+
+.nub-scan-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.nub-scan-hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  color: #64748b;
+}
+
+/* Scanned ID Card Thumbnail Preview */
+.nub-card-preview-strip {
+  margin-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.875rem;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+
+.nub-card-preview-thumb {
+  width: 4.5rem;
+  height: 2.85rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  flex-shrink: 0;
+}
+
+/* Smooth OCR Loading Indicator (Spinner + Animated Progress Bar) */
+.ocr-loading-indicator {
+  margin-top: 0.75rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.95rem;
+  background: linear-gradient(135deg, #eff6ff 0%, #fffbeb 100%);
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 6px 16px -8px rgba(37, 99, 235, 0.25);
+}
+
+.ocr-loading-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+.ocr-spinner-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ocr-spinner {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(37, 99, 235, 0.2);
+  border-top-color: #2563eb;
+  border-right-color: #f59e0b;
+  animation: nubOcrSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes nubOcrSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ocr-loading-title {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #1e3a8a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ocr-loading-badge {
+  font-size: 0.625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  background-color: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #93c5fd;
+  flex-shrink: 0;
+}
+
+.ocr-progress-track {
+  width: 100%;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background-color: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+  position: relative;
+}
+
+.ocr-progress-fill {
+  height: 100%;
+  width: 45%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #1d4ed8 0%, #3b82f6 50%, #f59e0b 100%);
+  animation: nubOcrProgressSlide 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transition: width 0.3s ease;
+}
+
+@keyframes nubOcrProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(65%);
+  }
+  100% {
+    transform: translateX(230%);
+  }
+}
+
+.ocr-loading-subtext {
+  margin-top: 0.45rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.35;
+}
+
+/* Step 2: Extracted Avatar Preview Banner & Responsive 1-col / 2-col Input Grid */
+.nub-avatar-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.75rem 0.875rem;
+  margin-bottom: 0.9rem;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  border: 1px solid #dbeafe;
+}
+
+.nub-avatar-ring {
+  position: relative;
+  width: 4rem;
+  height: 4rem;
+  padding: 2.5px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #1d4ed8 0%, #f59e0b 100%);
+  box-shadow: 0 8px 18px -6px rgba(29, 78, 216, 0.38);
+  flex-shrink: 0;
+}
+
+.nub-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  object-fit: cover;
+  border: 2px solid #ffffff;
+  background-color: #f1f5f9;
+  display: block;
+}
+
+.nub-reg-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .nub-reg-fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem;
+  }
+
+  .nub-field-full {
+    grid-column: span 2 / span 2;
+  }
+}
+
+/* Readonly Student ID state once scanned */
+.reg-input[readonly] {
+  background-color: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+  font-weight: 700;
+  cursor: not-allowed;
+}
+
+.reg-input[readonly]:focus {
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.16);
+}
+
+.nub-readonly-tag {
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 9999px;
+  padding: 0.08rem 0.45rem;
+}
+
+/* Mobile touch-friendly tweaks for scanner & avatar banner */
+@media (max-width: 639px) {
+  .nub-ocr-scanner-box {
+    padding: 0.95rem 0.75rem;
+  }
+
+  .nub-scan-btn {
+    width: 100%;
+  }
+
+  .nub-avatar-banner {
+    padding: 0.65rem 0.75rem;
+    gap: 0.75rem;
+  }
+
+  .nub-avatar-ring {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+>>>>>>> origin/ruma-dev
 }
