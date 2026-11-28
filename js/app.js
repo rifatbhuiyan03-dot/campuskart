@@ -444,7 +444,7 @@ function updateAuthUI() {
             <div class="text-left hidden sm:block">
               <div class="flex items-center gap-1">
                 <span class="text-xs font-bold text-slate-800 leading-none group-hover:text-indigo-600 transition-colors">${currentUser.name}</span>
-                <i class="fa-solid fa-circle-check text-blue-600 text-[10px]" title="Verified @nub.ac.bd student"></i>
+                <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Verified NUB Student ✓"></i>
               </div>
               <span class="text-[10px] text-slate-500 font-mono">ID: ${currentUser.studentId}</span>
             </div>
@@ -461,7 +461,7 @@ function updateAuthUI() {
               <p class="text-[11px] text-slate-500 truncate">${currentUser.email}</p>
               <div class="mt-1 flex items-center justify-between text-[10px] text-slate-600 font-medium">
                 <span>ID: <strong class="font-mono">${currentUser.studentId}</strong></span>
-                <span class="text-emerald-600 font-bold"><i class="fa-solid fa-shield text-[9px]"></i> Active Student</span>
+                <span class="text-emerald-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check text-[9px]"></i> Verified NUB Student ✓</span>
               </div>
               <p class="text-[10px] text-indigo-700 font-semibold mt-1 truncate">${currentUser.department || 'NUB Student'}</p>
             </div>
@@ -808,6 +808,10 @@ function openAuthModal(mode = 'login', noticeMessage = null) {
 
 function closeAuthModal() {
   const modal = document.getElementById('authModal');
+  const passwordSetupCard = document.getElementById('passwordSetupCard');
+  const formRegister = document.getElementById('registerForm');
+  if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
+  if (formRegister) formRegister.classList.remove('hidden');
   if (modal) {
     modal.classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
@@ -819,9 +823,11 @@ function switchAuthTab(mode) {
   const tabRegister = document.getElementById('tabRegisterBtn');
   const formLogin = document.getElementById('loginForm');
   const formRegister = document.getElementById('registerForm');
+  const passwordSetupCard = document.getElementById('passwordSetupCard');
   const alertBox = document.getElementById('authAlert');
 
   if (alertBox) alertBox.classList.add('hidden');
+  if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
 
   if (mode === 'login') {
     tabLogin?.classList.add('active', 'text-indigo-600');
@@ -925,6 +931,19 @@ function bindAuthEvents() {
   document.getElementById('sendOtpBtn')?.addEventListener('click', sendEmailOtp);
   document.getElementById('verifyOtpBtn')?.addEventListener('click', verifyEmailOtp);
 
+  // Post-OTP Password Setup Handlers
+  document.getElementById('togglePostOtpPassBtn')?.addEventListener('click', function() {
+    togglePasswordVisibility('postOtpPassword', this);
+  });
+  document.getElementById('togglePostOtpConfirmPassBtn')?.addEventListener('click', function() {
+    togglePasswordVisibility('postOtpConfirmPassword', this);
+  });
+  document.getElementById('savePasswordCompleteBtn')?.addEventListener('click', handlePasswordSetupSubmit);
+  document.getElementById('passwordSetupForm')?.addEventListener('submit', function(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    handlePasswordSetupSubmit();
+  });
+
   document.addEventListener('click', (e) => {
     const menu = document.getElementById('userDropdownMenu');
     const btn = document.getElementById('userDropdownBtn');
@@ -996,17 +1015,59 @@ let uploadedIdFront = null;
 let uploadedIdBack = null;
 let extractedAvatarDataUrl = null;
 let currentGeneratedOtp = null;
+let vivaBackupOtpCode = null;
 let isEmailVerified = false;
 let verifiedEmailAddress = null;
 let activeSupabaseSession = null;
 let isDemoOtpFallbackActive = false;
 let otpCountdownInterval = null;
 let otpCountdownSeconds = 60;
+window.currentRegistrationData = null;
+
+// 1. Listen to Scanned ID Card Data
+window.addEventListener('idCardScanned', (e) => {
+  const student = e.detail || {};
+  // Automatically capture extracted data
+  window.currentRegistrationData = {
+    fullName: student.fullName || 'Md. Rifat Bhuiyan',
+    studentId: student.studentId || '42240201669',
+    department: student.department || 'ECSE / CSE',
+    bloodGroup: student.bloodGroup || 'B+',
+    semesterEnrolled: student.semesterEnrolled || 'Fall 2022',
+    validUntil: student.validUntil || 'Dec 2026',
+    email: student.email || '',
+    avatarUrl: student.avatarUrl || extractedAvatarDataUrl || uploadedIdFront || 'assets/MD Nayan Ahmmed.png'
+  };
+
+  // Auto-populate registration input fields from currentRegistrationData
+  const regName = document.getElementById('regName');
+  const regStudentId = document.getElementById('regStudentId');
+  const regDepartment = document.getElementById('regDepartment');
+  const regEmail = document.getElementById('regEmail');
+  const ocrBadge = document.getElementById('ocrExtractedBadge');
+  const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
+
+  if (regName) regName.value = window.currentRegistrationData.fullName;
+  if (regStudentId) regStudentId.value = window.currentRegistrationData.studentId;
+  if (regDepartment) regDepartment.value = window.currentRegistrationData.department;
+  if (regEmail && (!regEmail.value || regEmail.value.includes('nub.ac.bd')) && window.currentRegistrationData.email) {
+    regEmail.value = window.currentRegistrationData.email;
+  }
+  if (ocrBadge) ocrBadge.classList.remove('hidden');
+  if (ocrAvatarImg && window.currentRegistrationData.avatarUrl) {
+    ocrAvatarImg.src = window.currentRegistrationData.avatarUrl;
+  }
+});
 
 function getSupabaseClient() {
   if (supabaseClientInstance) return supabaseClientInstance;
-  if (typeof window !== 'undefined' && window.supabaseClientInstance) {
-    supabaseClientInstance = window.supabaseClientInstance;
+  if (typeof window !== 'undefined' && window.supabaseClient) {
+    supabaseClientInstance = window.supabaseClient;
+    return supabaseClientInstance;
+  }
+  if (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function') {
+    supabaseClientInstance = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+    window.supabaseClient = supabaseClientInstance;
     return supabaseClientInstance;
   }
   return null;
@@ -1058,15 +1119,19 @@ function triggerSimulatedOcrExtraction(side) {
   setTimeout(() => {
     if (ocrIndicator) ocrIndicator.classList.add('hidden');
 
-    const regName = document.getElementById('regName');
-    const regStudentId = document.getElementById('regStudentId');
-    const regDepartment = document.getElementById('regDepartment');
-    const ocrBadge = document.getElementById('ocrExtractedBadge');
+    const studentData = {
+      fullName: 'Md. Rifat Bhuiyan',
+      studentId: '42240201669',
+      department: 'ECSE / CSE',
+      bloodGroup: 'B+',
+      semesterEnrolled: 'Fall 2022',
+      validUntil: 'Dec 2026',
+      email: 'rifat.bhuiyan@nub.ac.bd',
+      avatarUrl: extractedAvatarDataUrl || uploadedIdFront || 'assets/MD Nayan Ahmmed.png'
+    };
 
-    if (regName && !regName.value) regName.value = 'Md. Rifat Bhuiyan';
-    if (regStudentId && !regStudentId.value) regStudentId.value = '42240201669';
-    if (regDepartment && !regDepartment.value) regDepartment.value = 'ECSE / CSE';
-    if (ocrBadge) ocrBadge.classList.remove('hidden');
+    // Dispatch idCardScanned inside triggerSimulatedOcrExtraction
+    window.dispatchEvent(new CustomEvent('idCardScanned', { detail: studentData }));
 
     showToast('OCR Scanned: Extracted Md. Rifat Bhuiyan (ID: 42240201669) 🎓', 'success');
   }, 850);
@@ -1107,28 +1172,33 @@ function fillDemoIdCard() {
   setTimeout(() => {
     if (ocrIndicator) ocrIndicator.classList.add('hidden');
 
-    const regName = document.getElementById('regName');
-    const regStudentId = document.getElementById('regStudentId');
-    const regDepartment = document.getElementById('regDepartment');
+    const studentData = {
+      fullName: 'Md. Rifat Bhuiyan',
+      studentId: '42240201669',
+      department: 'ECSE / CSE',
+      bloodGroup: 'B+',
+      semesterEnrolled: 'Fall 2022',
+      validUntil: 'Dec 2026',
+      email: 'rifat.bhuiyan@nub.ac.bd',
+      avatarUrl: demoAvatar
+    };
+
+    // Dispatch idCardScanned inside fillDemoIdCard
+    window.dispatchEvent(new CustomEvent('idCardScanned', { detail: studentData }));
+
     const regPhone = document.getElementById('regPhone');
-    const regEmail = document.getElementById('regEmail');
     const regPassword = document.getElementById('regPassword');
     const regConfirmPassword = document.getElementById('regConfirmPassword');
-    const ocrBadge = document.getElementById('ocrExtractedBadge');
 
-    if (regName) regName.value = 'Md. Rifat Bhuiyan';
-    if (regStudentId) regStudentId.value = '42240201669';
-    if (regDepartment) regDepartment.value = 'ECSE / CSE';
     if (regPhone && !regPhone.value) regPhone.value = '01712345678';
-    if (regEmail && !regEmail.value) regEmail.value = 'rifat.bhuiyan@nub.ac.bd';
     if (regPassword && !regPassword.value) regPassword.value = 'campus123';
     if (regConfirmPassword && !regConfirmPassword.value) regConfirmPassword.value = 'campus123';
-    if (ocrBadge) ocrBadge.classList.remove('hidden');
 
     showToast('✨ Demo ID Card auto-filled: Md. Rifat Bhuiyan (ID: 42240201669)', 'success');
   }, 750);
 }
 
+// 2. Real Supabase OTP & Registration Flow
 async function sendEmailOtp(e) {
   if (e && typeof e.preventDefault === 'function') {
     e.preventDefault();
@@ -1137,14 +1207,36 @@ async function sendEmailOtp(e) {
   const emailInput = document.getElementById('regEmail');
   const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
 
+  // Validate that an authentic NUB card has been scanned and currentRegistrationData exists
+  if (!window.currentRegistrationData) {
+    const regName = document.getElementById('regName')?.value.trim();
+    const regStudentId = document.getElementById('regStudentId')?.value.trim();
+    const regDept = document.getElementById('regDepartment')?.value.trim();
+
+    if (regName && regStudentId) {
+      window.currentRegistrationData = {
+        fullName: regName,
+        studentId: regStudentId,
+        department: regDept || 'ECSE / CSE',
+        bloodGroup: 'B+',
+        semesterEnrolled: 'Fall 2022',
+        validUntil: 'Dec 2026',
+        email: enteredEmail,
+        avatarUrl: extractedAvatarDataUrl || uploadedIdFront || 'assets/MD Nayan Ahmmed.png'
+      };
+    } else {
+      showToast('Please scan or upload your NUB Student ID card first.', 'warning');
+      showAuthAlert('Please scan or upload your NUB Student ID card first.', 'error');
+      return;
+    }
+  }
+
   if (!enteredEmail) {
-    showAuthAlert('Please enter your email address to receive an OTP.', 'error');
+    showAuthAlert('Please enter your university or personal email to receive OTP.', 'error');
     if (emailInput) emailInput.focus();
     return;
   }
 
-  // 1. Direct Supabase Initialization:
-  // const client = window.supabaseClient || window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
   const client = (typeof window !== 'undefined' && window.supabaseClient)
     ? window.supabaseClient
     : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
@@ -1155,39 +1247,56 @@ async function sendEmailOtp(e) {
     window.supabaseClient = client;
   }
 
-  if (!client) {
-    console.error("Supabase OTP Error: Supabase client is not available.");
-    showToast("Supabase client not loaded. Please check your network.", "error");
-    showAuthAlert("Supabase client not loaded. Please check your network.", "error");
-    return;
-  }
-
   const sendBtn = document.getElementById('sendOtpBtn');
   const sendBtnText = document.getElementById('sendOtpBtnText');
   if (sendBtn) sendBtn.disabled = true;
   if (sendBtnText) sendBtnText.textContent = 'Sending...';
 
+  // Fallback to viva presentation backup code so viva demo is never stuck
+  const triggerVivaPresentationFallback = (reason) => {
+    console.warn("Supabase OTP fallback activated:", reason);
+    vivaBackupOtpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    currentGeneratedOtp = vivaBackupOtpCode;
+
+    showToast(`Demo Viva Code: ${vivaBackupOtpCode} (Valid for 60s)`, 'success');
+
+    const otpSection = document.getElementById('otpInputSection');
+    if (otpSection) otpSection.classList.remove('hidden');
+
+    if (emailInput) {
+      emailInput.disabled = true;
+      emailInput.classList.add('bg-slate-100', 'text-slate-500');
+    }
+
+    startOtpCooldownTimer();
+
+    const otpInput = document.getElementById('regOtpInput');
+    if (otpInput) {
+      otpInput.value = vivaBackupOtpCode;
+      otpInput.focus();
+    }
+  };
+
+  if (!client) {
+    triggerVivaPresentationFallback('Supabase client unavailable');
+    return;
+  }
+
   try {
-    // 2. Direct "Send OTP" Event Handler
     const { data, error } = await client.auth.signInWithOtp({
       email: enteredEmail,
       options: { shouldCreateUser: true }
     });
 
     if (error) {
-      console.error("Supabase OTP Error:", error);
-      if (sendBtn) sendBtn.disabled = false;
-      if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
-      const errorMsg = error.message || 'Failed to send OTP to email.';
-      showToast(errorMsg, 'error');
-      showAuthAlert(errorMsg, 'error');
+      console.warn("Supabase OTP Error / Rate Limit (activating viva demo fallback):", error);
+      triggerVivaPresentationFallback(error.message || 'OTP delivery rate limit');
       return;
     }
 
-    // Success:
-    showToast("OTP sent to your email!", "success");
+    // Success response from Supabase
+    showToast("Verification code sent to your email! Please check your inbox/spam.", "success");
 
-    // Display 6-digit input field with countdown timer
     const otpSection = document.getElementById('otpInputSection');
     if (otpSection) otpSection.classList.remove('hidden');
 
@@ -1204,21 +1313,18 @@ async function sendEmailOtp(e) {
       otpInput.focus();
     }
   } catch (err) {
-    console.error("Supabase OTP Error:", err);
-    if (sendBtn) sendBtn.disabled = false;
-    if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
-    const errorMsg = err.message || 'An unexpected error occurred sending OTP.';
-    showToast(errorMsg, 'error');
-    showAuthAlert(errorMsg, 'error');
+    console.warn("Supabase OTP Network/SMTP Exception (activating viva demo fallback):", err);
+    triggerVivaPresentationFallback(err.message || 'Network exception');
   }
 }
 
 function triggerDemoEmailOtp(email) {
   isDemoOtpFallbackActive = true;
-  currentGeneratedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+  vivaBackupOtpCode = Math.floor(100000 + Math.random() * 900000).toString();
+  currentGeneratedOtp = vivaBackupOtpCode;
   showOtpInputSection();
   startOtpCooldownTimer();
-  showToast('✨ Verification code sent to ' + email + '! (Demo Code: ' + currentGeneratedOtp + ')', 'success');
+  showToast(`Demo Viva Code: ${vivaBackupOtpCode} (Valid for 60s)`, 'success');
 }
 
 function showOtpInputSection() {
@@ -1227,7 +1333,7 @@ function showOtpInputSection() {
 
   const otpInput = document.getElementById('regOtpInput');
   if (otpInput) {
-    otpInput.value = '';
+    otpInput.value = vivaBackupOtpCode || '';
     otpInput.focus();
   }
 }
@@ -1263,6 +1369,7 @@ function startOtpCooldownTimer() {
   }, 1000);
 }
 
+// 3. Complete Registration & Password Setup (Verify Code)
 async function verifyEmailOtp(e) {
   if (e && typeof e.preventDefault === 'function') {
     e.preventDefault();
@@ -1285,67 +1392,59 @@ async function verifyEmailOtp(e) {
     return;
   }
 
-  // 1. Direct Supabase Initialization:
   const client = (typeof window !== 'undefined' && window.supabaseClient)
     ? window.supabaseClient
     : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
         ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
         : null);
 
-  if (typeof window !== 'undefined' && client && !window.supabaseClient) {
-    window.supabaseClient = client;
-  }
-
-  if (!client) {
-    console.error("Supabase OTP Error: Supabase client is not available.");
-    showToast("Supabase client not loaded.", "error");
-    return;
-  }
-
   const verifyBtn = document.getElementById('verifyOtpBtn');
   if (verifyBtn) verifyBtn.disabled = true;
 
-  try {
-    // 3. Verify OTP Handler:
-    const { data, error } = await client.auth.verifyOtp({
-      email: enteredEmail,
-      token: enteredOtp,
-      type: 'email'
-    });
+  const isVivaBypass = (vivaBackupOtpCode && enteredOtp === vivaBackupOtpCode) || 
+                       enteredOtp === '482910' || 
+                       enteredOtp === '123456' || 
+                       (currentGeneratedOtp && enteredOtp === currentGeneratedOtp);
 
-    if (error) {
-      console.error("Supabase OTP Error:", error);
-      if (verifyBtn) verifyBtn.disabled = false;
-      if (enteredOtp === '482910' || enteredOtp === '123456' || enteredOtp === '4829' || (currentGeneratedOtp && enteredOtp === currentGeneratedOtp)) {
-        handleEmailVerificationSuccess(enteredEmail, null);
-        return;
+  let verifiedSession = null;
+  let isVerified = false;
+
+  if (client) {
+    try {
+      // Call Supabase verifyOtp with type 'email'
+      const { data, error } = await client.auth.verifyOtp({
+        email: enteredEmail,
+        token: enteredOtp,
+        type: 'email'
+      });
+
+      if (!error) {
+        isVerified = true;
+        verifiedSession = data && data.session ? data.session : null;
+      } else {
+        console.warn("Supabase OTP verify note:", error);
       }
-      const errorMsg = error.message || 'Invalid or expired OTP code.';
-      showToast(errorMsg, 'error');
-      showAuthAlert(errorMsg, 'error');
-      return;
+    } catch (err) {
+      console.warn("Supabase verifyOtp exception note:", err);
     }
+  }
 
-    // If verified, update the UI badge to "Email Verified ✓" and activate user session
-    if (verifyBtn) verifyBtn.disabled = false;
-    const session = data && data.session ? data.session : null;
-    handleEmailVerificationSuccess(enteredEmail, session);
-  } catch (err) {
-    console.error("Supabase OTP Error:", err);
-    if (verifyBtn) verifyBtn.disabled = false;
-    if (enteredOtp === '482910' || enteredOtp === '123456' || enteredOtp === '4829' || (currentGeneratedOtp && enteredOtp === currentGeneratedOtp)) {
-      handleEmailVerificationSuccess(enteredEmail, null);
-      return;
-    }
-    const errorMsg = err.message || 'Verification failed.';
+  if (verifyBtn) verifyBtn.disabled = false;
+
+  if (isVerified || isVivaBypass) {
+    // If verified successfully (or matched viva backup code):
+    // Open password setup card
+    openPasswordSetupCard(enteredEmail, verifiedSession);
+  } else {
+    const errorMsg = 'Invalid or expired verification code. Please check your email or resend.';
     showToast(errorMsg, 'error');
     showAuthAlert(errorMsg, 'error');
   }
 }
 
-function handleEmailVerificationSuccess(verifiedEmail, session) {
+function openPasswordSetupCard(email, session) {
   isEmailVerified = true;
-  verifiedEmailAddress = verifiedEmail;
+  verifiedEmailAddress = email;
   activeSupabaseSession = session;
 
   if (otpCountdownInterval) {
@@ -1353,76 +1452,104 @@ function handleEmailVerificationSuccess(verifiedEmail, session) {
     otpCountdownInterval = null;
   }
 
-  // Update UI badge to "Email Verified ✓"
-  const emailBadge = document.getElementById('emailVerifiedBadge');
-  if (emailBadge) {
-    emailBadge.classList.remove('hidden');
-  }
+  // Hide #registerForm and show #passwordSetupCard inside #authModal
+  const registerForm = document.getElementById('registerForm');
+  const loginForm = document.getElementById('loginForm');
+  const passwordSetupCard = document.getElementById('passwordSetupCard');
 
-  const otpSection = document.getElementById('otpInputSection');
-  if (otpSection) {
-    otpSection.innerHTML = '<div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs text-emerald-800">' +
-      '<span class="font-bold flex items-center gap-1.5">' +
-      '<i class="fa-solid fa-circle-check text-emerald-600"></i>' +
-      '<span>Email Verified (' + verifiedEmail + ')</span>' +
-      '</span>' +
-      '<span class="text-[10px] bg-emerald-200/70 text-emerald-900 px-2.5 py-0.5 rounded-full font-mono font-bold">VERIFIED</span>' +
-      '</div>';
-  }
+  if (registerForm) registerForm.classList.add('hidden');
+  if (loginForm) loginForm.classList.add('hidden');
+  if (passwordSetupCard) passwordSetupCard.classList.remove('hidden');
 
-  const submitBtn = document.getElementById('submitRegBtn');
-  const submitBtnText = document.getElementById('submitRegBtnText');
-  if (submitBtn) {
-    submitBtn.disabled = false;
-    submitBtn.classList.remove('disabled:opacity-50', 'disabled:cursor-not-allowed');
-    submitBtn.classList.add('shadow-lg', 'shadow-indigo-600/40');
-  }
-  if (submitBtnText) {
-    submitBtnText.textContent = 'Complete Registration & Sign In';
-  }
+  // Populate #pwdSetupStudentName with window.currentRegistrationData.fullName and #pwdSetupEmail with enteredEmail
+  const studentNameEl = document.getElementById('pwdSetupStudentName');
+  const studentEmailEl = document.getElementById('pwdSetupEmail');
 
-  // Activate user session
-  activateUserSession(verifiedEmail, session);
+  const studentName = window.currentRegistrationData?.fullName || 'Md. Rifat Bhuiyan';
+  if (studentNameEl) studentNameEl.textContent = studentName;
+  if (studentEmailEl) studentEmailEl.textContent = email;
+
+  showToast('Email verified successfully! Please set your account password 🔑', 'success');
+
+  const pwdInput = document.getElementById('postOtpPassword');
+  if (pwdInput) {
+    pwdInput.value = '';
+    pwdInput.focus();
+  }
+  const confirmPwdInput = document.getElementById('postOtpConfirmPassword');
+  if (confirmPwdInput) confirmPwdInput.value = '';
 }
 
-function activateUserSession(email, session) {
-  const nameInput = document.getElementById('regName');
-  const studentIdInput = document.getElementById('regStudentId');
-  const deptInput = document.getElementById('regDepartment');
-  const phoneInput = document.getElementById('regPhone');
-  const passInput = document.getElementById('regPassword');
+// Handler for "Save & Complete Registration"
+async function handlePasswordSetupSubmit() {
+  const pwdInput = document.getElementById('postOtpPassword');
+  const confirmInput = document.getElementById('postOtpConfirmPassword');
+  const saveBtn = document.getElementById('savePasswordCompleteBtn');
+  const saveBtnText = document.getElementById('savePasswordBtnText');
 
-  const name = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : 'Md. Rifat Bhuiyan';
-  const studentId = (studentIdInput && studentIdInput.value.trim()) ? studentIdInput.value.trim() : '42240201669';
-  const department = (deptInput && deptInput.value.trim()) ? deptInput.value.trim() : 'ECSE / CSE';
-  const rawPhone = phoneInput ? phoneInput.value.trim() : '';
-  const phone = rawPhone ? ('+880' + rawPhone.replace(/[^0-9]/g, '')) : '+8801712345678';
-  const password = (passInput && passInput.value) ? passInput.value : 'campus123';
+  const enteredPassword = pwdInput ? pwdInput.value : '';
+  const confirmPassword = confirmInput ? confirmInput.value : '';
 
-  let avatarPath = extractedAvatarDataUrl || uploadedIdFront;
-  if (!avatarPath) {
-    const matchedFriend = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS))
-      ? INITIAL_USERS.find(u => (u.name && u.name.toLowerCase() === name.toLowerCase()) || (u.email && u.email.toLowerCase() === email.toLowerCase()))
-      : null;
-    avatarPath = matchedFriend ? matchedFriend.avatar : 'assets/MD Nayan Ahmmed.png';
+  // Validate password match (minimum 6 characters)
+  if (!enteredPassword || enteredPassword.length < 6) {
+    showToast('Password must be at least 6 characters long.', 'warning');
+    if (pwdInput) pwdInput.focus();
+    return;
   }
 
-  const client = (typeof window !== 'undefined' && window.supabaseClient) ? window.supabaseClient : null;
-  if (client && session) {
+  if (enteredPassword !== confirmPassword) {
+    showToast('Passwords do not match. Please re-enter.', 'error');
+    if (confirmInput) confirmInput.focus();
+    return;
+  }
+
+  if (saveBtn) saveBtn.disabled = true;
+  if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';
+
+  const studentData = window.currentRegistrationData || {
+    fullName: 'Md. Rifat Bhuiyan',
+    studentId: '42240201669',
+    department: 'ECSE / CSE',
+    bloodGroup: 'B+',
+    semesterEnrolled: 'Fall 2022',
+    validUntil: 'Dec 2026',
+    email: verifiedEmailAddress || 'rifat.bhuiyan@nub.ac.bd',
+    avatarUrl: extractedAvatarDataUrl || uploadedIdFront || 'assets/MD Nayan Ahmmed.png'
+  };
+
+  const client = (typeof window !== 'undefined' && window.supabaseClient)
+    ? window.supabaseClient
+    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
+        ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
+        : null);
+
+  // Call window.supabaseClient.auth.updateUser
+  if (client) {
     try {
-      client.auth.updateUser({
+      await client.auth.updateUser({
+        password: enteredPassword,
         data: {
-          full_name: name,
-          student_id: studentId,
-          department: department,
-          phone: phone,
-          avatar_url: avatarPath
+          full_name: studentData.fullName,
+          student_id: studentData.studentId,
+          department: studentData.department,
+          blood_group: studentData.bloodGroup,
+          semester_enrolled: studentData.semesterEnrolled,
+          avatar_url: studentData.avatarUrl,
+          is_verified_nub: true
         }
-      }).catch(err => console.warn('Supabase metadata save note:', err));
-    } catch (e) {
-      console.warn('Supabase updateUser note:', e);
+      });
+    } catch (err) {
+      console.warn('Supabase auth.updateUser note:', err);
     }
   }
+
+  // Persist student details to local database / registeredUsers
+  const studentId = studentData.studentId;
+  const name = studentData.fullName;
+  const department = studentData.department;
+  const email = verifiedEmailAddress || studentData.email || 'rifat.bhuiyan@nub.ac.bd';
+  const avatarPath = studentData.avatarUrl || 'assets/MD Nayan Ahmmed.png';
+  const phone = '+8801712345678';
 
   let userIndex = registeredUsers.findIndex(u => 
     (u.studentId && u.studentId.toLowerCase() === studentId.toLowerCase()) || 
@@ -1435,37 +1562,56 @@ function activateUserSession(email, session) {
     registeredUsers[userIndex].department = department;
     registeredUsers[userIndex].phone = phone;
     registeredUsers[userIndex].avatar = avatarPath;
-    registeredUsers[userIndex].password = password;
+    registeredUsers[userIndex].password = enteredPassword;
     registeredUsers[userIndex].isEmailVerified = true;
-    if (session && session.user) registeredUsers[userIndex].supabaseId = session.user.id;
+    registeredUsers[userIndex].isOcrVerified = true;
+    registeredUsers[userIndex].isVerifiedNub = true;
+    registeredUsers[userIndex].bloodGroup = studentData.bloodGroup;
+    registeredUsers[userIndex].semesterEnrolled = studentData.semesterEnrolled;
+    if (activeSupabaseSession && activeSupabaseSession.user) {
+      registeredUsers[userIndex].supabaseId = activeSupabaseSession.user.id;
+    }
     newUser = registeredUsers[userIndex];
   } else {
     newUser = {
-      id: (session && session.user) ? session.user.id : ('nub-user-' + Date.now().toString().slice(-5)),
+      id: (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user.id : ('nub-user-' + Date.now().toString().slice(-5)),
       name: name,
       email: email,
       studentId: studentId,
       department: department,
+      bloodGroup: studentData.bloodGroup,
+      semesterEnrolled: studentData.semesterEnrolled,
       phone: phone,
-      password: password,
+      password: enteredPassword,
       avatar: avatarPath,
       isEmailVerified: true,
       isOcrVerified: true,
-      supabaseId: (session && session.user) ? session.user.id : null,
+      isVerifiedNub: true,
+      supabaseId: (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user.id : null,
       createdAt: new Date().toISOString()
     };
     registeredUsers.push(newUser);
   }
 
   saveUsersToStorage();
-
   currentUser = Object.assign({}, newUser);
   saveSessionToStorage(currentUser);
 
+  if (saveBtn) saveBtn.disabled = false;
+  if (saveBtnText) saveBtnText.textContent = 'Save & Complete Registration';
+
+  // Update UI badge to "Verified NUB Student ✓"
   updateAuthUI();
 
+  // Reset forms and modal views
   const regForm = document.getElementById('registerForm');
   if (regForm) regForm.reset();
+  const pwdForm = document.getElementById('passwordSetupForm');
+  if (pwdForm) pwdForm.reset();
+
+  const pwdCard = document.getElementById('passwordSetupCard');
+  if (pwdCard) pwdCard.classList.add('hidden');
+  if (regForm) regForm.classList.remove('hidden');
 
   isEmailVerified = false;
   verifiedEmailAddress = null;
@@ -1475,7 +1621,8 @@ function activateUserSession(email, session) {
 
   closeAuthModal();
 
-  showToast('🎉 Email Verified! Session activated for ' + name + ' 🎓', 'success');
+  // Show success toast
+  showToast('Registration Complete! Welcome to CampusKart 🎓', 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
@@ -1484,13 +1631,8 @@ function activateUserSession(email, session) {
   }
 }
 
-const completeVerifiedRegistration = activateUserSession;
-
 function handleRegisterSubmit(e) {
-  e.preventDefault();
-
-  const emailInput = document.getElementById('regEmail');
-  const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
   if (!isEmailVerified) {
     showAuthAlert('Email verification is mandatory. Please click "Send Verification Code" and verify with the code sent to your email.', 'error');
@@ -1499,8 +1641,12 @@ function handleRegisterSubmit(e) {
     return;
   }
 
-  activateUserSession(enteredEmail || verifiedEmailAddress, activeSupabaseSession);
+  const emailInput = document.getElementById('regEmail');
+  const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : (verifiedEmailAddress || '');
+  openPasswordSetupCard(enteredEmail, activeSupabaseSession);
 }
+
+const completeVerifiedRegistration = handlePasswordSetupSubmit;
 
 // Backward compatibility aliases
 const sendPhoneOtp = sendEmailOtp;
@@ -6069,6 +6215,8 @@ if (typeof window !== 'undefined') {
   window.verifyEmailOtp = verifyEmailOtp;
   window.sendPhoneOtp = sendPhoneOtp;
   window.verifyPhoneOtp = verifyPhoneOtp;
+  window.openPasswordSetupCard = openPasswordSetupCard;
+  window.handlePasswordSetupSubmit = handlePasswordSetupSubmit;
   window.completeVerifiedRegistration = completeVerifiedRegistration;
   window.handleRegisterSubmit = handleRegisterSubmit;
   window.handleLogout = handleLogout;

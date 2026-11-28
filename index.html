@@ -192,27 +192,27 @@
           <span class="text-[10px] text-slate-400 font-medium">Scroll horizontally →</span>
         </div>
         <div class="flex flex-row items-center gap-2 overflow-x-auto no-scrollbar py-1 text-xs font-semibold">
-          <button type="button" onclick="filterByCategoryNav('All Categories')" class="px-4 py-2.5 rounded-full border border-indigo-600 bg-indigo-600 text-white shrink-0 whitespace-nowrap shadow-xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+          <button type="button" data-category="All Categories" onclick="filterByCategoryNav('All Categories')" class="category-pill filter-pill active px-4 py-2.5 rounded-full border border-indigo-600 bg-indigo-600 text-white shrink-0 whitespace-nowrap shadow-xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
             <i class="fa-solid fa-border-all text-xs"></i>
             <span>All Items</span>
           </button>
-          <button type="button" onclick="filterByCategoryNav('Textbooks')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+          <button type="button" data-category="Textbooks" onclick="filterByCategoryNav('Textbooks')" class="category-pill filter-pill px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
             <i class="fa-solid fa-book text-indigo-500 text-xs"></i>
             <span>Textbooks</span>
           </button>
-          <button type="button" onclick="filterByCategoryNav('Tech & Electronics')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+          <button type="button" data-category="Tech & Electronics" onclick="filterByCategoryNav('Tech & Electronics')" class="category-pill filter-pill px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
             <i class="fa-solid fa-laptop text-blue-500 text-xs"></i>
             <span>Tech & Electronics</span>
           </button>
-          <button type="button" onclick="filterByCategoryNav('Lab & Engineering')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+          <button type="button" data-category="Lab & Engineering" onclick="filterByCategoryNav('Lab & Engineering')" class="category-pill filter-pill px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
             <i class="fa-solid fa-flask text-emerald-500 text-xs"></i>
             <span>Lab Gear</span>
           </button>
-          <button type="button" onclick="filterByCategoryNav('Dorm & Living')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+          <button type="button" data-category="Dorm & Living" onclick="filterByCategoryNav('Dorm & Living')" class="category-pill filter-pill px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
             <i class="fa-solid fa-couch text-amber-500 text-xs"></i>
             <span>Dorm & Living</span>
           </button>
-          <button type="button" onclick="filterByCategoryNav('Notes & Study Kits')" class="px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+          <button type="button" data-category="Notes & Study Kits" onclick="filterByCategoryNav('Notes & Study Kits')" class="category-pill filter-pill px-4 py-2.5 rounded-full border border-slate-200 bg-white/90 text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
             <i class="fa-solid fa-highlighter text-rose-500 text-xs"></i>
             <span>Notes & Kits</span>
           </button>

@@ -923,6 +923,7 @@ const COURSE_CODES = [
 // Aliases matching user requirements
 const mockUsers = INITIAL_USERS;
 const mockItems = INITIAL_ITEMS;
+const DEFAULT_ITEMS = INITIAL_ITEMS;
 
 function getStudentInitials(name) {
   if (!name || typeof name !== 'string') return 'NUB';
@@ -942,6 +943,7 @@ function getStudentAvatarFallback(name) {
 if (typeof window !== 'undefined') {
   window.INITIAL_USERS = INITIAL_USERS;
   window.INITIAL_ITEMS = INITIAL_ITEMS;
+  window.DEFAULT_ITEMS = INITIAL_ITEMS;
   window.mockUsers = INITIAL_USERS;
   window.mockItems = INITIAL_ITEMS;
   window.INITIAL_REVIEWS = INITIAL_REVIEWS;
