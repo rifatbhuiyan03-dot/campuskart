@@ -801,7 +801,8 @@ function openAuthModal(mode = 'login', noticeMessage = null) {
     }
   }
 
-  switchAuthTab(mode);
+  const activeTab = (mode === 'signup' || mode === 'register') ? 'register' : 'login';
+  switchAuthTab(activeTab);
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 }
@@ -868,6 +869,7 @@ function showAuthAlert(message, type = 'error') {
 
 function bindAuthEvents() {
   document.getElementById('closeAuthModal')?.addEventListener('click', closeAuthModal);
+  document.getElementById('closeAuthModalBtn')?.addEventListener('click', closeAuthModal);
   document.getElementById('tabLoginBtn')?.addEventListener('click', () => switchAuthTab('login'));
   document.getElementById('tabRegisterBtn')?.addEventListener('click', () => switchAuthTab('register'));
 

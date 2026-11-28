@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -1150,32 +1150,6 @@
             </div>
           </div>
 
-          <!-- Instant High-Resolution Image Preview Card -->
-          <!-- Mode 2: Drag & Drop / File Upload Container -->
-          <div id="imageUploadContainer" class="hidden">
-            <div id="dropzoneArea" class="border-2 border-dashed border-indigo-200 hover:border-indigo-500 bg-white hover:bg-indigo-50/20 rounded-2xl p-4 transition-all text-center cursor-pointer group flex flex-col items-center justify-center space-y-2">
-              <input type="file" id="postImageFileInput" accept="image/*" class="sr-only" />
-              <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
-                <i class="fa-solid fa-camera"></i>
-              </div>
-              <div class="text-xs">
-                <span class="font-bold text-indigo-600 hover:underline">Click to browse photo</span>
-                <span class="text-slate-500"> or drag & drop here</span>
-              </div>
-              <div class="pt-1">
-                <label for="postImageFileInput" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold cursor-pointer shadow-xs transition">
-                  <i class="fa-solid fa-folder-open text-xs"></i>
-                  <span>Choose Local Photo</span>
-                </label>
-              </div>
-              <p class="text-[10px] text-slate-400">Photos of textbooks, handwritten notes, course kits, or Casio calculators (PNG, JPG, WebP)</p>
-            </div>
-            <div id="uploadedFileStatus" class="hidden mt-2 p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
-              <span class="flex items-center gap-1.5 truncate"><i class="fa-solid fa-circle-check text-emerald-600"></i><span id="uploadedFileName" class="truncate font-medium">photo.jpg</span></span>
-              <button type="button" id="removeUploadedPhotoBtn" class="text-xs text-rose-600 hover:text-rose-800 font-bold ml-2">Remove</button>
-            </div>
-          </div>
-
           <!-- Instant High-Resolution 200px Rounded Image Preview Card -->
           <div id="imagePreviewCard" class="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 shadow-sm group">
             <div class="relative w-full h-[200px] rounded-2xl overflow-hidden bg-slate-950 flex items-center justify-center">
@@ -1276,19 +1250,14 @@
   <div id="authModal" 
        onclick="if(event.target === this) closeAuthModal();" 
        class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-pop my-8 relative">
-  <div id="authModal" class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop auth-modal-overlay flex items-center justify-center p-4">
-    <div class="auth-modal-card bg-white rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl border border-slate-200/90 animate-pop relative">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative my-8 animate-pop">
       
-      <!-- Close button -->
+      <!-- Close Button -->
       <button type="button" 
-              id="closeAuthModal" 
+              id="closeAuthModalBtn" 
               onclick="closeAuthModal()" 
-              class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition z-10 cursor-pointer"
+              class="absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition z-10 cursor-pointer" 
               title="Close modal (Esc)">
-        <i class="fa-solid fa-xmark"></i>
-              class="auth-close-btn absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition z-10"
-              title="Close modal">
         <i class="fa-solid fa-xmark text-sm"></i>
       </button>
 
@@ -1308,19 +1277,21 @@
         </div>
       </div>
 
-      <!-- Tab Switcher (Sign In vs Create Account) -->
-      <div class="flex border-b border-slate-200 mb-4 bg-slate-100/80 p-1 rounded-xl gap-1">
+      <!-- Two Tabs: Sign In & Register (NUB Student) -->
+      <div class="flex border-b border-slate-200 mb-4 bg-slate-100 p-1 rounded-xl gap-1">
         <button type="button" 
                 id="tabLoginBtn" 
-                class="auth-tab active flex-1 py-2 text-center text-xs sm:text-sm font-bold text-indigo-600 rounded-lg transition flex items-center justify-center gap-2">
+                onclick="switchAuthTab('login')" 
+                class="auth-tab active flex-1 py-2 text-center text-xs sm:text-sm font-bold text-indigo-600 rounded-lg transition flex items-center justify-center gap-2 cursor-pointer">
           <i class="fa-solid fa-arrow-right-to-bracket text-xs"></i>
           <span>Sign In</span>
         </button>
         <button type="button" 
                 id="tabRegisterBtn" 
-                class="auth-tab flex-1 py-2 text-center text-xs sm:text-sm font-bold text-slate-500 hover:text-indigo-600 rounded-lg transition flex items-center justify-center gap-2">
+                onclick="switchAuthTab('register')" 
+                class="auth-tab flex-1 py-2 text-center text-xs sm:text-sm font-bold text-slate-500 hover:text-indigo-600 rounded-lg transition flex items-center justify-center gap-2 cursor-pointer">
           <i class="fa-solid fa-user-plus text-xs"></i>
-          <span>Register Account</span>
+          <span>Register (NUB Student)</span>
         </button>
       </div>
 
@@ -1526,12 +1497,16 @@
           <!-- Student ID & Department Grid -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label for="regStudentId" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-0.5">
-                Student ID <span class="text-rose-500">*</span> <span class="text-[10px] font-normal text-slate-400">(from card)</span>
-              </label>
+              <div class="flex items-center justify-between gap-1 mb-0.5">
+                <label for="regStudentId" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                  Student ID <span class="text-rose-500">*</span>
+                </label>
+                <span class="text-[9px] font-mono text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-bold">11-Digit NUB</span>
+              </div>
               <input type="text" 
                      id="regStudentId" 
                      required 
+                     maxlength="11"
                      placeholder="e.g. 42240201669" 
                      class="w-full text-xs font-mono font-bold px-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
             </div>
@@ -1544,6 +1519,40 @@
                      required 
                      placeholder="e.g. ECSE / CSE" 
                      class="w-full text-xs font-semibold px-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+            </div>
+          </div>
+
+          <!-- Blood Group, Semester Enrolled, Valid Until Grid -->
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label for="regBloodGroup" class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-0.5">
+                Blood Group
+              </label>
+              <input type="text" 
+                     id="regBloodGroup" 
+                     placeholder="e.g. B+" 
+                     value="B+" 
+                     class="w-full text-xs font-semibold px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+            </div>
+            <div>
+              <label for="regSemesterEnrolled" class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-0.5">
+                Semester
+              </label>
+              <input type="text" 
+                     id="regSemesterEnrolled" 
+                     placeholder="Fall 2022" 
+                     value="Fall 2022" 
+                     class="w-full text-xs font-semibold px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+            </div>
+            <div>
+              <label for="regValidUntil" class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-0.5">
+                Valid Until
+              </label>
+              <input type="text" 
+                     id="regValidUntil" 
+                     placeholder="Dec 2026" 
+                     value="Dec 2026" 
+                     class="w-full text-xs font-semibold px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
             </div>
           </div>
         </div>
@@ -1681,435 +1690,15 @@
           <label class="flex items-start space-x-2 text-xs text-slate-600 cursor-pointer">
             <input type="checkbox" id="regTerms" required checked class="w-4 h-4 mt-0.5 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500" />
             <span>I confirm that I am an actively enrolled student at Northern University Bangladesh with this verified Student ID.</span>
-      <!-- ================= REGISTRATION FORM ================= -->
-      <form id="registerForm" class="hidden space-y-4">
-
-        <!-- Visual Registration Progress Bar -->
-        <div class="reg-stepper" aria-label="Registration steps">
-          <div class="reg-stepper-item is-active">
-            <span class="reg-stepper-dot">1</span>
-            <span class="reg-stepper-label">ID Card Scan</span>
-          </div>
-          <div class="reg-stepper-line" aria-hidden="true"></div>
-          <div class="reg-stepper-item is-active">
-            <span class="reg-stepper-dot">2</span>
-            <span class="reg-stepper-label">Student Info</span>
-          </div>
-          <div class="reg-stepper-line" aria-hidden="true"></div>
-          <div class="reg-stepper-item">
-            <span class="reg-stepper-dot">3</span>
-            <span class="reg-stepper-label">Verification</span>
-          </div>
-        </div>
-
-        <!-- ===== STEP 1: ID CARD OCR SCANNER & UPLOAD ===== -->
-        <section id="regStep1" class="reg-step-card rounded-2xl">
-          <div class="reg-step-header">
-            <div class="flex items-center gap-2.5">
-              <span class="reg-step-badge">Step 1</span>
-              <div>
-                <h4 class="text-sm font-extrabold text-slate-900 leading-tight">NUB Student ID Card</h4>
-                <p class="text-[11px] text-slate-500 font-medium">Upload or capture your ID card to auto-fill student details</p>
-              </div>
-            </div>
-            <span class="reg-accent-chip">
-              <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
-              <span>OCR Auto-Scan</span>
-            </span>
-          </div>
-
-          <!-- Hidden File Input for OCR Upload / Camera -->
-          <input type="file" id="idCardFileInput" accept="image/*" class="sr-only" />
-
-          <!-- Drag-and-Drop Card Upload & Camera Trigger Area -->
-          <div id="idCardDropzone" class="nub-ocr-scanner-box" role="region" aria-label="NUB Student ID Card Upload Area">
-            <div class="nub-ocr-icon-badge" aria-hidden="true">
-              <i class="fa-solid fa-id-card"></i>
-            </div>
-            <div class="space-y-0.5">
-              <p class="text-xs sm:text-sm font-bold text-slate-800">
-                Drag &amp; drop your NUB Student ID card image here
-              </p>
-              <p class="text-[11px] text-slate-500">
-                Extracts Name, 11-Digit ID, Program, Blood Group, Validity &amp; Face Photo
-              </p>
-            </div>
-            <button type="button" id="scanIdCardBtn" class="nub-scan-btn">
-              <i class="fa-solid fa-camera text-xs"></i>
-              <span>Scan Student ID Card</span>
-            </button>
-            <div class="nub-scan-hint-row">
-              <span><i class="fa-regular fa-image text-blue-600 mr-1"></i>JPG, PNG, WebP</span>
-              <span aria-hidden="true">&bull;</span>
-              <span><i class="fa-solid fa-shield-halved text-emerald-600 mr-1"></i>Processed locally in browser</span>
-            </div>
-          </div>
-
-          <!-- Optional Scanned ID Card Preview Strip (shown once a card image is selected) -->
-          <div id="idCardPreviewContainer" class="hidden nub-card-preview-strip">
-            <img id="idCardPreviewImg" src="" alt="Scanned NUB ID Card Preview" class="nub-card-preview-thumb" />
-            <div class="flex-1 min-w-0">
-              <p id="idCardFileName" class="text-xs font-bold text-slate-800 truncate">nub-student-id.jpg</p>
-              <p class="text-[10px] text-slate-500">ID card image loaded for verification</p>
-            </div>
-            <button type="button" id="removeIdCardBtn" class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-600 hover:bg-rose-50 transition" title="Remove ID card image">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </div>
-
-          <!-- Smooth OCR Progress Bar & Spinner Indicator -->
-          <div id="ocrLoadingIndicator" class="hidden ocr-loading-indicator" role="status" aria-live="polite">
-            <div class="ocr-loading-header">
-              <div class="ocr-spinner-wrap">
-                <span class="ocr-spinner" aria-hidden="true"></span>
-                <span class="ocr-loading-title">Analyzing NUB Student ID Card...</span>
-              </div>
-              <span class="ocr-loading-badge">OCR Running</span>
-            </div>
-            <div class="ocr-progress-track">
-              <div id="ocrProgressBar" class="ocr-progress-fill"></div>
-            </div>
-            <p id="ocrLoadingStatusText" class="ocr-loading-subtext">
-              Reading student details and cropping ID card avatar photo...
-            </p>
-          </div>
-
-          <p id="idScanStatus" class="text-[11px] text-slate-500 mt-2.5 flex items-start gap-1.5 leading-snug">
-            <i class="fa-solid fa-shield-check text-blue-600 text-xs shrink-0 mt-0.5"></i>
-            <span>ID images are used strictly to verify active NUB enrollment and pre-fill your profile.</span>
-          </p>
-        </section>
-
-        <!-- ===== STEP 2: AUTO-FILLED NUB STUDENT ID FIELDS ===== -->
-        <section id="regStep2" class="reg-step-card rounded-2xl">
-          <div class="reg-step-header">
-            <div class="flex items-center gap-2.5">
-              <span class="reg-step-badge">Step 2</span>
-              <div>
-                <h4 class="text-sm font-extrabold text-slate-900 leading-tight">Student Information</h4>
-                <p class="text-[11px] text-slate-500 font-medium">Auto-filled from your NUB ID card (review &amp; confirm)</p>
-              </div>
-            </div>
-            <span id="autoFillStatusBadge" class="reg-autofill-chip">
-              <i class="fa-solid fa-sparkles text-[10px]"></i>
-              <span>Auto-Fill Ready</span>
-            </span>
-          </div>
-
-          <!-- Extracted Face / Card Photo Avatar Preview -->
-          <div id="regAvatarPreviewContainer" class="nub-avatar-banner">
-            <input type="file" id="regAvatarInput" accept="image/*" class="sr-only" />
-            <div class="nub-avatar-ring">
-              <img id="regAvatarPreview" 
-                   src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80" 
-                   alt="Student Avatar Preview" 
-                   class="nub-avatar-img rounded-full" />
-              <label for="regAvatarInput" class="reg-avatar-edit-btn" title="Update avatar preview">
-                <i class="fa-solid fa-camera text-[10px]"></i>
-              </label>
-            </div>
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-extrabold text-slate-800">Extracted ID Photo Preview</p>
-              <p class="text-[11px] text-slate-500 leading-snug">Automatically cropped from your NUB ID card or tap the camera badge to upload.</p>
-            </div>
-          </div>
-
-          <!-- Responsive Grid: 1 column on mobile, 2 columns on tablet/desktop -->
-          <div class="nub-reg-fields-grid">
-            <!-- Full Name -->
-            <div>
-              <label for="regFullName" class="reg-field-label">
-                Full Name <span class="text-rose-500">*</span>
-              </label>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-user"></i>
-                </span>
-                <input type="text" 
-                       id="regFullName" 
-                       required 
-                       placeholder="e.g. Rifat Hasan" 
-                       class="reg-input reg-input-with-icon" />
-              </div>
-            </div>
-
-            <!-- Student ID (11-digit, readonly once scanned) -->
-            <div>
-              <div class="flex items-center justify-between gap-1.5 mb-1">
-                <label for="regStudentId" class="reg-field-label mb-0">
-                  Student ID <span class="text-rose-500">*</span>
-                </label>
-                <span class="nub-readonly-tag">11-Digit NUB ID</span>
-              </div>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-id-badge text-xs"></i>
-                </span>
-                <input type="text" 
-                       id="regStudentId" 
-                       required 
-                       inputmode="numeric"
-                       maxlength="11"
-                       pattern="\d{11}"
-                       placeholder="e.g. 41230100987" 
-                       data-readonly-on-scan="true"
-                       class="reg-input reg-input-with-icon" />
-              </div>
-            </div>
-
-            <!-- Department / Program -->
-            <div>
-              <label for="regProgram" class="reg-field-label">
-                Department / Program <span class="text-rose-500">*</span>
-              </label>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-building-columns text-xs"></i>
-                </span>
-                <input type="text" 
-                       id="regProgram" 
-                       required 
-                       list="nubProgramOptions"
-                       placeholder="e.g. ECSE / CSE / BBA / English" 
-                       class="reg-input reg-input-with-icon" />
-                <datalist id="nubProgramOptions">
-                  <option value="ECSE"></option>
-                  <option value="CSE"></option>
-                  <option value="BBA"></option>
-                  <option value="English"></option>
-                  <option value="EEE"></option>
-                  <option value="Textile Engineering"></option>
-                  <option value="Pharmacy"></option>
-                  <option value="Law"></option>
-                </datalist>
-              </div>
-            </div>
-
-            <!-- Blood Group -->
-            <div>
-              <label for="regBloodGroup" class="reg-field-label">
-                Blood Group
-              </label>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-droplet text-xs"></i>
-                </span>
-                <input type="text" 
-                       id="regBloodGroup" 
-                       list="nubBloodGroupOptions"
-                       placeholder="e.g. A+, B+, AB+, O+" 
-                       class="reg-input reg-input-with-icon" />
-                <datalist id="nubBloodGroupOptions">
-                  <option value="A+"></option>
-                  <option value="A-"></option>
-                  <option value="B+"></option>
-                  <option value="B-"></option>
-                  <option value="AB+"></option>
-                  <option value="AB-"></option>
-                  <option value="O+"></option>
-                  <option value="O-"></option>
-                </datalist>
-              </div>
-            </div>
-
-            <!-- Semester Enrolled -->
-            <div>
-              <label for="regSemesterEnrolled" class="reg-field-label">
-                Semester Enrolled
-              </label>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-calendar-plus text-xs"></i>
-                </span>
-                <input type="text" 
-                       id="regSemesterEnrolled" 
-                       placeholder="e.g. Summer 2024" 
-                       class="reg-input reg-input-with-icon" />
-              </div>
-            </div>
-
-            <!-- Valid Until -->
-            <div>
-              <label for="regValidUntil" class="reg-field-label">
-                Valid Until
-              </label>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-calendar-check text-xs"></i>
-                </span>
-                <input type="text" 
-                       id="regValidUntil" 
-                       placeholder="e.g. Spring 2028" 
-                       class="reg-input reg-input-with-icon" />
-              </div>
-            </div>
-
-            <!-- Student Email (prefilled with {id}@nub.ac.bd, editable for personal OTP email) -->
-            <div class="nub-field-full">
-              <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
-                <label for="regEmail" class="reg-field-label mb-0">
-                  Student Email <span class="text-rose-500">*</span>
-                </label>
-                <span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 flex items-center gap-1">
-                  <i class="fa-solid fa-envelope text-[9px]"></i> {id}@nub.ac.bd / Personal OTP
-                </span>
-              </div>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-envelope"></i>
-                </span>
-                <input type="email" 
-                       id="regEmail" 
-                       required
-                       placeholder="e.g. 41230100987@nub.ac.bd or personal@gmail.com" 
-                       class="reg-input reg-input-with-icon pr-10" />
-                <span id="emailValidationIcon" class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none"></span>
-              </div>
-              <p id="emailValidationMsg" class="text-[11px] mt-1.5 text-slate-500 flex items-start gap-1.5 leading-snug">
-                <i class="fa-solid fa-circle-info text-[10px] shrink-0 mt-0.5"></i>
-                <span>Auto-filled as <strong>{id}@nub.ac.bd</strong> after scan; editable if you prefer a personal email for OTP verification.</span>
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <!-- ===== STEP 3: PHONE & OTP VERIFICATION ===== -->
-        <section id="regStep3" class="reg-step-card rounded-2xl">
-          <div class="reg-step-header">
-            <div class="flex items-center gap-2.5">
-              <span class="reg-step-badge reg-step-badge-amber">Step 3</span>
-              <div>
-                <h4 class="text-sm font-extrabold text-slate-900 leading-tight">Phone &amp; Contact Verification</h4>
-                <p class="text-[11px] text-slate-500 font-medium">Verify your Bangladesh mobile number via 4-digit OTP</p>
-              </div>
-            </div>
-            <!-- Phone Verified Status Badge -->
-            <span id="phoneVerifiedBadge" class="phone-verified-badge" role="status" aria-live="polite">
-              <i class="fa-solid fa-circle-check"></i>
-              <span>Phone Verified &#10003;</span>
-            </span>
-          </div>
-
-          <div class="space-y-3.5">
-            <!-- Mandatory Phone Number with +880 Badge & Send OTP Button -->
-            <div>
-              <div class="flex items-center justify-between gap-2 mb-1">
-                <label for="regPhone" class="reg-field-label mb-0">
-                  Phone Number <span class="text-rose-500">*</span>
-                </label>
-                <span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                  Mandatory &bull; BD Mobile
-                </span>
-              </div>
-
-              <div class="phone-input-group">
-                <span class="phone-prefix-badge" aria-label="Bangladesh country code">
-                  <span class="bd-flag-dot" aria-hidden="true"></span>
-                  <span>+880</span>
-                </span>
-                <input type="tel" 
-                       id="regPhone" 
-                       required 
-                       inputmode="numeric"
-                       maxlength="11"
-                       placeholder="1XXX-XXXXXX" 
-                       class="phone-number-input" />
-                <button type="button" id="sendOtpBtn" class="send-otp-btn">
-                  <i class="fa-solid fa-paper-plane text-[11px]"></i>
-                  <span>Send OTP</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- 4-Digit OTP Input Boxes & Countdown Timer -->
-            <div id="otpVerificationBox" class="otp-verification-panel rounded-2xl">
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <i class="fa-solid fa-key text-blue-600 text-[11px]"></i>
-                  <span>Enter 4-Digit OTP Code</span>
-                </span>
-                <div id="otpCountdownTimer" class="otp-timer-badge" aria-live="polite">
-                  <i class="fa-regular fa-clock"></i>
-                  <span>Resend in <strong id="otpCountdownSeconds">00:59</strong></span>
-                </div>
-              </div>
-
-              <div class="otp-boxes-row">
-                <div class="otp-boxes-container" role="group" aria-label="4-digit verification code">
-                  <input type="text" id="otpDigit1" inputmode="numeric" maxlength="1" pattern="[0-9]*" autocomplete="one-time-code" aria-label="OTP digit 1" placeholder="&bull;" class="otp-digit-input" />
-                  <input type="text" id="otpDigit2" inputmode="numeric" maxlength="1" pattern="[0-9]*" aria-label="OTP digit 2" placeholder="&bull;" class="otp-digit-input" />
-                  <input type="text" id="otpDigit3" inputmode="numeric" maxlength="1" pattern="[0-9]*" aria-label="OTP digit 3" placeholder="&bull;" class="otp-digit-input" />
-                  <input type="text" id="otpDigit4" inputmode="numeric" maxlength="1" pattern="[0-9]*" aria-label="OTP digit 4" placeholder="&bull;" class="otp-digit-input" />
-                </div>
-                <button type="button" id="verifyOtpBtn" class="verify-otp-btn">
-                  <i class="fa-solid fa-shield-check text-xs"></i>
-                  <span>Verify Code</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- ===== ACCOUNT PASSWORD & CONFIRMATION ===== -->
-        <div class="reg-security-card rounded-2xl space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label for="regPassword" class="reg-field-label">
-                Password <span class="text-rose-500">*</span>
-              </label>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-lock text-xs"></i>
-                </span>
-                <input type="password" 
-                       id="regPassword" 
-                       required 
-                       minlength="6"
-                       placeholder="Min 6 chars" 
-                       class="reg-input reg-input-with-icon pr-9" />
-                <button type="button" id="toggleRegPassBtn" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
-                  <i class="fa-solid fa-eye text-xs"></i>
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label for="regConfirmPassword" class="reg-field-label">
-                Confirm Password <span class="text-rose-500">*</span>
-              </label>
-              <div class="relative">
-                <span class="reg-input-icon">
-                  <i class="fa-solid fa-lock text-xs"></i>
-                </span>
-                <input type="password" 
-                       id="regConfirmPassword" 
-                       required 
-                       minlength="6"
-                       placeholder="Confirm password" 
-                       class="reg-input reg-input-with-icon pr-9" />
-                <button type="button" id="toggleRegConfirmPassBtn" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
-                  <i class="fa-solid fa-eye text-xs"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Student Verification Agreement -->
-          <label class="flex items-start space-x-2.5 text-xs text-slate-600 cursor-pointer pt-0.5">
-            <input type="checkbox" id="regTerms" required class="w-4 h-4 mt-0.5 rounded text-blue-600 border-slate-300 focus:ring-blue-500 shrink-0" />
-            <span>I confirm that I am an actively enrolled student at Northern University Bangladesh and my submitted Student ID card is genuine.</span>
           </label>
         </div>
 
-        <!-- Submit Button (Disabled until Email OTP is verified) -->
+        <!-- Submit Button: Complete Registration -->
         <button type="submit" 
                 id="submitRegBtn" 
-                disabled
-                class="w-full py-2.5 bg-gradient-to-r from-blue-700 to-indigo-600 hover:from-blue-800 hover:to-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-600/30 transition flex items-center justify-center space-x-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:from-blue-700 disabled:hover:to-indigo-600">
-                id="registerSubmitBtn"
-                class="reg-submit-btn w-full py-3 text-white rounded-xl text-sm font-bold transition flex items-center justify-center space-x-2 active:scale-[0.99]">
+                class="w-full py-2.5 bg-gradient-to-r from-blue-700 to-indigo-600 hover:from-blue-800 hover:to-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-600/30 transition flex items-center justify-center space-x-2 active:scale-[0.99] cursor-pointer">
           <i class="fa-solid fa-user-check text-xs"></i>
-          <span id="submitRegBtnText">Complete Registration (Verify Email First)</span>
+          <span id="submitRegBtnText">Complete Registration</span>
         </button>
       </form>
 
