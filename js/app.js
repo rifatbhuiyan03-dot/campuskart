@@ -1136,26 +1136,22 @@ function handleIdCardUpload(input, side) {
       window.NubOcrScanner.scanIdCardFile(file);
     }
   } else {
-    if (window.NubOcrScanner && typeof window.NubOcrScanner.scanBackIdCardFile === 'function') {
-      window.NubOcrScanner.scanBackIdCardFile(file);
-    } else {
-      // Fallback preview
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const dataUrl = e.target.result;
-        uploadedIdBack = dataUrl;
-        const backPreview = document.getElementById('idCardBackPreview');
-        const backPlaceholder = document.getElementById('idCardBackPlaceholder');
-        const backImg = document.getElementById('idCardBackImg');
-        const backDropzone = document.getElementById('idCardBackDropzone');
+    // Back side upload is purely optional visual reference and never triggers profile autofill
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const dataUrl = e.target.result;
+      uploadedIdBack = dataUrl;
+      const backPreview = document.getElementById('idCardBackPreview');
+      const backPlaceholder = document.getElementById('idCardBackPlaceholder');
+      const backImg = document.getElementById('idCardBackImg');
+      const backDropzone = document.getElementById('idCardBackDropzone');
 
-        if (backImg) backImg.src = dataUrl;
-        if (backPreview) backPreview.classList.remove('hidden');
-        if (backPlaceholder) backPlaceholder.classList.add('hidden');
-        if (backDropzone) backDropzone.classList.add('has-file');
-      };
-      reader.readAsDataURL(file);
-    }
+      if (backImg) backImg.src = dataUrl;
+      if (backPreview) backPreview.classList.remove('hidden');
+      if (backPlaceholder) backPlaceholder.classList.add('hidden');
+      if (backDropzone) backDropzone.classList.add('has-file');
+    };
+    reader.readAsDataURL(file);
   }
 }
 

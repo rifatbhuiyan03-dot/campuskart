@@ -1,63 +1,52 @@
 /**
  * CampusKart - Northern University Bangladesh (NUB) Student ID Card OCR Scanner
  * 
- * High-Accuracy OCR & Face Cropping Engine:
- * 1. Pre-process Image via Canvas for Accurate OCR:
- *    - Loads image on offscreen canvas.
- *    - Converts to grayscale & applies contrast boost before Tesseract.js.
- * 2. Flexible & Robust Front-Side NUB Card Validation:
- *    - At least TWO flexible university tokens (Northern, University, Bangladesh, Innovation, Change, Student, Blood, Signature).
- *    - 11-digit NUB Student ID (4\d{10} or \d{11}).
- *    - Strict rejection of Back Side in Front Slot with exact toast.
- * 3. Back-Side Verification (Optional Slot):
- *    - Validates "Northern Education Group", "NEG", "Kawlar", or "+880".
- *    - Marks back slot as "✓ Back Verified".
- * 4. Accurate Face Cropping from NUB Front Card:
- *    - Dynamic 300x360 canvas from natural dimensions (sx=0.48, sy=0.05, sw=0.48, sh=0.42).
- *    - Automatically sets #regAvatarPreview and window.currentRegistrationData.avatarUrl.
- * 5. Dynamic Field Extraction:
- *    - Student ID, Blood Group, Semester, Valid Until, Program, Full Name, Institutional Email.
+ * Strict Front-Side Validation & Card Photo Cropping Module:
+ * 1. Mandatory Front-Side Validation (Strict Back-Side Rejection):
+ *    - Detects Back-Side markers ("Permanent Campus", "If Lost Please Return", "Kawlar Jame Mosjid Road", "+8801755514650").
+ *    - Rejects back-side uploads in front slot with specific toast.
+ *    - Validates Front-Side required text: "Student Id Number", "Knowledge for Innovation and Change", "Northern University Bangladesh", and 11-digit ID.
+ * 2. Exact Card Photo Cropping (No Dummy Fallbacks):
+ *    - Crops top-right portrait area directly from front image using specified naturalWidth/naturalHeight coordinates.
+ *    - Immediately attaches realAvatarBase64 as avatar_url into currentRegistrationData.
+ * 3. Robust Text Parsing for Any Student:
+ *    - Dynamic extraction of Student ID, Full Name, Blood Group, Program, Semester Enrolled, Valid Until.
+ *    - Rejects low-confidence or missing ID details.
  */
 (function (global) {
   'use strict';
 
-  // Front-Side Flexible University Tokens (At least 2 must match)
-  const UNIVERSITY_TOKENS = [
-    /NORTHERN/i,
-    /UNIVERSITY/i,
-    /BANGLADESH/i,
-    /INNOVATION/i,
-    /CHANGE/i,
-    /STUDENT/i,
-    /BLOOD/i,
-    /SIGNATURE/i
+  // Front-Side Required Markers
+  const NUB_FRONT_MARKERS = [
+    'NORTHERN UNIVERSITY BANGLADESH',
+    'NORTHERN UNIVERSITY',
+    'KNOWLEDGE FOR INNOVATION AND CHANGE',
+    'KNOWLEDGE FOR INNOVATION',
+    'STUDENT ID NUMBER',
+    'STUDENT ID'
   ];
 
   // Back-Side Detection Markers
-  const BACK_SIDE_PATTERNS = [
-    /PERMANENT\s*CAMPUS/i,
-    /KAWLAR/i,
-    /HAJJ\s*CAMP/i,
-    /EDUCATION\s*GROUP/i,
-    /\+?88017555/i,
-    /01755514650/i
+  const NUB_BACK_SIDE_MARKERS = [
+    'PERMANENT CAMPUS',
+    'IF LOST PLEASE RETURN',
+    'IF LOST',
+    'PLEASE RETURN',
+    'KAWLAR JAME MOSJID ROAD',
+    'KAWLAR',
+    '01755514650',
+    '8801755514650',
+    '+8801755514650'
   ];
 
-  // Back-Side Verification Markers (Optional slot verification)
-  const BACK_SIDE_VERIFY_PATTERNS = [
-    /NORTHERN\s*EDUCATION\s*GROUP/i,
-    /\bNEG\b/i,
-    /KAWLAR/i,
-    /\+?880/i,
-    /PERMANENT\s*CAMPUS/i,
-    /IF\s*LOST/i
-  ];
+  const BACK_SIDE_REJECT_ALERT =
+    '❌ You uploaded the Back Side into the Front Side slot! Please upload the Front Side with your photo and ID details.';
 
-  const BACK_SIDE_IN_FRONT_ALERT =
-    '❌ This is the Back Side! Please upload the Front Side with your photo.';
+  const INVALID_FRONT_CARD_ALERT =
+    '❌ Invalid ID Card! Upload an authentic Northern University Bangladesh student ID card with photo and ID details.';
 
-  const INVALID_ID_CARD_ALERT =
-    '❌ Invalid ID Card! Upload an authentic Northern University Bangladesh student ID card.';
+  const UNCLEAR_CARD_ALERT =
+    'Could not clearly read ID card details. Please upload a clearer, well-lit picture.';
 
   const TESSERACT_CDN_URLS = [
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
@@ -116,64 +105,43 @@
   }
 
   /**
-   * Pre-process image via offscreen canvas for accurate OCR:
-   * 1. Loads image into offscreen canvas.
-   * 2. Upscales small mobile captures (<1200px width) for sharpness.
-   * 3. Converts pixels to grayscale using standard luminance weights.
-   * 4. Applies a contrast boost to clarify faded print ("NORTHERN UNIVE E", digits, etc.).
-   * @param {File|Blob} file
-   * @returns {Promise<{ canvas: HTMLCanvasElement, dataUrl: string, img: HTMLImageElement }>}
+   * Accurately crops the student portrait from the uploaded Front Side image canvas.
+   * Standard NUB Front Card photo coordinates:
+   *   sx = img.naturalWidth * 0.50
+   *   sy = img.naturalHeight * 0.08
+   *   sw = img.naturalWidth * 0.45
+   *   sh = img.naturalHeight * 0.42
+   *   canvas: 250x300 JPEG @ 0.9 quality
+   * @param {File} frontFile
+   * @returns {Promise<string>} Base64 image data URL
    */
-  async function preprocessImageForOcr(file) {
+  async function cropStudentPhoto(frontFile) {
     return new Promise((resolve, reject) => {
-      const objectUrl = URL.createObjectURL(file);
+      const objectUrl = URL.createObjectURL(frontFile);
       const img = new Image();
 
       img.onload = () => {
         try {
           const canvas = document.createElement('canvas');
-          let width = img.naturalWidth || img.width;
-          let height = img.naturalHeight || img.height;
-
-          // Upscale if below 1200px width so faded or small text is captured crisply
-          if (width > 0 && width < 1200) {
-            const scale = 1200 / width;
-            width = Math.round(width * scale);
-            height = Math.round(height * scale);
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-
           const ctx = canvas.getContext('2d');
+
+          const sx = img.naturalWidth * 0.50;
+          const sy = img.naturalHeight * 0.08;
+          const sw = img.naturalWidth * 0.45;
+          const sh = img.naturalHeight * 0.42;
+
+          canvas.width = 250;
+          canvas.height = 300;
+
+          // Fill white background before drawing
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(img, 0, 0, width, height);
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-          const imgData = ctx.getImageData(0, 0, width, height);
-          const d = imgData.data;
-
-          // Contrast boost factor
-          const contrast = 45; // slight contrast boost
-          const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
-
-          for (let i = 0; i < d.length; i += 4) {
-            // Standard luminance grayscale
-            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            // Apply contrast boost
-            const boosted = factor * (gray - 128) + 128;
-            const clamped = boosted < 0 ? 0 : (boosted > 255 ? 255 : boosted);
-
-            d[i] = clamped;
-            d[i + 1] = clamped;
-            d[i + 2] = clamped;
-          }
-
-          ctx.putImageData(imgData, 0, 0);
-          const dataUrl = canvas.toDataURL('image/png');
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+          const realAvatarBase64 = canvas.toDataURL('image/jpeg', 0.9);
 
           URL.revokeObjectURL(objectUrl);
-          resolve({ canvas, dataUrl, img });
+          resolve(realAvatarBase64);
         } catch (err) {
           URL.revokeObjectURL(objectUrl);
           reject(err);
@@ -182,77 +150,10 @@
 
       img.onerror = () => {
         URL.revokeObjectURL(objectUrl);
-        reject(new Error('Failed to load image for OCR pre-processing.'));
+        reject(new Error('Failed to load card image for photo cropping.'));
       };
 
       img.src = objectUrl;
-    });
-  }
-
-  /**
-   * Accurate Face Cropping from NUB Front Card:
-   * Upper-right area targeting the photo box beside the university logo.
-   * Uses natural dimensions of the original full-color image.
-   * @param {HTMLImageElement|File|Blob} imgOrFile
-   * @returns {Promise<string>} Base64 JPEG data URL
-   */
-  async function cropStudentPhoto(imgOrFile) {
-    return new Promise((resolve, reject) => {
-      function doCrop(img) {
-        try {
-          const cropCanvas = document.createElement('canvas');
-          const ctx = cropCanvas.getContext('2d');
-          cropCanvas.width = 300;
-          cropCanvas.height = 360;
-
-          // Background fill
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
-
-          // Coordinates targeting the photo box:
-          const sx = img.naturalWidth * 0.48;
-          const sy = img.naturalHeight * 0.05;
-          const sw = img.naturalWidth * 0.48;
-          const sh = img.naturalHeight * 0.42;
-
-          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cropCanvas.width, cropCanvas.height);
-          const extractedPhotoDataUrl = cropCanvas.toDataURL('image/jpeg', 0.92);
-
-          resolve(extractedPhotoDataUrl);
-        } catch (err) {
-          reject(err);
-        }
-      }
-
-      if (imgOrFile instanceof HTMLImageElement && imgOrFile.complete && imgOrFile.naturalWidth > 0) {
-        doCrop(imgOrFile);
-      } else {
-        const objectUrl = (imgOrFile instanceof File || imgOrFile instanceof Blob)
-          ? URL.createObjectURL(imgOrFile)
-          : (typeof imgOrFile === 'string' ? imgOrFile : null);
-
-        if (!objectUrl) {
-          reject(new Error('Invalid image source for photo cropping.'));
-          return;
-        }
-
-        const img = new Image();
-        img.onload = () => {
-          doCrop(img);
-          if (imgOrFile instanceof File || imgOrFile instanceof Blob) {
-            URL.revokeObjectURL(objectUrl);
-          }
-        };
-
-        img.onerror = () => {
-          if (imgOrFile instanceof File || imgOrFile instanceof Blob) {
-            URL.revokeObjectURL(objectUrl);
-          }
-          reject(new Error('Failed to load card image for photo cropping.'));
-        };
-
-        img.src = objectUrl;
-      }
     });
   }
 
@@ -274,7 +175,7 @@
       const el = document.getElementById(id);
       if (el) {
         el.value = '';
-        el.readOnly = (id === 'regStudentId');
+        el.readOnly = true;
         el.classList.remove('is-autofilled');
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -371,19 +272,20 @@
     if (!raw) return '';
     return raw
       .replace(/^(?:Name|Student\s*Name)\s*[:\-]\s*/i, '')
-      .replace(/[^A-Za-z.\s'-]/g, ' ') // Strip numbers, symbols, colons
+      .replace(/[^A-Za-z.\s'-]/g, '') // Strip numbers, symbols, colons
       .replace(/\s+/g, ' ')
       .trim();
   }
 
   /**
    * Dynamically extracts the Full Name line for any student (e.g. Ruma Akter / Rifat Bhuiyan).
-   * Finds the line directly above "Blood Group" or immediately below the university header lines.
+   * Finds the line directly above "Blood Group:" or right under the university header lines.
+   * Cleans out numbers, colons, or system text.
    * @param {string} text
    * @returns {string}
    */
   function extractFullName(text) {
-    if (!text || typeof text !== 'string') return 'Student';
+    if (!text || typeof text !== 'string') return '';
 
     const lines = text
       .split(/\r?\n/)
@@ -392,7 +294,7 @@
 
     const bloodIdx = lines.findIndex((l) => /Blood\s*Group/i.test(l));
     const headerPatterns = /NORTHERN\s+UNIVERSITY|Knowledge\s+for\s+Innovation/i;
-    const systemNoise = /^(?:student\s*id(?:\s*card|\s*number)?|id\s*card|identity\s*card|nub|bangladesh|change|knowledge|innovation|program|valid|until|authorized|signature|semester|enrolled)$/i;
+    const systemNoise = /^(?:student\s*id(?:\s*card)?|id\s*card|identity\s*card|nub|bangladesh|change|knowledge|program|valid|authorized|signature)$/i;
 
     // 1. Line appearing directly before "Blood Group"
     if (bloodIdx > 0) {
@@ -406,7 +308,7 @@
         }
       }
 
-      // Handle case where OCR placed Name on the same line before Blood Group
+      // Handle case where OCR put Name on the same line before Blood Group
       const beforeBlood = lines[bloodIdx].split(/Blood\s*Group/i)[0];
       const cleanedSameLine = cleanNameCandidate(beforeBlood);
       if (
@@ -429,7 +331,7 @@
     if (headerIdx !== -1) {
       for (let i = headerIdx + 1; i < lines.length && i <= headerIdx + 5; i++) {
         const line = lines[i];
-        if (/Blood\s*Group|Student\s*Id\s*Number|Program\s*[:\-]|Semester/i.test(line)) break;
+        if (/Blood\s*Group|Student\s*Id\s*Number|Program\s*:/i.test(line)) break;
         const cleaned = cleanNameCandidate(line);
         if (!cleaned || systemNoise.test(cleaned)) continue;
         if ((cleaned.match(/[A-Za-z]/g) || []).length >= 3) {
@@ -438,31 +340,25 @@
       }
     }
 
-    // Fallback: look for 2-4 alphabetic words
-    for (const line of lines) {
-      if (/Blood|Program|Semester|Valid|Authorized|Signature|Knowledge|Innovation|Change|Northern|University|Bangladesh|\b\d{11}\b/i.test(line)) continue;
-      const cleaned = cleanNameCandidate(line);
-      if (!cleaned || systemNoise.test(cleaned)) continue;
-      const words = cleaned.split(' ').filter(w => w.length >= 2);
-      if (words.length >= 2 && words.length <= 5) {
-        return cleaned;
-      }
-    }
-
-    return 'Student';
+    return '';
   }
 
   /**
    * Scans and verifies the student's Front Side ID card:
-   * 1. Pre-process image via canvas (grayscale + contrast boost).
-   * 2. Runs Tesseract OCR on pre-processed canvas.
-   * 3. Validates:
-   *    c) NOT Back Side (reject immediately with specific toast if detected).
-   *    a) University Token Match (at least 2 tokens).
-   *    b) Contains 11-digit NUB Student ID.
-   * 4. Accurate face cropping (300x360 @ 0.92 JPEG) using natural coordinates.
-   * 5. Dynamic field extraction (ID, Blood Group, Semester, Valid Until, Program, Name, Email).
-   * 6. Populates UI inputs and sets window.isFrontCardVerified.
+   * 1. Resets form inputs and shows scanning status.
+   * 2. Runs real Tesseract OCR on file.
+   * 3. Detects Back-Side markers -> immediate rejection with specific message.
+   * 4. Enforces strict Front-Side validation:
+   *    - Must contain "Northern University Bangladesh" (or "Northern University")
+   *    - Must contain "Knowledge for Innovation and Change" (or "Knowledge for Innovation")
+   *    - Must contain "Student Id Number" (or "Student ID")
+   *    - Must contain an 11-digit Student ID (/\b\d{11}\b/)
+   * 5. Robust Text Parsing:
+   *    - Extracts 11-digit Student ID
+   *    - Extracts Full Name (line above Blood Group or below header)
+   *    - Extracts Blood Group, Program, Semester, Valid Until
+   * 6. Crops the student's real photo into realAvatarBase64 and attaches avatar_url.
+   * 7. Populates inputs and unlocks registration step.
    * @param {File} frontFile
    * @returns {Promise<object|null>}
    */
@@ -479,7 +375,7 @@
     resetAndClearFormInputs();
 
     // 2. Show scanning spinner
-    showScanningStatus(true, 'Enhancing image & validating NUB Front ID Card...');
+    showScanningStatus(true, 'Validating Northern University Bangladesh ID Card...');
 
     try {
       const Tesseract = await ensureTesseractLoaded();
@@ -487,71 +383,93 @@
         throw new Error('Tesseract OCR engine unavailable');
       }
 
-      // Step 1: Pre-process image via offscreen canvas (grayscale + contrast boost)
-      const { canvas, img } = await preprocessImageForOcr(frontFile);
+      // 3. Run real Tesseract OCR
+      const { data: { text } } = await Tesseract.recognize(frontFile, 'eng');
+      const rawText = text || '';
+      const normalized = rawText.toUpperCase();
+      const cleanedNormalized = normalized.replace(/\s+/g, ' ');
+      const compactUpper = normalized.replace(/[^A-Z0-9]/g, '');
 
-      // Step 2: Run Tesseract on pre-processed canvas
-      const result = await Tesseract.recognize(canvas, 'eng');
-      const raw = (result && result.data && result.data.text ? result.data.text : '').toUpperCase();
-      const clean = raw.replace(/[^A-Z0-9\s]/g, ' ');
-
-      // Step 3 (c): Back-Side Rejection
-      // If text contains "PERMANENT CAMPUS", "KAWLAR", "HAJJ CAMP", "EDUCATION GROUP", or "+88017555":
-      // Reject immediately with toast: "❌ This is the Back Side! Please upload the Front Side with your photo."
-      const isBackSide = BACK_SIDE_PATTERNS.some((p) => p.test(raw) || p.test(clean));
+      // 4. DETECT BACK-SIDE UPLOAD INTO FRONT SLOT
+      const isBackSide = NUB_BACK_SIDE_MARKERS.some((marker) => {
+        const compactMarker = marker.replace(/[^A-Z0-9]/g, '');
+        return compactUpper.includes(compactMarker) || cleanedNormalized.includes(marker);
+      });
 
       if (isBackSide) {
         showScanningStatus(false);
         clearFileInputAndAvatarPreview();
         resetAndClearFormInputs();
-        showAlertOrToast(BACK_SIDE_IN_FRONT_ALERT, 'error');
+        showAlertOrToast(BACK_SIDE_REJECT_ALERT, 'error');
         return null;
       }
 
-      // Step 3 (a): University Token Match (At least TWO of the flexible patterns)
-      const matchedTokensCount = UNIVERSITY_TOKENS.filter((p) => p.test(clean)).length;
-      const hasMinTokens = matchedTokensCount >= 2;
+      // 5. ENFORCE STRICT FRONT-SIDE VALIDATION
+      const hasUniversityHeader =
+        cleanedNormalized.includes('NORTHERN UNIVERSITY') ||
+        compactUpper.includes('NORTHERNUNIVERSITY');
 
-      // Step 3 (b): 11-digit NUB Student ID
-      const idMatch =
-        clean.match(/\b(4\d{10})\b/) ||
-        clean.match(/\b\d{11}\b/) ||
-        raw.match(/\b(4\d{10})\b/) ||
-        raw.match(/\b\d{11}\b/);
+      const hasMotto =
+        cleanedNormalized.includes('KNOWLEDGE FOR INNOVATION') ||
+        compactUpper.includes('KNOWLEDGEFORINNOVATION');
 
-      // If failed (a) or (b):
-      if (!hasMinTokens || !idMatch) {
+      const hasIdLabel =
+        cleanedNormalized.includes('STUDENT ID') ||
+        compactUpper.includes('STUDENTID');
+
+      // Must contain an 11-digit number matching regex /\b\d{11}\b/
+      const idMatch = rawText.match(/\b\d{11}\b/);
+
+      if (!hasUniversityHeader || !hasMotto || !hasIdLabel || !idMatch) {
         showScanningStatus(false);
         clearFileInputAndAvatarPreview();
         resetAndClearFormInputs();
-        showAlertOrToast(INVALID_ID_CARD_ALERT, 'error');
+
+        if (!idMatch) {
+          showAlertOrToast(UNCLEAR_CARD_ALERT, 'warning');
+        } else {
+          showAlertOrToast(INVALID_FRONT_CARD_ALERT, 'error');
+        }
         return null;
       }
 
-      // Step 4: Accurate Face Cropping from NUB Front Card
-      // Dynamic crop coordinates from natural image dimensions targeting the photo box beside logo:
-      const extractedPhotoDataUrl = await cropStudentPhoto(img);
+      // 6. DYNAMIC REGEX EXTRACTION (Any Student: e.g. Ruma Akter / Rifat Bhuiyan)
+      const extractedStudentId = idMatch[0];
+      const extractedFullName = extractFullName(rawText);
 
-      // Set avatar preview directly
-      const regAvatarPreview = document.getElementById('regAvatarPreview');
-      const regAvatarPlaceholder = document.getElementById('regAvatarPlaceholder');
-      const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
-      const regAvatarCheckBadge = document.getElementById('regAvatarCheckBadge');
+      if (!extractedFullName || extractedFullName.length < 3) {
+        showScanningStatus(false);
+        clearFileInputAndAvatarPreview();
+        resetAndClearFormInputs();
+        showAlertOrToast(UNCLEAR_CARD_ALERT, 'warning');
+        return null;
+      }
 
-      if (regAvatarPreview && extractedPhotoDataUrl) {
-        regAvatarPreview.src = extractedPhotoDataUrl;
-        regAvatarPreview.classList.remove('hidden');
-      }
-      if (regAvatarPlaceholder) {
-        regAvatarPlaceholder.classList.add('hidden');
-      }
-      if (ocrAvatarImg && extractedPhotoDataUrl) {
-        ocrAvatarImg.src = extractedPhotoDataUrl;
-        ocrAvatarImg.classList.remove('hidden');
-      }
-      if (regAvatarCheckBadge) {
-        regAvatarCheckBadge.classList.remove('hidden');
-      }
+      const bloodMatch =
+        rawText.match(/Blood\s*Group\s*[:\s.-]*([A-B|AB|O][+-])/i) ||
+        rawText.match(/Blood\s*Group\s*[:\s.-]*((?:AB|A|B|O)[+-])/i);
+      const extractedBloodGroup = bloodMatch && bloodMatch[1] ? bloodMatch[1].trim().toUpperCase() : '';
+
+      const programMatch =
+        rawText.match(/Program\s*[:\s.-]*([A-Za-z\s/]+)/i);
+      let extractedProgram = programMatch && programMatch[1] ? programMatch[1].trim() : '';
+      extractedProgram = extractedProgram
+        .split(/\r?\n/)[0]
+        .replace(/\b(?:Authorized\s*Signature|Student\s*Id\s*Number|Valid\s*Until|Semester\s*Enrolled)\b.*$/i, '')
+        .trim();
+
+      const semesterMatch =
+        rawText.match(/Semester\s*(?:Enrolled)?\s*[:\s.-]*([A-Za-z]+\s*\d{4})/i);
+      const extractedSemester = semesterMatch && semesterMatch[1] ? semesterMatch[1].trim() : '';
+
+      const validUntilMatch =
+        rawText.match(/Valid\s*Until\s*[:\s.-]*([A-Za-z]+\s*\d{4})/i);
+      const extractedValidUntil = validUntilMatch && validUntilMatch[1] ? validUntilMatch[1].trim() : '';
+
+      const extractedEmail = `${extractedStudentId}@nub.ac.bd`;
+
+      // 7. REAL CARD PHOTO AVATAR PREVIEW (No Mockup Image)
+      const realAvatarBase64 = await cropStudentPhoto(frontFile);
 
       // Show front card preview thumbnail
       const frontPreview = document.getElementById('idCardFrontPreview');
@@ -565,37 +483,28 @@
       if (frontPlaceholder) frontPlaceholder.classList.add('hidden');
       if (frontDropzone) frontDropzone.classList.add('has-file');
 
-      // Step 5: Dynamic Field Extraction (From Verified Raw Text)
-      const extractedStudentId = idMatch[0];
+      // Populate real cropped avatar preview into #regAvatarPreview
+      const regAvatarPreview = document.getElementById('regAvatarPreview');
+      const regAvatarPlaceholder = document.getElementById('regAvatarPlaceholder');
+      const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
+      const regAvatarCheckBadge = document.getElementById('regAvatarCheckBadge');
 
-      // Blood Group: raw.match(/Blood\s*Group\s*[:\-\s]*([A-B|AB|O][+\-])/i)?.[1]?.trim() || "A+"
-      const bloodMatch =
-        raw.match(/Blood\s*Group\s*[:\-\s]*((?:AB|[ABO])[+\-])/i) ||
-        raw.match(/Blood\s*Group\s*[:\-\s]*([A-B|AB|O][+\-])/i);
-      const extractedBloodGroup = bloodMatch && bloodMatch[1] ? bloodMatch[1].trim().toUpperCase() : 'A+';
+      if (regAvatarPreview && realAvatarBase64) {
+        regAvatarPreview.src = realAvatarBase64;
+        regAvatarPreview.classList.remove('hidden');
+      }
+      if (regAvatarPlaceholder) {
+        regAvatarPlaceholder.classList.add('hidden');
+      }
+      if (ocrAvatarImg && realAvatarBase64) {
+        ocrAvatarImg.src = realAvatarBase64;
+        ocrAvatarImg.classList.remove('hidden');
+      }
+      if (regAvatarCheckBadge) {
+        regAvatarCheckBadge.classList.remove('hidden');
+      }
 
-      // Semester: raw.match(/Semester(?:\s*Enrolled)?\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i)?.[1]?.trim() || ""
-      const semesterMatch =
-        raw.match(/Semester(?:\s*Enrolled)?\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i);
-      const extractedSemester = semesterMatch && semesterMatch[1] ? semesterMatch[1].trim() : '';
-
-      // Valid Until: raw.match(/Valid\s*Until\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i)?.[1]?.trim() || ""
-      const validUntilMatch =
-        raw.match(/Valid\s*Until\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i);
-      const extractedValidUntil = validUntilMatch && validUntilMatch[1] ? validUntilMatch[1].trim() : '';
-
-      // Program: raw.match(/Program\s*[:\-\s]*([A-Za-z]+)/i)?.[1]?.trim() || "ECSE"
-      const programMatch =
-        raw.match(/Program\s*[:\-\s]*([A-Za-z]+)/i);
-      const extractedProgram = programMatch && programMatch[1] ? programMatch[1].trim() : 'ECSE';
-
-      // Full Name
-      const extractedFullName = extractFullName(raw);
-
-      // Institutional Email: ${extractedId}@nub.ac.bd
-      const extractedEmail = `${extractedStudentId}@nub.ac.bd`;
-
-      // Step 6: Populate Form Inputs
+      // Populate form inputs
       const regName = document.getElementById('regName');
       const regStudentId = document.getElementById('regStudentId');
       const regDepartment = document.getElementById('regDepartment');
@@ -622,8 +531,8 @@
 
       // Lock registration step as verified
       window.isFrontCardVerified = true;
-      window.extractedAvatarDataUrl = extractedPhotoDataUrl;
-      window.uploadedIdFront = extractedPhotoDataUrl;
+      window.extractedAvatarDataUrl = realAvatarBase64;
+      window.uploadedIdFront = realAvatarBase64;
 
       window.currentRegistrationData = {
         fullName: extractedFullName,
@@ -633,10 +542,9 @@
         semesterEnrolled: extractedSemester,
         validUntil: extractedValidUntil,
         email: extractedEmail,
-        avatar_url: extractedPhotoDataUrl,
-        avatarUrl: extractedPhotoDataUrl,
-        rawText: raw,
-        cleanText: clean
+        avatar_url: realAvatarBase64,
+        avatarUrl: realAvatarBase64,
+        rawText
       };
 
       global.dispatchEvent(
@@ -651,7 +559,7 @@
       showScanningStatus(false);
       clearFileInputAndAvatarPreview();
       resetAndClearFormInputs();
-      showAlertOrToast(INVALID_ID_CARD_ALERT, 'error');
+      showAlertOrToast(UNCLEAR_CARD_ALERT, 'warning');
       return null;
     } finally {
       isScanningActive = false;
@@ -659,79 +567,11 @@
   }
 
   /**
-   * Back-Side Verification (Optional Slot):
-   * Validates presence of: "NORTHERN EDUCATION GROUP" or "NEG" or "KAWLAR" or "+880".
-   * Marks back slot as "✓ Back Verified".
-   * @param {File} backFile
-   * @returns {Promise<object|null>}
-   */
-  async function scanBackIdCardFile(backFile) {
-    if (!backFile) return null;
-
-    showScanningStatus(true, 'Enhancing image & validating Back Side of NUB ID Card...');
-
-    try {
-      const Tesseract = await ensureTesseractLoaded();
-      if (!Tesseract || typeof Tesseract.recognize !== 'function') {
-        throw new Error('Tesseract OCR engine unavailable');
-      }
-
-      // Pre-process back image on canvas (grayscale + contrast boost)
-      const { canvas, dataUrl } = await preprocessImageForOcr(backFile);
-
-      const result = await Tesseract.recognize(canvas, 'eng');
-      const raw = (result && result.data && result.data.text ? result.data.text : '').toUpperCase();
-      const clean = raw.replace(/[^A-Z0-9\s]/g, ' ');
-
-      // Validate presence of: "NORTHERN EDUCATION GROUP" or "NEG" or "KAWLAR" or "+880"
-      const hasBackMarker = BACK_SIDE_VERIFY_PATTERNS.some((p) => p.test(raw) || p.test(clean));
-
-      // Show back preview
-      const backPreview = document.getElementById('idCardBackPreview');
-      const backPlaceholder = document.getElementById('idCardBackPlaceholder');
-      const backImg = document.getElementById('idCardBackImg');
-      const backDropzone = document.getElementById('idCardBackDropzone');
-      const backStatusText = document.getElementById('idCardBackStatusText');
-
-      if (backImg) backImg.src = dataUrl;
-      if (backPreview) backPreview.classList.remove('hidden');
-      if (backPlaceholder) backPlaceholder.classList.add('hidden');
-      if (backDropzone) backDropzone.classList.add('has-file');
-
-      window.uploadedIdBack = dataUrl;
-
-      showScanningStatus(false);
-
-      if (hasBackMarker) {
-        if (backStatusText) {
-          backStatusText.textContent = '✓ Back Verified';
-        }
-        window.isBackCardVerified = true;
-        showAlertOrToast('✓ Back Verified', 'success');
-        return { verified: true, text: raw };
-      } else {
-        if (backStatusText) {
-          backStatusText.textContent = 'Back Uploaded (Optional)';
-        }
-        window.isBackCardVerified = false;
-        showAlertOrToast('Back side uploaded. NUB back markers were not clearly detected, but Back Side is optional.', 'info');
-        return { verified: false, text: raw };
-      }
-    } catch (err) {
-      console.warn('Back-side OCR warning:', err);
-      showScanningStatus(false);
-      return null;
-    }
-  }
-
-  /**
-   * Initializes event listeners on #idCardFrontInput, #idCardFrontDropzone,
-   * #idCardBackInput, and #idCardBackDropzone.
+   * Initializes event listeners on #idCardFrontInput and #idCardFrontDropzone.
    */
   function initOcrScanner() {
     if (typeof document === 'undefined') return;
 
-    // 1. Front Side Input & Dropzone
     const frontInput = document.getElementById('idCardFrontInput');
     const frontDropzone = document.getElementById('idCardFrontDropzone');
 
@@ -780,56 +620,6 @@
         }
       });
     }
-
-    // 2. Back Side Input & Dropzone
-    const backInput = document.getElementById('idCardBackInput');
-    const backDropzone = document.getElementById('idCardBackDropzone');
-
-    if (backInput && !backInput.dataset.strictOcrBound) {
-      backInput.dataset.strictOcrBound = 'true';
-      backInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) {
-          scanBackIdCardFile(file);
-        }
-      });
-    }
-
-    if (backDropzone && !backDropzone.dataset.strictOcrBound) {
-      backDropzone.dataset.strictOcrBound = 'true';
-
-      ['dragenter', 'dragover'].forEach((evt) => {
-        backDropzone.addEventListener(evt, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          backDropzone.classList.add('dropzone-dragover', 'ring-2', 'ring-indigo-500');
-        });
-      });
-
-      ['dragleave', 'dragend'].forEach((evt) => {
-        backDropzone.addEventListener(evt, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          backDropzone.classList.remove('dropzone-dragover', 'ring-2', 'ring-indigo-500');
-        });
-      });
-
-      backDropzone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        backDropzone.classList.remove('dropzone-dragover', 'ring-2', 'ring-indigo-500');
-
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (file) {
-          if (backInput) {
-            try {
-              backInput.files = e.dataTransfer.files;
-            } catch (_) {}
-          }
-          scanBackIdCardFile(file);
-        }
-      });
-    }
   }
 
   if (typeof document !== 'undefined') {
@@ -841,15 +631,13 @@
   }
 
   const api = {
-    UNIVERSITY_TOKENS,
-    BACK_SIDE_PATTERNS,
-    BACK_SIDE_VERIFY_PATTERNS,
-    BACK_SIDE_IN_FRONT_ALERT,
-    INVALID_ID_CARD_ALERT,
-    preprocessImageForOcr,
-    cropStudentPhoto,
+    NUB_FRONT_MARKERS,
+    NUB_BACK_SIDE_MARKERS,
+    BACK_SIDE_REJECT_ALERT,
+    INVALID_FRONT_CARD_ALERT,
+    UNCLEAR_CARD_ALERT,
     scanIdCardFile,
-    scanBackIdCardFile,
+    cropStudentPhoto,
     extractFullName,
     resetAndClearFormInputs,
     clearFileInputAndAvatarPreview,
