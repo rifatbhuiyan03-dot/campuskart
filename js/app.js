@@ -1160,12 +1160,15 @@ async function sendEmailOtp(e) {
 
   const sendBtn = document.getElementById('sendOtpBtn');
   const sendBtnText = document.getElementById('sendOtpBtnText');
+  const resendBtn = document.getElementById('resendCodeBtn');
   if (sendBtn) sendBtn.disabled = true;
   if (sendBtnText) sendBtnText.textContent = 'Sending...';
+  if (resendBtn) resendBtn.disabled = true;
 
   if (!client) {
     if (sendBtn) sendBtn.disabled = false;
-    if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+    if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+    if (resendBtn) resendBtn.disabled = false;
     showToast('Supabase authentication client unavailable. Please check your connection.', 'error');
     showAuthAlert('Supabase authentication client unavailable. Please check your connection.', 'error');
     return;
@@ -1180,7 +1183,8 @@ async function sendEmailOtp(e) {
     if (error) {
       console.error("Supabase OTP Error:", error);
       if (sendBtn) sendBtn.disabled = false;
-      if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+      if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+      if (resendBtn) resendBtn.disabled = false;
       const msg = error.message || 'Failed to send verification code. Please check your email and try again.';
       showToast(msg, 'error');
       showAuthAlert(msg, 'error');
@@ -1193,16 +1197,16 @@ async function sendEmailOtp(e) {
     const otpSection = document.getElementById('otpInputSection');
     if (otpSection) otpSection.classList.remove('hidden');
 
-    if (emailInput) {
-      emailInput.disabled = true;
-      emailInput.classList.add('bg-slate-100', 'text-slate-500');
-    }
+    if (sendBtn) sendBtn.disabled = false;
+    if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+    if (resendBtn) resendBtn.disabled = false;
 
-    startOtpCooldownTimer();
-
-    // OTP input MUST remain completely blank with placeholder="Enter 6-Digit Code"
+    // Supabase email OTPs are naturally valid for 1 hour by default.
+    // Keep the input unlocked and active until the user clicks "Verify Code".
     const otpInput = document.getElementById('regOtpInput');
     if (otpInput) {
+      otpInput.disabled = false;
+      otpInput.readOnly = false;
       otpInput.value = '';
       otpInput.placeholder = 'Enter 6-Digit Code';
       otpInput.focus();
@@ -1210,7 +1214,8 @@ async function sendEmailOtp(e) {
   } catch (err) {
     console.error("Supabase OTP Network Exception:", err);
     if (sendBtn) sendBtn.disabled = false;
-    if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+    if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+    if (resendBtn) resendBtn.disabled = false;
     const msg = err.message || 'Network error while sending verification code.';
     showToast(msg, 'error');
     showAuthAlert(msg, 'error');
@@ -1223,6 +1228,8 @@ function showOtpInputSection() {
 
   const otpInput = document.getElementById('regOtpInput');
   if (otpInput) {
+    otpInput.disabled = false;
+    otpInput.readOnly = false;
     otpInput.value = '';
     otpInput.placeholder = 'Enter 6-Digit Code';
     otpInput.focus();
@@ -1230,35 +1237,19 @@ function showOtpInputSection() {
 }
 
 function startOtpCooldownTimer() {
+  // No automatic countdown or expiry interval:
+  // Supabase email OTPs are naturally valid for 1 hour by default.
+  // The Resend Code buttons remain clean, static, and active without artificial locks.
+  if (otpCountdownInterval) {
+    clearInterval(otpCountdownInterval);
+    otpCountdownInterval = null;
+  }
   const sendBtn = document.getElementById('sendOtpBtn');
   const sendBtnText = document.getElementById('sendOtpBtnText');
-  const countdownText = document.getElementById('otpCountdownText');
-
-  if (sendBtn) sendBtn.disabled = true;
-  otpCountdownSeconds = 60;
-  if (countdownText) countdownText.textContent = 'Valid for 60s';
-
-  if (otpCountdownInterval) clearInterval(otpCountdownInterval);
-  otpCountdownInterval = setInterval(() => {
-    otpCountdownSeconds--;
-    if (sendBtnText) sendBtnText.textContent = 'Resend in ' + otpCountdownSeconds + 's';
-    if (countdownText) countdownText.textContent = 'Valid for ' + otpCountdownSeconds + 's';
-
-    if (otpCountdownSeconds <= 0) {
-      clearInterval(otpCountdownInterval);
-      otpCountdownInterval = null;
-      if (sendBtn) sendBtn.disabled = false;
-      if (sendBtnText) sendBtnText.textContent = 'Resend Code';
-      if (countdownText) countdownText.textContent = 'Code expired, please resend';
-      if (!isEmailVerified) {
-        const emailInput = document.getElementById('regEmail');
-        if (emailInput) {
-          emailInput.disabled = false;
-          emailInput.classList.remove('bg-slate-100', 'text-slate-500');
-        }
-      }
-    }
-  }, 1000);
+  const resendBtn = document.getElementById('resendCodeBtn');
+  if (sendBtn) sendBtn.disabled = false;
+  if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+  if (resendBtn) resendBtn.disabled = false;
 }
 
 // 3. Complete Registration & Password Setup (Verify Code)

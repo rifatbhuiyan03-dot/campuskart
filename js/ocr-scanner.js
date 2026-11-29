@@ -79,44 +79,82 @@
   }
 
   /**
-   * Accurate Center-Portrait Face Cropping for NUB ID Card:
-   * Vertical (Portrait) NUB card structure:
-   * - Card orientation: Vertical (Portrait).
-   * - Logo & University Header: Top section (0% to 20% height).
-   * - Student Portrait Photo: Vertically centered in the upper-mid area (between 18% to 46% height) and horizontally centered (between 25% to 75% width).
-   * - Student Name & Info: Below the photo (from 48% height downwards).
-   * Dynamic bounding box targeting the exact center photo:
-   *   sx = nw * 0.26 (horizontally centered, 26% from left)
-   *   sy = nh * 0.18 (below university text, starts at 18% height)
-   *   sw = nw * 0.48 (photo width, covers 48% of card width)
-   *   sh = nh * 0.28 (photo height, ends at ~46% height right above the name)
-   * @param {HTMLImageElement} imageElement
-   * @returns {string} Base64 JPEG data URL
+   * Dynamic Headshot Auto-Detection (Adaptive cyan/blue color bounding algorithm):
+   * In Northern University Bangladesh ID cards, the student portrait photo has a distinctive
+   * cyan/blue background and sits inside a dedicated rectangular box below the university slogan
+   * and above the student's name.
+   * Handles angled, rotated, or shifted card photos dynamically without hardcoded coordinates.
+   * @param {HTMLImageElement|HTMLCanvasElement} imgElement
+   * @returns {string} Base64 JPEG data URL (300x300)
    */
-  function cropStudentPhoto(imageElement) {
+  function extractStudentPhotoSmart(imgElement) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    canvas.width = 320;
-    canvas.height = 360;
+    const w = imgElement.naturalWidth || imgElement.width;
+    const h = imgElement.naturalHeight || imgElement.height;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.drawImage(imgElement, 0, 0, w, h);
 
-    // Fill white background before drawing
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const imgData = ctx.getImageData(0, 0, w, h).data;
 
-    const nw = imageElement.naturalWidth || imageElement.width;
-    const nh = imageElement.naturalHeight || imageElement.height;
+    // Scan for the blue/cyan portrait background pixels in the upper half (15% to 55% height)
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+    let found = 0;
 
-    // Dynamic bounding box targeting the exact center photo:
-    const sx = nw * 0.26; // horizontally centered (26% from left)
-    const sy = nh * 0.18; // below university text (starts at 18% height)
-    const sw = nw * 0.48; // photo width (covers 48% of card width)
-    const sh = nh * 0.28; // photo height (ends at ~46% height right above the name)
+    const startY = Math.floor(h * 0.15);
+    const endY = Math.floor(h * 0.55);
+    const startX = Math.floor(w * 0.15);
+    const endX = Math.floor(w * 0.85);
 
-    ctx.drawImage(imageElement, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.95);
+    for (let y = startY; y < endY; y += 4) {
+      for (let x = startX; x < endX; x += 4) {
+        const i = (y * w + x) * 4;
+        const r = imgData[i];
+        const g = imgData[i + 1];
+        const b = imgData[i + 2];
+        // Detect light blue / cyan photo studio backdrop:
+        if (b > 130 && g > 110 && (b - r) > 35 && (g - r) > 15) {
+          found++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    // Target canvas for avatar
+    const outCanvas = document.createElement('canvas');
+    const outCtx = outCanvas.getContext('2d');
+    outCanvas.width = 300;
+    outCanvas.height = 300;
+    outCtx.fillStyle = '#ffffff';
+    outCtx.fillRect(0, 0, 300, 300);
+
+    // If blue portrait region detected dynamically:
+    if (found > 100 && (maxX - minX) > 40 && (maxY - minY) > 40) {
+      const padX = (maxX - minX) * 0.05;
+      const padY = (maxY - minY) * 0.05;
+      const cropX = Math.max(0, minX - padX);
+      const cropY = Math.max(0, minY - padY);
+      const cropW = Math.min(w - cropX, (maxX - minX) + padX * 2);
+      const cropH = Math.min(h - cropY, (maxY - minY) + padY * 2);
+      outCtx.drawImage(imgElement, cropX, cropY, cropW, cropH, 0, 0, 300, 300);
+    } else {
+      // Fallback adaptive center crop (strictly avoiding top text):
+      const sx = w * 0.32;
+      const sy = h * 0.22; // starts well below "Knowledge for Innovation"
+      const sw = w * 0.36;
+      const sh = h * 0.25; // ends well above the name
+      outCtx.drawImage(imgElement, sx, sy, sw, sh, 0, 0, 300, 300);
+    }
+
+    return outCanvas.toDataURL('image/jpeg', 0.95);
   }
 
-  const cropStudentPortrait = cropStudentPhoto;
+  const cropStudentPhoto = extractStudentPhotoSmart;
+  const cropStudentPortrait = extractStudentPhotoSmart;
 
   /**
    * Loads an image file onto an HTML Image element to retrieve natural dimensions.
@@ -499,8 +537,8 @@
         regEmail.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
       }
 
-      // Accurate center-portrait photo cropping targeting student headshot
-      const realAvatar = cropStudentPhoto(img);
+      // Dynamic Headshot Auto-Detection (smart cyan/blue color bounding with adaptive fallback)
+      const realAvatar = extractStudentPhotoSmart(img);
 
       const regAvatarPreview = document.getElementById('regAvatarPreview');
       const regAvatarBadge = document.getElementById('regAvatarBadge') || document.getElementById('regAvatarCheckBadge');
@@ -638,6 +676,7 @@
   }
 
   const api = {
+    extractStudentPhotoSmart,
     cropStudentPhoto,
     cropStudentPortrait,
     scanIdCardFile,
@@ -648,6 +687,9 @@
   };
 
   if (typeof global !== 'undefined') {
+    global.extractStudentPhotoSmart = extractStudentPhotoSmart;
+    global.cropStudentPhoto = extractStudentPhotoSmart;
+    global.cropStudentPortrait = extractStudentPhotoSmart;
     global.NubOcrScanner = api;
   }
 
