@@ -1396,55 +1396,124 @@ async function handlePasswordSetupSubmit() {
 
   const rawAvatar = (window.currentRegistrationData && (window.currentRegistrationData.avatar_url || window.currentRegistrationData.avatarUrl)) || extractedAvatarDataUrl || uploadedIdFront || '';
 
-  const studentData = window.currentRegistrationData || {
+  const registrationData = window.currentRegistrationData || {
     fullName: document.getElementById('regName')?.value.trim() || 'Student',
     studentId: document.getElementById('regStudentId')?.value.trim() || '',
-    department: document.getElementById('regDepartment')?.value.trim() || '',
-    bloodGroup: document.getElementById('regBloodGroup')?.value.trim() || '',
-    semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || '',
-    validUntil: document.getElementById('regValidUntil')?.value.trim() || '',
-    email: verifiedEmailAddress || '',
-    avatarUrl: rawAvatar,
-    avatar_url: rawAvatar
+    department: document.getElementById('regDepartment')?.value.trim() || 'ECSE',
+    bloodGroup: document.getElementById('regBloodGroup')?.value.trim() || 'A+',
+    semester: document.getElementById('regSemesterEnrolled')?.value.trim() || 'Summer 2024',
+    semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || 'Summer 2024',
+    validUntil: document.getElementById('regValidUntil')?.value.trim() || 'Spring 2028',
+    email: verifiedEmailAddress || document.getElementById('regEmail')?.value.trim() || '',
+    avatarUrl: rawAvatar || null,
+    avatar_url: rawAvatar || null,
+    phone: document.getElementById('regPhone')?.value.trim() || null
   };
 
-  const client = (typeof window !== 'undefined' && window.supabaseClient)
-    ? window.supabaseClient
-    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
-        ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
-        : null);
+  if (!registrationData.semester && registrationData.semesterEnrolled) {
+    registrationData.semester = registrationData.semesterEnrolled;
+  }
+  if (!registrationData.email) {
+    registrationData.email = verifiedEmailAddress || document.getElementById('regEmail')?.value.trim() || '';
+  }
+  if (!registrationData.avatarUrl && rawAvatar) {
+    registrationData.avatarUrl = rawAvatar;
+  }
+  if (!registrationData.phone) {
+    registrationData.phone = document.getElementById('regPhone')?.value.trim() || null;
+  }
 
-  // Call window.supabaseClient.auth.updateUser
-  if (client) {
+  const supabaseClient = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+
+  let user = (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user : null;
+
+  if (supabaseClient) {
     try {
-      await client.auth.updateUser({
+      if (!user && supabaseClient.auth) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (sessionData && sessionData.session) {
+          activeSupabaseSession = sessionData.session;
+          user = sessionData.session.user;
+        }
+        if (!user) {
+          const { data: userData } = await supabaseClient.auth.getUser();
+          if (userData && userData.user) {
+            user = userData.user;
+          }
+        }
+      }
+
+      // Update auth user credentials (password & user_metadata)
+      const { data: updateData, error: updateError } = await supabaseClient.auth.updateUser({
         password: enteredPassword,
         data: {
-          full_name: studentData.fullName,
-          student_id: studentData.studentId,
-          department: studentData.department,
-          blood_group: studentData.bloodGroup,
-          semester_enrolled: studentData.semesterEnrolled,
-          avatar_url: studentData.avatar_url || studentData.avatarUrl || rawAvatar,
+          full_name: registrationData.fullName,
+          student_id: registrationData.studentId,
+          department: registrationData.department || 'ECSE',
+          blood_group: registrationData.bloodGroup || 'A+',
+          semester: registrationData.semester || 'Summer 2024',
+          valid_until: registrationData.validUntil || 'Spring 2028',
+          avatar_url: registrationData.avatarUrl || null,
+          phone: registrationData.phone || null,
           is_verified_nub: true
         }
       });
+
+      if (updateError) {
+        console.error("Supabase Save Error Details:", updateError.message, updateError.details, updateError.hint);
+        showToast(updateError.message, 'error');
+      } else if (updateData && updateData.user) {
+        user = updateData.user;
+      }
     } catch (err) {
-      console.warn('Supabase auth.updateUser note:', err);
+      console.error("Supabase Save Error Details:", err.message, err.details, err.hint);
+      showToast(err.message || 'Error updating user credentials.', 'error');
     }
   }
 
-  // Persist student details to local database / registeredUsers
-  const studentId = studentData.studentId;
-  const name = studentData.fullName;
-  const department = studentData.department;
-  const email = verifiedEmailAddress || studentData.email || '';
-  const avatarPath = studentData.avatar_url || studentData.avatarUrl || rawAvatar || '';
-  const phone = '+8801712345678';
+  // 1. Use Upsert Instead of Plain Insert for profiles table
+  if (supabaseClient && user && user.id) {
+    try {
+      const { data, error } = await supabaseClient
+        .from('profiles')
+        .upsert({
+          id: user.id,
+          full_name: registrationData.fullName,
+          student_id: registrationData.studentId,
+          email: registrationData.email,
+          department: registrationData.department || 'ECSE',
+          blood_group: registrationData.bloodGroup || 'A+',
+          semester: registrationData.semester || 'Summer 2024',
+          valid_until: registrationData.validUntil || 'Spring 2028',
+          avatar_url: registrationData.avatarUrl || null,
+          phone: registrationData.phone || null,
+          updated_at: new Date()
+        }, { onConflict: 'id' });
+
+      if (error) {
+        // 2. Catch and Surface Exact Error
+        console.error("Supabase Save Error Details:", error.message, error.details, error.hint);
+        showToast(error.message, 'error');
+      }
+    } catch (err) {
+      console.error("Supabase Save Error Details:", err.message, err.details, err.hint);
+      showToast(err.message || 'Database error saving user profile.', 'error');
+    }
+  }
+
+  // 3. Seamless Session Finalization
+  // Automatically log the user in, store their active session, close registration modal, and update navbar
+  const studentId = registrationData.studentId;
+  const name = registrationData.fullName;
+  const department = registrationData.department || 'ECSE';
+  const email = registrationData.email || verifiedEmailAddress || '';
+  const avatarPath = registrationData.avatarUrl || rawAvatar || '';
+  const phone = registrationData.phone || '+8801712345678';
+  const userId = (user && user.id) || (activeSupabaseSession && activeSupabaseSession.user && activeSupabaseSession.user.id) || ('nub-user-' + Date.now().toString().slice(-5));
 
   let userIndex = registeredUsers.findIndex(u => 
-    (u.studentId && u.studentId.toLowerCase() === studentId.toLowerCase()) || 
-    (u.email && u.email.toLowerCase() === email.toLowerCase())
+    (u.studentId && studentId && u.studentId.toLowerCase() === studentId.toLowerCase()) || 
+    (u.email && email && u.email.toLowerCase() === email.toLowerCase())
   );
 
   let newUser;
@@ -1458,21 +1527,23 @@ async function handlePasswordSetupSubmit() {
     registeredUsers[userIndex].isEmailVerified = true;
     registeredUsers[userIndex].isOcrVerified = true;
     registeredUsers[userIndex].isVerifiedNub = true;
-    registeredUsers[userIndex].bloodGroup = studentData.bloodGroup;
-    registeredUsers[userIndex].semesterEnrolled = studentData.semesterEnrolled;
-    if (activeSupabaseSession && activeSupabaseSession.user) {
-      registeredUsers[userIndex].supabaseId = activeSupabaseSession.user.id;
-    }
+    registeredUsers[userIndex].bloodGroup = registrationData.bloodGroup || 'A+';
+    registeredUsers[userIndex].semesterEnrolled = registrationData.semester || 'Summer 2024';
+    registeredUsers[userIndex].semester = registrationData.semester || 'Summer 2024';
+    registeredUsers[userIndex].validUntil = registrationData.validUntil || 'Spring 2028';
+    registeredUsers[userIndex].supabaseId = userId;
     newUser = registeredUsers[userIndex];
   } else {
     newUser = {
-      id: (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user.id : ('nub-user-' + Date.now().toString().slice(-5)),
+      id: userId,
       name: name,
       email: email,
       studentId: studentId,
       department: department,
-      bloodGroup: studentData.bloodGroup,
-      semesterEnrolled: studentData.semesterEnrolled,
+      bloodGroup: registrationData.bloodGroup || 'A+',
+      semesterEnrolled: registrationData.semester || 'Summer 2024',
+      semester: registrationData.semester || 'Summer 2024',
+      validUntil: registrationData.validUntil || 'Spring 2028',
       phone: phone,
       password: enteredPassword,
       avatar: avatarPath,
@@ -1480,7 +1551,7 @@ async function handlePasswordSetupSubmit() {
       isEmailVerified: true,
       isOcrVerified: true,
       isVerifiedNub: true,
-      supabaseId: (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user.id : null,
+      supabaseId: userId,
       createdAt: new Date().toISOString()
     };
     registeredUsers.push(newUser);
@@ -1493,7 +1564,7 @@ async function handlePasswordSetupSubmit() {
   if (saveBtn) saveBtn.disabled = false;
   if (saveBtnText) saveBtnText.textContent = 'Save & Complete Registration';
 
-  // Update UI badge to "Verified NUB Student ✓"
+  // Update UI badge to "Verified NUB Student ✓" and update top header navbar to show name and cropped profile image
   updateAuthUI();
 
   // Reset forms and modal views
@@ -1520,7 +1591,7 @@ async function handlePasswordSetupSubmit() {
   closeAuthModal();
 
   // Show success toast
-  showToast('Registration Complete! Welcome to CampusKart 🎓', 'success');
+  showToast(`Registration Complete! Welcome to CampusKart, ${currentUser.name} 🎓`, 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
