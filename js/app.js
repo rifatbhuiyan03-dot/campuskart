@@ -1087,8 +1087,8 @@ window.addEventListener('idCardScanned', (e) => {
   if (regValidUntil && window.currentRegistrationData.validUntil) {
     regValidUntil.value = window.currentRegistrationData.validUntil;
   }
-  if (regEmail && window.currentRegistrationData.email && (!regEmail.value || regEmail.value.includes('nub.ac.bd'))) {
-    regEmail.value = window.currentRegistrationData.email;
+  if (regEmail && !regEmail.value) {
+    regEmail.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
   }
   if (ocrBadge && window.currentRegistrationData.studentId) {
     ocrBadge.classList.remove('hidden');

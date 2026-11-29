@@ -79,25 +79,25 @@
   }
 
   /**
-   * Accurate Face Cropping for NUB ID Card:
-   * In Northern University Bangladesh student ID cards:
-   * - The circular NUB logo is on the TOP-LEFT.
-   * - The student's photo (portrait) is strictly on the TOP-RIGHT side (above the Full Name and Blood Group).
-   * Targets ONLY the student photo box (Right side, upper portion):
-   *   sx = nw * 0.52 (starts after 52% width to completely avoid the left logo)
-   *   sy = nh * 0.05 (5% down from top)
-   *   sw = nw * 0.44 (44% width)
-   *   sh = nh * 0.40 (40% height, ends right above student name text)
+   * Accurate Center-Portrait Face Cropping for NUB ID Card:
+   * Vertical (Portrait) NUB card structure:
+   * - Card orientation: Vertical (Portrait).
+   * - Logo & University Header: Top section (0% to 20% height).
+   * - Student Portrait Photo: Vertically centered in the upper-mid area (between 18% to 46% height) and horizontally centered (between 25% to 75% width).
+   * - Student Name & Info: Below the photo (from 48% height downwards).
+   * Dynamic bounding box targeting the exact center photo:
+   *   sx = nw * 0.26 (horizontally centered, 26% from left)
+   *   sy = nh * 0.18 (below university text, starts at 18% height)
+   *   sw = nw * 0.48 (photo width, covers 48% of card width)
+   *   sh = nh * 0.28 (photo height, ends at ~46% height right above the name)
    * @param {HTMLImageElement} imageElement
    * @returns {string} Base64 JPEG data URL
    */
   function cropStudentPhoto(imageElement) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-
-    // Final square/rounded profile avatar size
-    canvas.width = 300;
-    canvas.height = 300;
+    canvas.width = 320;
+    canvas.height = 360;
 
     // Fill white background before drawing
     ctx.fillStyle = '#ffffff';
@@ -106,11 +106,11 @@
     const nw = imageElement.naturalWidth || imageElement.width;
     const nh = imageElement.naturalHeight || imageElement.height;
 
-    // Target ONLY the student photo box (Right side, upper portion):
-    const sx = nw * 0.52; // Start after 52% width to completely avoid the left logo
-    const sy = nh * 0.05; // 5% down from top
-    const sw = nw * 0.44; // 44% width (the photo width)
-    const sh = nh * 0.40; // 40% height (ends right above the student name text)
+    // Dynamic bounding box targeting the exact center photo:
+    const sx = nw * 0.26; // horizontally centered (26% from left)
+    const sy = nh * 0.18; // below university text (starts at 18% height)
+    const sw = nw * 0.48; // photo width (covers 48% of card width)
+    const sh = nh * 0.28; // photo height (ends at ~46% height right above the name)
 
     ctx.drawImage(imageElement, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', 0.95);
@@ -207,6 +207,9 @@
       const el = document.getElementById(id);
       if (el) {
         el.value = '';
+        if (id === 'regEmail') {
+          el.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
+        }
         el.readOnly = (id === 'regStudentId');
         el.classList.remove('is-autofilled');
         el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -489,10 +492,14 @@
       const validUntilMatch = raw.match(/Valid\s*Until\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i);
       const validUntil = validUntilMatch && validUntilMatch[1] ? validUntilMatch[1].trim() : 'Spring 2028';
 
-      // Email: auto-fill `${studentId}@nub.ac.bd` into #regEmail
-      const email = `${studentId}@nub.ac.bd`;
+      // Do NOT auto-fill email with studentId@nub.ac.bd; keep user-entered email or empty
+      const regEmail = document.getElementById('regEmail');
+      const email = regEmail && regEmail.value.trim() ? regEmail.value.trim() : '';
+      if (regEmail && !regEmail.value) {
+        regEmail.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
+      }
 
-      // Accurate photo cropping targeting only the student photo box (top-right portion)
+      // Accurate center-portrait photo cropping targeting student headshot
       const realAvatar = cropStudentPhoto(img);
 
       const regAvatarPreview = document.getElementById('regAvatarPreview');
@@ -512,7 +519,6 @@
       const regBloodGroup = document.getElementById('regBloodGroup');
       const regSemesterEnrolled = document.getElementById('regSemesterEnrolled');
       const regValidUntil = document.getElementById('regValidUntil');
-      const regEmail = document.getElementById('regEmail');
       const ocrBadge = document.getElementById('ocrExtractedBadge');
 
       if (regName) regName.value = fullName;
@@ -524,7 +530,7 @@
       if (regBloodGroup) regBloodGroup.value = bloodGroup;
       if (regSemesterEnrolled) regSemesterEnrolled.value = semester;
       if (regValidUntil) regValidUntil.value = validUntil;
-      if (regEmail) regEmail.value = email;
+      // Note: regEmail is intentionally NOT auto-filled with student ID email so the user can freely enter their email
       if (ocrBadge) ocrBadge.classList.remove('hidden');
 
       showScanningStatus(false);
