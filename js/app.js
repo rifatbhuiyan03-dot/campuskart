@@ -339,10 +339,10 @@ function loadAuthData() {
           createdAt: "2026-01-10"
         });
       } else {
-        const needsUpdate = !existing.avatar || 
-                            existing.avatar !== cleanAvatar || 
+        const isDataAvatar = existing.avatar && existing.avatar.startsWith('data:');
+        const needsUpdate = !isDataAvatar && (!existing.avatar || 
                             existing.avatar.includes('unsplash') || 
-                            existing.avatar.startsWith('Assets/');
+                            existing.avatar.startsWith('Assets/'));
         if (cleanAvatar && needsUpdate) {
           existing.avatar = cleanAvatar;
         }
@@ -363,8 +363,10 @@ function loadAuthData() {
       // Synchronize logged-in user avatar from registeredUsers pool
       if (currentUser && currentUser.studentId) {
         const found = registeredUsers.find(u => u.studentId === currentUser.studentId);
-        if (found && found.avatar) {
-          currentUser.avatar = found.avatar && found.avatar.startsWith('Assets/') ? 'assets/' + found.avatar.slice(7) : found.avatar;
+        if (found && (found.avatar || found.avatar_url)) {
+          const av = found.avatar || found.avatar_url;
+          currentUser.avatar = av && av.startsWith('Assets/') ? 'assets/' + av.slice(7) : av;
+          currentUser.avatar_url = currentUser.avatar;
           saveSessionToStorage(currentUser);
         }
       }
@@ -416,9 +418,20 @@ function getStudentAvatarFallback(name) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+function safeAvatarUrl(src, defaultName = 'Student') {
+  if (!src) return getStudentAvatarFallback(defaultName);
+  if (typeof src === 'string' && src.startsWith('data:')) return src;
+  try {
+    return encodeURI(src);
+  } catch (e) {
+    return src;
+  }
+}
+
 if (typeof window !== 'undefined') {
   window.getStudentInitials = getStudentInitials;
   window.getStudentAvatarFallback = getStudentAvatarFallback;
+  window.safeAvatarUrl = safeAvatarUrl;
 }
 
 function updateAuthUI() {
@@ -428,6 +441,7 @@ function updateAuthUI() {
   if (navContainer) {
     if (currentUser) {
       const initials = getStudentInitials(currentUser.name);
+      const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student');
       navContainer.innerHTML = `
         <div class="relative">
           <button type="button" 
@@ -435,7 +449,7 @@ function updateAuthUI() {
                   class="flex items-center space-x-1.5 sm:space-x-2 py-1 px-1.5 sm:px-2.5 rounded-xl hover:bg-slate-100 transition border border-slate-200/90 bg-white shadow-2xs group cursor-pointer"
                   title="${currentUser.name} (${currentUser.studentId})">
             <div class="relative w-8 h-8 rounded-full shrink-0 ring-2 ring-indigo-500 shadow-xs">
-              <img src="${encodeURI(currentUser.avatar || 'assets/MD Nayan Ahmmed.png')}" 
+              <img src="${userAvatarUrl}" 
                    alt="${currentUser.name}" 
                    class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
@@ -587,11 +601,12 @@ function updateAuthUI() {
   if (mobileContainer) {
     if (currentUser) {
       const initials = getStudentInitials(currentUser.name);
+      const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student');
       mobileContainer.innerHTML = `
         <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
           <div class="flex items-center space-x-3 mb-2.5">
             <div class="relative w-10 h-10 rounded-full shrink-0 ring-2 ring-indigo-500">
-              <img src="${encodeURI(currentUser.avatar || 'assets/MD Nayan Ahmmed.png')}" 
+              <img src="${userAvatarUrl}" 
                    alt="${currentUser.name}" 
                    class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
@@ -1029,6 +1044,8 @@ window.currentRegistrationData = null;
 // 1. Listen to Scanned ID Card Data
 window.addEventListener('idCardScanned', (e) => {
   const student = e.detail || {};
+  const realAvatar = student.avatar_url || student.avatarUrl || extractedAvatarDataUrl || uploadedIdFront || '';
+  window.isFrontCardVerified = true;
   // Automatically capture extracted data
   window.currentRegistrationData = {
     fullName: student.fullName || '',
@@ -1038,7 +1055,8 @@ window.addEventListener('idCardScanned', (e) => {
     semesterEnrolled: student.semesterEnrolled || '',
     validUntil: student.validUntil || '',
     email: student.email || '',
-    avatarUrl: student.avatarUrl || student.avatarDataUrl || extractedAvatarDataUrl || uploadedIdFront || ''
+    avatar_url: realAvatar,
+    avatarUrl: realAvatar
   };
 
   // Auto-populate registration input fields from currentRegistrationData
@@ -1081,14 +1099,14 @@ window.addEventListener('idCardScanned', (e) => {
     ocrBadge.classList.remove('hidden');
   }
 
-  if (window.currentRegistrationData.avatarUrl) {
+  if (realAvatar) {
     if (regAvatarPreview) {
-      regAvatarPreview.src = window.currentRegistrationData.avatarUrl;
+      regAvatarPreview.src = realAvatar;
       regAvatarPreview.classList.remove('hidden');
     }
     if (regAvatarPlaceholder) regAvatarPlaceholder.classList.add('hidden');
     if (ocrAvatarImg) {
-      ocrAvatarImg.src = window.currentRegistrationData.avatarUrl;
+      ocrAvatarImg.src = realAvatar;
       ocrAvatarImg.classList.remove('hidden');
     }
     if (regAvatarCheckBadge) regAvatarCheckBadge.classList.remove('hidden');
@@ -1118,6 +1136,7 @@ function handleIdCardUpload(input, side) {
       window.NubOcrScanner.scanIdCardFile(file);
     }
   } else {
+    // Back side upload is purely optional visual reference and never triggers profile autofill
     const reader = new FileReader();
     reader.onload = function(e) {
       const dataUrl = e.target.result;
@@ -1146,27 +1165,10 @@ async function sendEmailOtp(e) {
   const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
 
   // Validate that an authentic NUB card has been scanned and currentRegistrationData exists
-  if (!window.currentRegistrationData) {
-    const regName = document.getElementById('regName')?.value.trim();
-    const regStudentId = document.getElementById('regStudentId')?.value.trim();
-    const regDept = document.getElementById('regDepartment')?.value.trim();
-
-    if (regName && regStudentId) {
-      window.currentRegistrationData = {
-        fullName: regName,
-        studentId: regStudentId,
-        department: regDept || '',
-        bloodGroup: document.getElementById('regBloodGroup')?.value.trim() || '',
-        semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || '',
-        validUntil: document.getElementById('regValidUntil')?.value.trim() || '',
-        email: enteredEmail,
-        avatarUrl: extractedAvatarDataUrl || uploadedIdFront || ''
-      };
-    } else {
-      showToast('Please scan or upload your NUB Student ID card first.', 'warning');
-      showAuthAlert('Please scan or upload your NUB Student ID card first.', 'error');
-      return;
-    }
+  if (!window.isFrontCardVerified || !window.currentRegistrationData || !window.currentRegistrationData.studentId) {
+    showToast('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'warning');
+    showAuthAlert('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'error');
+    return;
   }
 
   if (!enteredEmail) {
@@ -1444,6 +1446,8 @@ async function handlePasswordSetupSubmit() {
   if (saveBtn) saveBtn.disabled = true;
   if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';
 
+  const rawAvatar = (window.currentRegistrationData && (window.currentRegistrationData.avatar_url || window.currentRegistrationData.avatarUrl)) || extractedAvatarDataUrl || uploadedIdFront || '';
+
   const studentData = window.currentRegistrationData || {
     fullName: document.getElementById('regName')?.value.trim() || 'Student',
     studentId: document.getElementById('regStudentId')?.value.trim() || '',
@@ -1452,7 +1456,8 @@ async function handlePasswordSetupSubmit() {
     semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || '',
     validUntil: document.getElementById('regValidUntil')?.value.trim() || '',
     email: verifiedEmailAddress || '',
-    avatarUrl: extractedAvatarDataUrl || uploadedIdFront || ''
+    avatarUrl: rawAvatar,
+    avatar_url: rawAvatar
   };
 
   const client = (typeof window !== 'undefined' && window.supabaseClient)
@@ -1472,7 +1477,7 @@ async function handlePasswordSetupSubmit() {
           department: studentData.department,
           blood_group: studentData.bloodGroup,
           semester_enrolled: studentData.semesterEnrolled,
-          avatar_url: studentData.avatarUrl,
+          avatar_url: studentData.avatar_url || studentData.avatarUrl || rawAvatar,
           is_verified_nub: true
         }
       });
@@ -1486,7 +1491,7 @@ async function handlePasswordSetupSubmit() {
   const name = studentData.fullName;
   const department = studentData.department;
   const email = verifiedEmailAddress || studentData.email || '';
-  const avatarPath = studentData.avatarUrl || '';
+  const avatarPath = studentData.avatar_url || studentData.avatarUrl || rawAvatar || '';
   const phone = '+8801712345678';
 
   let userIndex = registeredUsers.findIndex(u => 
@@ -1500,6 +1505,7 @@ async function handlePasswordSetupSubmit() {
     registeredUsers[userIndex].department = department;
     registeredUsers[userIndex].phone = phone;
     registeredUsers[userIndex].avatar = avatarPath;
+    registeredUsers[userIndex].avatar_url = avatarPath;
     registeredUsers[userIndex].password = enteredPassword;
     registeredUsers[userIndex].isEmailVerified = true;
     registeredUsers[userIndex].isOcrVerified = true;
@@ -1522,6 +1528,7 @@ async function handlePasswordSetupSubmit() {
       phone: phone,
       password: enteredPassword,
       avatar: avatarPath,
+      avatar_url: avatarPath,
       isEmailVerified: true,
       isOcrVerified: true,
       isVerifiedNub: true,
@@ -1556,6 +1563,8 @@ async function handlePasswordSetupSubmit() {
   uploadedIdFront = null;
   uploadedIdBack = null;
   extractedAvatarDataUrl = null;
+  window.isFrontCardVerified = false;
+  window.currentRegistrationData = null;
 
   closeAuthModal();
 
@@ -1571,6 +1580,12 @@ async function handlePasswordSetupSubmit() {
 
 function handleRegisterSubmit(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
+
+  if (!window.isFrontCardVerified || !window.currentRegistrationData || !window.currentRegistrationData.studentId) {
+    showToast('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'warning');
+    showAuthAlert('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'error');
+    return;
+  }
 
   if (!isEmailVerified) {
     showAuthAlert('Email verification is mandatory. Please click "Send Verification Code" and verify with the code sent to your email.', 'error');
@@ -1802,7 +1817,7 @@ function openChatModal(itemId) {
   const sellerAvatar = document.getElementById('chatSellerAvatar');
   const sellerName = document.getElementById('chatSellerName');
   if (sellerAvatar) {
-    sellerAvatar.src = encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png');
+    sellerAvatar.src = safeAvatarUrl(item.seller.avatar, item.seller.name);
     sellerAvatar.alt = item.seller.name;
     sellerAvatar.onerror = function() {
       this.onerror = null;
@@ -1931,7 +1946,7 @@ function renderChatMessages(item) {
       `;
     }
 
-    const avatarSrc = encodeURI(msg.senderAvatar || item.seller.avatar || 'assets/MD Nayan Ahmmed.png');
+    const avatarSrc = safeAvatarUrl(msg.senderAvatar || item.seller.avatar, msg.senderName || item.seller.name);
     const sellerFallback = getStudentAvatarFallback(msg.senderName || item.seller.name || 'Student');
     return `
       <div class="flex items-start space-x-2 max-w-[85%]">
@@ -2371,7 +2386,8 @@ function openDashboard(defaultTab = 'listings') {
   const userIdBadge = document.getElementById('dashUserIdBadge');
 
   if (userAvatar) {
-    userAvatar.src = encodeURI(currentUser.avatar || 'assets/MD Nayan Ahmmed.png');
+    const rawAvatar = currentUser.avatar || currentUser.avatar_url;
+    userAvatar.src = rawAvatar ? (rawAvatar.startsWith('data:') ? rawAvatar : encodeURI(rawAvatar)) : getStudentAvatarFallback(currentUser.name || 'Student');
     userAvatar.onerror = function() {
       this.onerror = null;
       this.src = getStudentAvatarFallback(currentUser.name || 'Student');
@@ -3109,7 +3125,7 @@ function renderDashboardBorrowedPanel() {
               <div class="flex items-center gap-2 text-xs text-slate-600 flex-wrap pt-0.5">
                 <span class="flex items-center gap-1.5">
                   <div class="w-5 h-5 rounded-full overflow-hidden shrink-0 inline-block">
-                    <img src="${encodeURI(it.seller.avatar || 'assets/MD Nayan Ahmmed.png')}" 
+                    <img src="${safeAvatarUrl(it.seller.avatar, it.seller.name)}" 
                          alt="${it.seller.name}" 
                          class="w-full h-full object-cover rounded-full" 
                          onerror="this.onerror=null; this.src=getStudentAvatarFallback('${it.seller && it.seller.name ? it.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
@@ -3243,7 +3259,7 @@ function renderDashboardReviewsPanel() {
           <!-- Reviewer Info -->
           <div class="flex items-center space-x-3">
             <div class="w-10 h-10 rounded-full shrink-0 overflow-hidden ring-2 ring-indigo-500/30">
-              <img src="${encodeURI(r.reviewerAvatar || 'assets/MD Nayan Ahmmed.png')}" 
+              <img src="${safeAvatarUrl(r.reviewerAvatar, r.reviewerName)}" 
                    alt="${r.reviewerName}" 
                    class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${r.reviewerName ? r.reviewerName.replace(/'/g, "\\'") : 'Student'}');" />
@@ -5224,7 +5240,7 @@ function generateCardHtml(item) {
       <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-100 rounded-b-2xl flex items-center justify-between gap-2">
         <div class="flex items-center space-x-2.5 min-w-0">
           <div class="w-8 h-8 rounded-full shrink-0 overflow-hidden ring-2 ring-white">
-            <img src="${encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png')}" 
+            <img src="${safeAvatarUrl(item.seller.avatar, item.seller.name)}" 
                  alt="${item.seller.name}" 
                  class="w-full h-full object-cover rounded-full" 
                  onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
@@ -5674,7 +5690,7 @@ function openDetailsModal(itemId) {
 
             <div class="flex items-center space-x-3.5">
               <div class="w-12 h-12 rounded-full shrink-0 overflow-hidden ring-2 ring-indigo-300 shadow-xs">
-                <img src="${encodeURI(item.seller.avatar || 'assets/MD Nayan Ahmmed.png')}" 
+                <img src="${safeAvatarUrl(item.seller.avatar, item.seller.name)}" 
                      alt="${item.seller.name}" 
                      class="w-full h-full object-cover rounded-full" 
                      onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
@@ -5903,7 +5919,7 @@ function handleNewListingSubmit(e) {
     seller: {
       name: currentUser.name,
       studentId: currentUser.studentId,
-      avatar: currentUser.avatar || 'assets/MD Nayan Ahmmed.png',
+      avatar: currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student'),
       major: `${currentUser.department || 'NUB'} '26`,
       badge: 'NUB Verified Student',
       rating: 5.0,
