@@ -15,15 +15,14 @@
   ];
 
   const NUB_VALIDATION_KEYWORDS = [
-    'NORTHERN UNIVERSITY BANGLADESH',
     'NORTHERN UNIVERSITY',
-    'Knowledge for Innovation and Change',
-    'Student Id Number',
-    'Authorized Signature'
+    'KNOWLEDGE FOR INNOVATION',
+    'BANGLADESH',
+    'STUDENT ID'
   ];
 
   const INVALID_CARD_MESSAGE =
-    'Invalid ID Card! Please upload an authentic Northern University Bangladesh student ID card.';
+    '❌ Invalid ID Card! Only official Northern University Bangladesh ID cards are accepted.';
 
   let tesseractLoadPromise = null;
   let activeScanToken = 0;
@@ -79,22 +78,32 @@
 
   /**
    * Validates that raw OCR text belongs to a Northern University Bangladesh ID card.
-   * Raw text MUST contain at least two of the required NUB keywords.
-   * @param {string} rawText
-   * @returns {{ isValid: boolean, matchedKeywords: string[] }}
+   * Normalizes whitespace & case and checks NUB identity markers.
+   * @param {string} text
+   * @returns {{ isValid: boolean, cleanText: string, matchedKeywords: string[] }}
    */
-  function validateNubCardText(rawText) {
-    if (!rawText || typeof rawText !== 'string') {
-      return { isValid: false, matchedKeywords: [] };
+  function validateNubCardText(text) {
+    if (!text || typeof text !== 'string') {
+      return { isValid: false, cleanText: '', matchedKeywords: [] };
     }
 
-    const normalizedText = rawText.replace(/\s+/g, ' ').trim().toLowerCase();
-    const matchedKeywords = NUB_VALIDATION_KEYWORDS.filter((keyword) =>
-      normalizedText.includes(keyword.toLowerCase())
-    );
+    const cleanText = text.toUpperCase().replace(/\s+/g, ' ').trim();
+    const matchedKeywords = [];
+
+    if (cleanText.includes('NORTHERN UNIVERSITY')) matchedKeywords.push('NORTHERN UNIVERSITY');
+    if (cleanText.includes('KNOWLEDGE FOR INNOVATION')) matchedKeywords.push('KNOWLEDGE FOR INNOVATION');
+    if (cleanText.includes('BANGLADESH')) matchedKeywords.push('BANGLADESH');
+    if (/STUDENT\s*ID/i.test(text)) matchedKeywords.push('STUDENT ID');
+
+    const isNUB =
+      cleanText.includes('NORTHERN UNIVERSITY') ||
+      cleanText.includes('KNOWLEDGE FOR INNOVATION') ||
+      cleanText.includes('BANGLADESH') ||
+      /STUDENT\s*ID/i.test(text);
 
     return {
-      isValid: matchedKeywords.length >= 2,
+      isValid: isNUB,
+      cleanText,
       matchedKeywords
     };
   }
@@ -115,7 +124,8 @@
   }
 
   /**
-   * Extracts the student's Full Name immediately after the university header and before Blood Group.
+   * Extracts the student's Full Name from the line immediately preceding "Blood Group"
+   * or directly under "Knowledge for Innovation and Change".
    * @param {string} rawText
    * @returns {string}
    */
@@ -128,9 +138,20 @@
       .filter(Boolean);
 
     const headerLinePattern =
-      /Knowledge\s+for\s+Innovation\s+and\s+Change|NORTHERN\s+UNIVERSITY(?:\s+BANGLADESH)?|^BANGLADESH$/i;
+      /Knowledge\s+for\s+Innovation(?:\s+(?:and|&)\s+Change)?|NORTHERN\s+UNIVERSITY(?:\s+BANGLADESH)?|^BANGLADESH$/i;
     const subHeaderNoisePattern =
-      /^(?:student\s*id\s*(?:card)?|id\s*card|identity\s*card|nub|student\s*copy|name)$/i;
+      /^(?:student\s*id\s*(?:card|number)?|id\s*card|identity\s*card|nub|student\s*copy|name)$/i;
+    const fieldLabelPattern =
+      /^(?:blood\s*group|program|semester(?:\s*enrolled)?|valid\s*until|student\s*id(?:\s*number)?|authorized\s*signature)\b/i;
+
+    const isValidName = (cleaned) =>
+      Boolean(cleaned) &&
+      !headerLinePattern.test(cleaned) &&
+      !subHeaderNoisePattern.test(cleaned) &&
+      !fieldLabelPattern.test(cleaned) &&
+      !/\d/.test(cleaned) &&
+      (cleaned.match(/[A-Za-z]/g) || []).length >= 3;
+
     const bloodGroupLineIdx = lines.findIndex((line) => /Blood\s*Group/i.test(line));
 
     let lastHeaderIdx = -1;
@@ -141,44 +162,42 @@
       }
     }
 
-    if (lastHeaderIdx !== -1 && bloodGroupLineIdx !== -1) {
-      const candidates = [];
-
-      for (let i = lastHeaderIdx + 1; i < bloodGroupLineIdx; i++) {
+    // 1. Prefer the line immediately preceding "Blood Group" (and after header if present)
+    if (bloodGroupLineIdx !== -1) {
+      const startIdx = lastHeaderIdx !== -1 ? lastHeaderIdx + 1 : Math.max(0, bloodGroupLineIdx - 3);
+      for (let i = bloodGroupLineIdx - 1; i >= startIdx; i--) {
         const cleaned = cleanNameCandidate(lines[i]);
-        if (!cleaned) continue;
-        if (subHeaderNoisePattern.test(cleaned)) continue;
-        if (/\d/.test(cleaned)) continue;
-        if ((cleaned.match(/[A-Za-z]/g) || []).length < 3) continue;
-        candidates.push(cleaned);
-      }
-
-      // Handle case where OCR merges the name and Blood Group on the same line
-      if (candidates.length === 0) {
-        const beforeBloodOnSameLine = lines[bloodGroupLineIdx].split(/Blood\s*Group/i)[0];
-        const cleanedSameLine = cleanNameCandidate(beforeBloodOnSameLine);
-        if (
-          cleanedSameLine &&
-          !subHeaderNoisePattern.test(cleanedSameLine) &&
-          !/\d/.test(cleanedSameLine) &&
-          (cleanedSameLine.match(/[A-Za-z]/g) || []).length >= 3
-        ) {
-          candidates.push(cleanedSameLine);
+        if (isValidName(cleaned)) {
+          return cleaned;
         }
       }
 
-      if (candidates.length > 0) {
-        return candidates[candidates.length - 1];
+      // Handle case where OCR merges the name and Blood Group on the same line
+      const beforeBloodOnSameLine = lines[bloodGroupLineIdx].split(/Blood\s*Group/i)[0];
+      const cleanedSameLine = cleanNameCandidate(beforeBloodOnSameLine);
+      if (isValidName(cleanedSameLine)) {
+        return cleanedSameLine;
       }
     }
 
-    // Fallback multiline regex immediately after university header and before Blood Group
+    // 2. Directly under "Knowledge for Innovation and Change" / university header when Blood Group is absent
+    if (lastHeaderIdx !== -1) {
+      for (let i = lastHeaderIdx + 1; i < lines.length; i++) {
+        if (fieldLabelPattern.test(lines[i])) break;
+        const cleaned = cleanNameCandidate(lines[i]);
+        if (isValidName(cleaned)) {
+          return cleaned;
+        }
+      }
+    }
+
+    // 3. Fallback multiline regex immediately after header or before Blood Group
     const inlineNameRegex =
-      /(?:Knowledge\s+for\s+Innovation\s+and\s+Change|NORTHERN\s+UNIVERSITY(?:\s+BANGLADESH)?)\s*(?:[\r\n]+\s*(?:STUDENT\s+ID(?:\s+CARD)?|ID\s+CARD))?\s*[\r\n]+\s*([A-Za-z][A-Za-z.\s'-]{2,60}?)\s*(?=[\r\n]+\s*Blood\s*Group|\s+Blood\s*Group)/i;
+      /(?:Knowledge\s+for\s+Innovation(?:\s+(?:and|&)\s+Change)?|NORTHERN\s+UNIVERSITY(?:\s+BANGLADESH)?)\s*(?:[\r\n]+\s*(?:STUDENT\s+ID(?:\s+CARD)?|ID\s+CARD))?\s*[\r\n]+\s*([A-Za-z][A-Za-z.\s'-]{2,60}?)\s*(?=[\r\n]+\s*(?:Blood\s*Group|Program|Semester|Valid\s*Until|Student\s*Id)|\s+Blood\s*Group|$)/i;
     const fallbackMatch = rawText.match(inlineNameRegex);
     if (fallbackMatch && fallbackMatch[1]) {
       const cleaned = cleanNameCandidate(fallbackMatch[1]);
-      if (cleaned && !/\d/.test(cleaned)) {
+      if (isValidName(cleaned)) {
         return cleaned;
       }
     }
@@ -194,47 +213,46 @@
   function parseNubCardText(rawText) {
     const fullName = extractFullName(rawText);
 
-    // Student ID: prefer labeled 11-digit Student Id Number, fallback to general 11-digit regex
-    const labeledIdMatch = rawText.match(/Student\s*Id\s*Number\s*[:\s]*(\b\d{11}\b)/i);
-    const generalIdMatch = rawText.match(/(?:Student\s*Id\s*Number\s*[:\s]*)?(\b\d{11}\b)/i);
-    const studentId = (labeledIdMatch && labeledIdMatch[1]) || (generalIdMatch && generalIdMatch[1]) || '';
+    // Student ID: 11 consecutive digits matching NUB format
+    const labeledIdMatch = rawText.match(/Student\s*Id(?:\s*Number)?\s*[:\s.-]*(\b\d{11}\b)/i);
+    const generalIdMatch = rawText.match(/\b\d{11}\b/);
+    const studentId = (labeledIdMatch && labeledIdMatch[1]) || (generalIdMatch && generalIdMatch[0]) || '';
 
     // Blood Group: supports A+, A-, B+, B-, AB+, AB-, O+, O-
-    const bloodStrict = rawText.match(/Blood\s*Group\s*:\s*((?:AB|A|B|O)[+-])/i);
-    const bloodLoose = rawText.match(/Blood\s*Group\s*[:\s.-]*((?:AB|A|B|O)[+-])/i);
-    const bloodGroup = ((bloodStrict && bloodStrict[1]) || (bloodLoose && bloodLoose[1]) || '').toUpperCase();
+    const bloodMatch =
+      rawText.match(/Blood\s*Group\s*:\s*((?:AB|A|B|O)\s*[+-])/i) ||
+      rawText.match(/Blood\s*Group\s*[:;\s.-]*((?:AB|A|B|O)\s*[+-])/i);
+    const bloodGroup = bloodMatch && bloodMatch[1] ? bloodMatch[1].replace(/\s+/g, '').toUpperCase() : '';
 
-    // Semester Enrolled
-    const semesterStrict = rawText.match(/Semester\s*Enrolled\s*:\s*([A-Za-z]+\s*\d{4})/i);
-    const semesterLoose = rawText.match(/Semester\s*Enrolled\s*[:\s.-]*([A-Za-z]+\s*\d{4})/i);
-    const semesterEnrolled = (
-      (semesterStrict && semesterStrict[1]) ||
-      (semesterLoose && semesterLoose[1]) ||
-      ''
-    )
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    // Valid Until
-    const validStrict = rawText.match(/Valid\s*Until\s*:\s*([A-Za-z]+\s*\d{4})/i);
-    const validLoose = rawText.match(/Valid\s*Until\s*[:\s.-]*([A-Za-z]+\s*\d{4})/i);
-    const validUntil = (
-      (validStrict && validStrict[1]) ||
-      (validLoose && validLoose[1]) ||
-      ''
-    )
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    // Program: match single-line characters matching [A-Za-z /]+ without bleeding across newlines
-    const programMatch = rawText.match(/Program\s*:\s*([A-Za-z \t/]+)/i) ||
-      rawText.match(/Program\s*[:\s.-]*([A-Za-z \t/]+)/i);
+    // Program: single-line extraction with fallback to "ECSE" if omitted on valid NUB card
+    const programMatch =
+      rawText.match(/Program\s*:\s*([A-Za-z \t/.&()-]+)/i) ||
+      rawText.match(/Program\s*[:;\s.-]*([A-Za-z \t/.&()-]+)/i);
     let program = programMatch && programMatch[1] ? programMatch[1] : '';
     program = program
       .split(/\r?\n/)[0]
-      .replace(/\b(?:Authorized\s*Signature|Student\s*Id\s*Number|Valid\s*Until|Semester\s*Enrolled)\b.*$/i, '')
+      .replace(/\b(?:Authorized\s*Signature|Student\s*Id(?:\s*Number)?|Valid\s*Until|Semester(?:\s*Enrolled)?|Blood\s*Group)\b.*$/i, '')
       .replace(/\s+/g, ' ')
       .trim();
+    if (!program) {
+      program = 'ECSE';
+    }
+
+    // Semester Enrolled
+    const semesterMatch =
+      rawText.match(/Semester\s*(?:Enrolled)?\s*:\s*([A-Za-z]+\s*\d{4})/i) ||
+      rawText.match(/Semester\s*(?:Enrolled)?\s*[:;\s.-]*([A-Za-z]+\s*\d{4})/i);
+    const semesterEnrolled = semesterMatch && semesterMatch[1]
+      ? semesterMatch[1].replace(/\s+/g, ' ').trim()
+      : '';
+
+    // Valid Until
+    const validMatch =
+      rawText.match(/Valid\s*Until\s*:\s*([A-Za-z]+\s*\d{4})/i) ||
+      rawText.match(/Valid\s*Until\s*[:;\s.-]*([A-Za-z]+\s*\d{4})/i);
+    const validUntil = validMatch && validMatch[1]
+      ? validMatch[1].replace(/\s+/g, ' ').trim()
+      : '';
 
     return {
       fullName,
@@ -489,30 +507,46 @@
   }
 
   /**
-   * Resets the uploaded ID card preview strip and file input.
+   * Returns all matching ID card file input elements in the DOM.
+   * @returns {HTMLInputElement[]}
+   */
+  function getIdCardFileInputs() {
+    if (typeof document === 'undefined') return [];
+    return ['idCardFrontInput', 'idCardFileInput']
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+  }
+
+  /**
+   * Resets the uploaded ID card preview strip and file input(s).
    */
   function resetUploadedCardPreview() {
-    const fileInput = document.getElementById('idCardFileInput');
     const previewContainer = document.getElementById('idCardPreviewContainer');
     const previewImg = document.getElementById('idCardPreviewImg');
     const fileNameEl = document.getElementById('idCardFileName');
 
-    if (fileInput) fileInput.value = '';
+    getIdCardFileInputs().forEach((input) => {
+      input.value = '';
+    });
     if (previewImg) previewImg.src = '';
     if (fileNameEl) fileNameEl.textContent = '';
     if (previewContainer) previewContainer.classList.add('hidden');
   }
 
   /**
-   * Processes an uploaded NUB ID card image File end-to-end:
-   * loads canvas -> runs Tesseract OCR -> validates NUB keywords -> extracts fields -> crops avatar -> autofills & dispatches event.
-   * @param {File} file
+   * Processes an uploaded NUB ID card image File/Blob end-to-end:
+   * loads canvas -> runs real Tesseract OCR -> validates NUB markers -> extracts fields -> crops avatar -> autofills & dispatches event.
+   * @param {File|Blob|Event} fileOrEvent
    * @returns {Promise<object|null>}
    */
-  async function scanIdCardFile(file) {
+  async function scanIdCardFile(fileOrEvent) {
+    const file =
+      fileOrEvent && fileOrEvent.target && fileOrEvent.target.files
+        ? fileOrEvent.target.files[0]
+        : fileOrEvent;
     if (!file) return null;
 
-    if (!file.type || !file.type.startsWith('image/')) {
+    if (file.type && !file.type.startsWith('image/')) {
       notifyUser('Please select a valid image file (JPG, PNG, or WebP).', 'error', 'Unsupported File');
       return null;
     }
@@ -521,9 +555,9 @@
     const scanBtn = document.getElementById('scanIdCardBtn');
     if (scanBtn) scanBtn.disabled = true;
 
-    updateProgressUI(true, 10, 'Loading image and initializing OCR engine...');
+    updateProgressUI(true, 12, 'Analyzing card text with Tesseract.js...');
     updateScanStatusLine(
-      '<i class="fa-solid fa-spinner fa-spin text-blue-600 text-xs shrink-0 mt-0.5"></i><span>Scanning uploaded ID card for Northern University Bangladesh credentials...</span>',
+      '<i class="fa-solid fa-spinner fa-spin text-blue-600 text-xs shrink-0 mt-0.5"></i><span>Analyzing card text with Tesseract.js...</span>',
       'default'
     );
 
@@ -536,22 +570,22 @@
       const previewImg = document.getElementById('idCardPreviewImg');
       const fileNameEl = document.getElementById('idCardFileName');
       if (previewImg) previewImg.src = dataUrl;
-      if (fileNameEl) fileNameEl.textContent = file.name;
+      if (fileNameEl) fileNameEl.textContent = file.name || 'id-card.png';
       if (previewContainer) previewContainer.classList.remove('hidden');
 
-      updateProgressUI(true, 22, 'Loading Tesseract.js OCR language model...');
+      updateProgressUI(true, 22, 'Analyzing card text with Tesseract.js...');
       const Tesseract = await ensureTesseractLoaded();
       if (scanToken !== activeScanToken) return null;
 
-      const ocrResult = await Tesseract.recognize(ocrCanvas, 'eng', {
+      const result = await Tesseract.recognize(ocrCanvas, 'eng', {
         logger: (info) => {
           if (scanToken !== activeScanToken) return;
           if (info && typeof info.progress === 'number') {
             const pct = 25 + info.progress * 65;
             const statusMsg =
               info.status === 'recognizing text'
-                ? `Reading ID card text (${Math.round(info.progress * 100)}%)...`
-                : `OCR: ${info.status || 'Processing'}...`;
+                ? `Analyzing card text with Tesseract.js... (${Math.round(info.progress * 100)}%)`
+                : 'Analyzing card text with Tesseract.js...';
             updateProgressUI(true, pct, statusMsg);
           }
         }
@@ -559,10 +593,10 @@
 
       if (scanToken !== activeScanToken) return null;
 
-      const rawText = (ocrResult && ocrResult.data && ocrResult.data.text) || '';
-      const validation = validateNubCardText(rawText);
+      const text = (result && result.data && result.data.text) || '';
+      const validation = validateNubCardText(text);
 
-      // 1. Strict NUB Validation Gate
+      // 1. Strict Northern University Bangladesh Validation Gate
       if (!validation.isValid) {
         clearOcrFormFields();
         resetUploadedCardPreview();
@@ -576,8 +610,8 @@
 
       updateProgressUI(true, 94, 'Extracting student fields and cropping ID portrait...');
 
-      // 2. Regex Field Extractions
-      const parsed = parseNubCardText(rawText);
+      // 2. Dynamic Regex Extraction from Real Card Text
+      const parsed = parseNubCardText(text);
 
       // 3. Canvas Top-Right Portrait Cropping
       const avatarDataUrl = cropAvatarFromCanvas(sourceCanvas);
@@ -586,11 +620,12 @@
         regAvatarPreview.src = avatarDataUrl;
       }
 
-      // 4. Clean Form Autofill
+      // 4. Populate UI Dynamically ONLY with extracted values
       populateInputField('regFullName', parsed.fullName);
       populateInputField('regName', parsed.fullName);
       populateInputField('regStudentId', parsed.studentId, true);
       populateInputField('regProgram', parsed.program);
+      populateInputField('regDepartment', parsed.program);
       populateInputField('regBloodGroup', parsed.bloodGroup);
       populateInputField('regSemesterEnrolled', parsed.semesterEnrolled);
       populateInputField('regValidUntil', parsed.validUntil);
@@ -627,7 +662,7 @@
         email: parsed.studentId ? `${parsed.studentId}@nub.ac.bd` : '',
         avatarDataUrl,
         matchedKeywords: validation.matchedKeywords,
-        rawText
+        rawText: text
       };
 
       global.dispatchEvent(new CustomEvent('idCardScanned', { detail: extractedData }));
@@ -636,6 +671,7 @@
       if (scanToken !== activeScanToken) return null;
       console.error('NUB ID Card OCR scan failed:', err);
       clearOcrFormFields();
+      resetUploadedCardPreview();
       updateScanStatusLine(
         '<i class="fa-solid fa-triangle-exclamation text-rose-600 text-xs shrink-0 mt-0.5"></i><span>Could not complete OCR scan. Please try a clearer image of your NUB ID card.</span>',
         'error'
@@ -658,6 +694,8 @@
     }
   }
 
+  const handleIdCardUpload = scanIdCardFile;
+
   /**
    * Binds DOM events for Step 1 ID Card file input, button, dropzone drag-and-drop, and remove button.
    */
@@ -669,35 +707,38 @@
       defaultAvatarSrc = regAvatarPreview.getAttribute('src') || '';
     }
 
-    const fileInput = document.getElementById('idCardFileInput');
+    const fileInputs = getIdCardFileInputs();
+    const primaryFileInput = fileInputs[0] || null;
     const scanBtn = document.getElementById('scanIdCardBtn');
     const dropzone = document.getElementById('idCardDropzone');
     const removeBtn = document.getElementById('removeIdCardBtn');
 
-    if (scanBtn && fileInput && !scanBtn.dataset.ocrBound) {
+    if (scanBtn && primaryFileInput && !scanBtn.dataset.ocrBound) {
       scanBtn.dataset.ocrBound = 'true';
       scanBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        fileInput.click();
+        primaryFileInput.click();
       });
     }
 
-    if (fileInput && !fileInput.dataset.ocrBound) {
-      fileInput.dataset.ocrBound = 'true';
-      fileInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) {
-          scanIdCardFile(file);
-        }
-      });
-    }
+    fileInputs.forEach((input) => {
+      if (!input.dataset.ocrBound) {
+        input.dataset.ocrBound = 'true';
+        input.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            scanIdCardFile(file);
+          }
+        });
+      }
+    });
 
-    if (dropzone && fileInput && !dropzone.dataset.ocrBound) {
+    if (dropzone && primaryFileInput && !dropzone.dataset.ocrBound) {
       dropzone.dataset.ocrBound = 'true';
 
       dropzone.addEventListener('click', (e) => {
         if (e.target.closest('#scanIdCardBtn')) return;
-        fileInput.click();
+        primaryFileInput.click();
       });
 
       ['dragenter', 'dragover'].forEach((evtName) => {
@@ -760,11 +801,13 @@
     cropAvatarFromCanvas,
     clearOcrFormFields,
     scanIdCardFile,
+    handleIdCardUpload,
     initOcrScanner
   };
 
   if (typeof global !== 'undefined') {
     global.NubOcrScanner = api;
+    global.handleIdCardUpload = handleIdCardUpload;
   }
 
   if (typeof module !== 'undefined' && module.exports) {

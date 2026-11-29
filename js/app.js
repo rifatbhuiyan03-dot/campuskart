@@ -407,18 +407,18 @@ function updateAuthUI() {
       });
 
     } else {
-      // Guest state: Show Login & Sign Up buttons (clean Daraz-style, minimal on mobile)
+      // Guest state: Show Login & Sign Up buttons on both desktop and mobile
       navContainer.innerHTML = `
         <div class="flex items-center space-x-1 sm:space-x-1.5">
           <button type="button" 
                   id="navLoginBtn" 
-                  class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/50 transition flex items-center gap-1 border border-slate-200">
+                  class="px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/50 transition flex items-center gap-1 border border-slate-200 whitespace-nowrap shrink-0">
             <i class="fa-solid fa-arrow-right-to-bracket text-xs text-orange-500"></i>
             <span>Login</span>
           </button>
           <button type="button" 
                   id="navRegisterBtn" 
-                  class="hidden sm:flex px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1.5 active:scale-95 shadow-xs">
+                  class="flex px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 sm:gap-1.5 active:scale-95 shadow-xs whitespace-nowrap shrink-0">
             <i class="fa-solid fa-user-plus text-xs text-orange-400"></i>
             <span>Sign Up</span>
           </button>
@@ -498,6 +498,9 @@ function updateAuthUI() {
 
 function updateCampusClock() {
   try {
+    const campusClockDisplay = document.getElementById('campusClockDisplay');
+    const mobileClockDisplay = document.getElementById('mobileClockDisplay');
+    const navClockText = document.getElementById('navClockText');
     const navClockTime = document.getElementById('campusClockTime');
     const navClockDate = document.getElementById('campusClockDate');
     const topTickerClockTime = document.getElementById('topTickerClockTime');
@@ -506,13 +509,23 @@ function updateCampusClock() {
     const mobileClockDate = document.getElementById('mobileClockDate');
 
     // If no clock display elements exist in the DOM, safely return
-    if (!navClockTime && !navClockDate && !topTickerClockTime && !topTickerClockDate && !mobileClockTime && !mobileClockDate) {
+    if (
+      !campusClockDisplay &&
+      !mobileClockDisplay &&
+      !navClockText &&
+      !navClockTime &&
+      !navClockDate &&
+      !topTickerClockTime &&
+      !topTickerClockDate &&
+      !mobileClockTime &&
+      !mobileClockDate
+    ) {
       return;
     }
 
     const now = new Date();
 
-    // 12-Hour format with AM/PM and seconds: e.g. "10:58:30 PM"
+    // 12-Hour format with AM/PM and seconds: e.g. "11:15:30 PM"
     let hours = now.getHours();
     const minutes = String(now.getMinutes()).padStart(2, '0');
     const seconds = String(now.getSeconds()).padStart(2, '0');
@@ -522,23 +535,28 @@ function updateCampusClock() {
     const formattedHours = String(hours).padStart(2, '0');
     const timeString = `${formattedHours}:${minutes}:${seconds} ${ampm}`;
 
-    // Date format: e.g. "Tuesday, 17 Nov 2026"
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    // Date format: e.g. "20 Nov 2026"
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const dayName = days[now.getDay()];
     const dayNum = now.getDate();
     const monthName = months[now.getMonth()];
     const year = now.getFullYear();
-    const dateString = `${dayName}, ${dayNum} ${monthName} ${year}`;
+    const dateShortString = `${dayNum} ${monthName} ${year}`;
+
+    // Unified full clock string: "11:15:30 PM • 20 Nov 2026"
+    const fullClockString = `${timeString} • ${dateShortString}`;
+
+    if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;
+    if (mobileClockDisplay) mobileClockDisplay.textContent = fullClockString;
+    if (navClockText) navClockText.textContent = fullClockString;
 
     if (navClockTime) navClockTime.textContent = timeString;
-    if (navClockDate) navClockDate.textContent = dateString;
+    if (navClockDate) navClockDate.textContent = dateShortString;
 
     if (topTickerClockTime) topTickerClockTime.textContent = timeString;
-    if (topTickerClockDate) topTickerClockDate.textContent = dateString;
+    if (topTickerClockDate) topTickerClockDate.textContent = dateShortString;
 
     if (mobileClockTime) mobileClockTime.textContent = timeString;
-    if (mobileClockDate) mobileClockDate.textContent = dateString;
+    if (mobileClockDate) mobileClockDate.textContent = dateShortString;
   } catch (err) {
     console.warn('Campus clock update safely skipped:', err);
   }
@@ -549,53 +567,6 @@ const updateClock = updateCampusClock;
 if (typeof window !== 'undefined') {
   window.updateCampusClock = updateCampusClock;
   window.updateClock = updateCampusClock;
-  // 12-Hour format with AM/PM and seconds: e.g. "11:15:30 PM"
-  let hours = now.getHours();
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  const seconds = String(now.getSeconds()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  hours = hours ? hours : 12; // 0 hour should be 12
-  const formattedHours = String(hours).padStart(2, '0');
-  const timeString = `${formattedHours}:${minutes}:${seconds} ${ampm}`;
-
-  // Date format: e.g. "20 Nov 2026"
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const dayNum = now.getDate();
-  const monthName = months[now.getMonth()];
-  const year = now.getFullYear();
-  const dateShortString = `${dayNum} ${monthName} ${year}`;
-
-  // Unified full clock string as requested: "11:15:30 PM • 20 Nov 2026"
-  const fullClockString = `${timeString} • ${dateShortString}`;
-
-  // Strict null-checked element updates to NEVER throw null reference errors
-  const campusClockDisplay = document.getElementById('campusClockDisplay');
-  if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;
-
-  const mobileClockDisplay = document.getElementById('mobileClockDisplay');
-  if (mobileClockDisplay) mobileClockDisplay.textContent = fullClockString;
-
-  const navClockText = document.getElementById('navClockText');
-  if (navClockText) navClockText.textContent = fullClockString;
-
-  const navClockTime = document.getElementById('campusClockTime');
-  if (navClockTime) navClockTime.textContent = timeString;
-
-  const navClockDate = document.getElementById('campusClockDate');
-  if (navClockDate) navClockDate.textContent = dateShortString;
-
-  const topTickerClockTime = document.getElementById('topTickerClockTime');
-  if (topTickerClockTime) topTickerClockTime.textContent = timeString;
-
-  const topTickerClockDate = document.getElementById('topTickerClockDate');
-  if (topTickerClockDate) topTickerClockDate.textContent = dateShortString;
-
-  const mobileClockTime = document.getElementById('mobileClockTime');
-  if (mobileClockTime) mobileClockTime.textContent = timeString;
-
-  const mobileClockDate = document.getElementById('mobileClockDate');
-  if (mobileClockDate) mobileClockDate.textContent = dateShortString;
 }
 
 /**
@@ -856,10 +827,10 @@ function handleLoginSubmit(e) {
 function handleRegisterSubmit(e) {
   e.preventDefault();
 
-  const name = document.getElementById('regName')?.value.trim();
+  const name = (document.getElementById('regFullName') || document.getElementById('regName'))?.value.trim();
   const email = document.getElementById('regEmail')?.value.trim().toLowerCase();
   const studentId = document.getElementById('regStudentId')?.value.trim();
-  const department = document.getElementById('regDepartment')?.value;
+  const department = (document.getElementById('regProgram') || document.getElementById('regDepartment'))?.value.trim();
   const password = document.getElementById('regPassword')?.value;
   const confirmPassword = document.getElementById('regConfirmPassword')?.value;
   const terms = document.getElementById('regTerms')?.checked;
@@ -4363,24 +4334,6 @@ function renderStarRating(rating = 5.0) {
  */
 function handleDetailsChatOfferAction(itemId) {
   const item = items.find(i => i.id === itemId);
-function openDetailsModal(itemId) {
-  let item = items.find(i => i.id === itemId);
-  if (!item) {
-    if (itemId === 'ck-101' || itemId === 'item-1') {
-      item = items.find(i => i.id === 'item-1' || (i.title || '').toLowerCase().includes('casio'));
-    } else if (itemId === 'ck-102' || itemId === 'item-2') {
-      item = items.find(i => i.id === 'item-2' || (i.title || '').toLowerCase().includes('discrete'));
-    } else if (itemId === 'ck-103' || itemId === 'item-3') {
-      item = items.find(i => i.id === 'item-3' || (i.title || '').toLowerCase().includes('breadboard') || (i.title || '').toLowerCase().includes('logic design'));
-    } else if (itemId === 'item-4') {
-      item = items.find(i => i.id === 'item-4' || (i.title || '').toLowerCase().includes('operating systems') || (i.title || '').toLowerCase().includes('3373'));
-    } else if (itemId === 'item-5') {
-      item = items.find(i => i.id === 'item-5' || (i.title || '').toLowerCase().includes('drafting') || (i.title || '').toLowerCase().includes('t-scale'));
-    }
-  }
-  if (!item && items.length > 0) {
-    item = items[0];
-  }
   if (!item) return;
 
   if (!currentUser) {
