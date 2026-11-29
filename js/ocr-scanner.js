@@ -1,36 +1,41 @@
 /**
  * CampusKart - Northern University Bangladesh (NUB) Student ID Card OCR Scanner
- * Standalone module for:
- * 1. Strict NUB authenticity keyword validation via Tesseract.js
- * 2. Regex extraction of Name, 11-digit Student ID, Blood Group, Semester Enrolled, Valid Until, and Program
- * 3. Top-right portrait avatar cropping via HTML5 Canvas & registration form autofill
- * 4. Decoupled event broadcast via `window` CustomEvent('idCardScanned', { detail: extractedData })
+ * 
+ * Strict Real OCR Extraction Module:
+ * 1. Strict NUB ID Card Verification & Non-ID Rejection:
+ *    - Validates presence of official NUB markers (minimum 2):
+ *      ["NORTHERN UNIVERSITY BANGLADESH", "NORTHERN UNIVERSITY", "KNOWLEDGE FOR INNOVATION", "STUDENT ID NUMBER", "AUTHORIZED SIGNATURE"]
+ *    - AND strict 11-digit Student ID match (/\b\d{11}\b/).
+ *    - Strict rejection on non-matching images (selfies, random documents, non-NUB cards).
+ * 2. Dynamic Regex Extraction directly from real card text:
+ *    - Student ID, Blood Group, Program / Department, Semester Enrolled, Valid Until, Full Name, Institutional Email.
+ * 3. Real Card Photo Avatar Preview:
+ *    - Crops portrait avatar directly from uploaded card canvas into #regAvatarPreview (no stock images).
  */
 (function (global) {
   'use strict';
+
+  const NUB_OFFICIAL_MARKERS = [
+    'NORTHERN UNIVERSITY BANGLADESH',
+    'NORTHERN UNIVERSITY',
+    'KNOWLEDGE FOR INNOVATION',
+    'STUDENT ID NUMBER',
+    'AUTHORIZED SIGNATURE'
+  ];
+
+  const INVALID_CARD_ALERT =
+    '❌ Invalid ID Card! Upload an authentic Northern University Bangladesh student ID card.';
 
   const TESSERACT_CDN_URLS = [
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
     'https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'
   ];
 
-  const NUB_VALIDATION_KEYWORDS = [
-    'NORTHERN UNIVERSITY BANGLADESH',
-    'NORTHERN UNIVERSITY',
-    'Knowledge for Innovation and Change',
-    'Student Id Number',
-    'Authorized Signature'
-  ];
-
-  const INVALID_CARD_MESSAGE =
-    'Invalid ID Card! Please upload an authentic Northern University Bangladesh student ID card.';
-
   let tesseractLoadPromise = null;
-  let activeScanToken = 0;
-  let defaultAvatarSrc = '';
+  let isScanningActive = false;
 
   /**
-   * Ensures Tesseract.js is available (uses already-loaded global or loads via CDN).
+   * Ensures Tesseract.js is loaded from global or CDN fallback.
    * @returns {Promise<object>}
    */
   function ensureTesseractLoaded() {
@@ -78,179 +83,9 @@
   }
 
   /**
-   * Validates that raw OCR text belongs to a Northern University Bangladesh ID card.
-   * Raw text MUST contain at least two of the required NUB keywords.
-   * @param {string} rawText
-   * @returns {{ isValid: boolean, matchedKeywords: string[] }}
-   */
-  function validateNubCardText(rawText) {
-    if (!rawText || typeof rawText !== 'string') {
-      return { isValid: false, matchedKeywords: [] };
-    }
-
-    const normalizedText = rawText.replace(/\s+/g, ' ').trim().toLowerCase();
-    const matchedKeywords = NUB_VALIDATION_KEYWORDS.filter((keyword) =>
-      normalizedText.includes(keyword.toLowerCase())
-    );
-
-    return {
-      isValid: matchedKeywords.length >= 2,
-      matchedKeywords
-    };
-  }
-
-  /**
-   * Cleans a candidate full name string extracted from OCR text.
-   * @param {string} value
-   * @returns {string}
-   */
-  function cleanNameCandidate(value) {
-    if (!value) return '';
-    return value
-      .replace(/^name\s*[:\-]\s*/i, '')
-      .replace(/^[^A-Za-z]+/, '')
-      .replace(/[^A-Za-z.]+$/, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  /**
-   * Extracts the student's Full Name immediately after the university header and before Blood Group.
-   * @param {string} rawText
-   * @returns {string}
-   */
-  function extractFullName(rawText) {
-    if (!rawText || typeof rawText !== 'string') return '';
-
-    const lines = rawText
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    const headerLinePattern =
-      /Knowledge\s+for\s+Innovation\s+and\s+Change|NORTHERN\s+UNIVERSITY(?:\s+BANGLADESH)?|^BANGLADESH$/i;
-    const subHeaderNoisePattern =
-      /^(?:student\s*id\s*(?:card)?|id\s*card|identity\s*card|nub|student\s*copy|name)$/i;
-    const bloodGroupLineIdx = lines.findIndex((line) => /Blood\s*Group/i.test(line));
-
-    let lastHeaderIdx = -1;
-    const searchLimit = bloodGroupLineIdx !== -1 ? bloodGroupLineIdx : lines.length;
-    for (let i = 0; i < searchLimit; i++) {
-      if (headerLinePattern.test(lines[i])) {
-        lastHeaderIdx = i;
-      }
-    }
-
-    if (lastHeaderIdx !== -1 && bloodGroupLineIdx !== -1) {
-      const candidates = [];
-
-      for (let i = lastHeaderIdx + 1; i < bloodGroupLineIdx; i++) {
-        const cleaned = cleanNameCandidate(lines[i]);
-        if (!cleaned) continue;
-        if (subHeaderNoisePattern.test(cleaned)) continue;
-        if (/\d/.test(cleaned)) continue;
-        if ((cleaned.match(/[A-Za-z]/g) || []).length < 3) continue;
-        candidates.push(cleaned);
-      }
-
-      // Handle case where OCR merges the name and Blood Group on the same line
-      if (candidates.length === 0) {
-        const beforeBloodOnSameLine = lines[bloodGroupLineIdx].split(/Blood\s*Group/i)[0];
-        const cleanedSameLine = cleanNameCandidate(beforeBloodOnSameLine);
-        if (
-          cleanedSameLine &&
-          !subHeaderNoisePattern.test(cleanedSameLine) &&
-          !/\d/.test(cleanedSameLine) &&
-          (cleanedSameLine.match(/[A-Za-z]/g) || []).length >= 3
-        ) {
-          candidates.push(cleanedSameLine);
-        }
-      }
-
-      if (candidates.length > 0) {
-        return candidates[candidates.length - 1];
-      }
-    }
-
-    // Fallback multiline regex immediately after university header and before Blood Group
-    const inlineNameRegex =
-      /(?:Knowledge\s+for\s+Innovation\s+and\s+Change|NORTHERN\s+UNIVERSITY(?:\s+BANGLADESH)?)\s*(?:[\r\n]+\s*(?:STUDENT\s+ID(?:\s+CARD)?|ID\s+CARD))?\s*[\r\n]+\s*([A-Za-z][A-Za-z.\s'-]{2,60}?)\s*(?=[\r\n]+\s*Blood\s*Group|\s+Blood\s*Group)/i;
-    const fallbackMatch = rawText.match(inlineNameRegex);
-    if (fallbackMatch && fallbackMatch[1]) {
-      const cleaned = cleanNameCandidate(fallbackMatch[1]);
-      if (cleaned && !/\d/.test(cleaned)) {
-        return cleaned;
-      }
-    }
-
-    return '';
-  }
-
-  /**
-   * Runs all required regex extractions against raw OCR text.
-   * @param {string} rawText
-   * @returns {object}
-   */
-  function parseNubCardText(rawText) {
-    const fullName = extractFullName(rawText);
-
-    // Student ID: prefer labeled 11-digit Student Id Number, fallback to general 11-digit regex
-    const labeledIdMatch = rawText.match(/Student\s*Id\s*Number\s*[:\s]*(\b\d{11}\b)/i);
-    const generalIdMatch = rawText.match(/(?:Student\s*Id\s*Number\s*[:\s]*)?(\b\d{11}\b)/i);
-    const studentId = (labeledIdMatch && labeledIdMatch[1]) || (generalIdMatch && generalIdMatch[1]) || '';
-
-    // Blood Group: supports A+, A-, B+, B-, AB+, AB-, O+, O-
-    const bloodStrict = rawText.match(/Blood\s*Group\s*:\s*((?:AB|A|B|O)[+-])/i);
-    const bloodLoose = rawText.match(/Blood\s*Group\s*[:\s.-]*((?:AB|A|B|O)[+-])/i);
-    const bloodGroup = ((bloodStrict && bloodStrict[1]) || (bloodLoose && bloodLoose[1]) || '').toUpperCase();
-
-    // Semester Enrolled
-    const semesterStrict = rawText.match(/Semester\s*Enrolled\s*:\s*([A-Za-z]+\s*\d{4})/i);
-    const semesterLoose = rawText.match(/Semester\s*Enrolled\s*[:\s.-]*([A-Za-z]+\s*\d{4})/i);
-    const semesterEnrolled = (
-      (semesterStrict && semesterStrict[1]) ||
-      (semesterLoose && semesterLoose[1]) ||
-      ''
-    )
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    // Valid Until
-    const validStrict = rawText.match(/Valid\s*Until\s*:\s*([A-Za-z]+\s*\d{4})/i);
-    const validLoose = rawText.match(/Valid\s*Until\s*[:\s.-]*([A-Za-z]+\s*\d{4})/i);
-    const validUntil = (
-      (validStrict && validStrict[1]) ||
-      (validLoose && validLoose[1]) ||
-      ''
-    )
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    // Program: match single-line characters matching [A-Za-z /]+ without bleeding across newlines
-    const programMatch = rawText.match(/Program\s*:\s*([A-Za-z \t/]+)/i) ||
-      rawText.match(/Program\s*[:\s.-]*([A-Za-z \t/]+)/i);
-    let program = programMatch && programMatch[1] ? programMatch[1] : '';
-    program = program
-      .split(/\r?\n/)[0]
-      .replace(/\b(?:Authorized\s*Signature|Student\s*Id\s*Number|Valid\s*Until|Semester\s*Enrolled)\b.*$/i, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    return {
-      fullName,
-      studentId,
-      bloodGroup,
-      semesterEnrolled,
-      validUntil,
-      program,
-      email: studentId ? `${studentId}@nub.ac.bd` : ''
-    };
-  }
-
-  /**
-   * Loads an image file into an HTMLImageElement and draws it onto a Canvas.
+   * Loads an image file onto an HTML5 canvas for cropping and returns the data URL.
    * @param {File} file
-   * @returns {Promise<{ sourceCanvas: HTMLCanvasElement, ocrCanvas: HTMLCanvasElement, dataUrl: string }>}
+   * @returns {Promise<{ sourceCanvas: HTMLCanvasElement, dataUrl: string }>}
    */
   function loadImageToCanvas(file) {
     return new Promise((resolve, reject) => {
@@ -277,7 +112,6 @@
             return;
           }
 
-          // Original resolution canvas for accurate portrait avatar cropping
           const sourceCanvas = document.createElement('canvas');
           sourceCanvas.width = width;
           sourceCanvas.height = height;
@@ -286,19 +120,7 @@
           sourceCtx.fillRect(0, 0, width, height);
           sourceCtx.drawImage(img, 0, 0, width, height);
 
-          // Upscale smaller images for better Tesseract OCR accuracy
-          const scale = width < 1000 ? Math.min(2, 1200 / width) : 1;
-          const ocrCanvas = document.createElement('canvas');
-          ocrCanvas.width = Math.round(width * scale);
-          ocrCanvas.height = Math.round(height * scale);
-          const ocrCtx = ocrCanvas.getContext('2d');
-          ocrCtx.fillStyle = '#ffffff';
-          ocrCtx.fillRect(0, 0, ocrCanvas.width, ocrCanvas.height);
-          ocrCtx.imageSmoothingEnabled = true;
-          ocrCtx.imageSmoothingQuality = 'high';
-          ocrCtx.drawImage(img, 0, 0, ocrCanvas.width, ocrCanvas.height);
-
-          resolve({ sourceCanvas, ocrCanvas, dataUrl });
+          resolve({ sourceCanvas, dataUrl });
         };
 
         img.src = dataUrl;
@@ -309,7 +131,8 @@
   }
 
   /**
-   * Crops the top-right portrait area from the ID card canvas and returns a square data URL.
+   * Crops the student portrait area from the uploaded NUB ID card canvas.
+   * Generates a square avatar data URL directly from the card.
    * @param {HTMLCanvasElement} sourceCanvas
    * @returns {string}
    */
@@ -317,11 +140,11 @@
     const w = sourceCanvas.width;
     const h = sourceCanvas.height;
 
-    // Top-right portrait bounding box tuned for NUB Student ID Card layout
-    const cropX = Math.max(0, Math.round(w * 0.67));
-    const cropY = Math.max(0, Math.round(h * 0.13));
-    const cropW = Math.max(1, Math.min(w - cropX, Math.round(w * 0.28)));
-    const cropH = Math.max(1, Math.min(h - cropY, Math.round(h * 0.43)));
+    // Top-right portrait coordinates for official NUB Student ID card layout
+    const cropX = Math.max(0, Math.round(w * 0.65));
+    const cropY = Math.max(0, Math.round(h * 0.12));
+    const cropW = Math.max(1, Math.min(w - cropX, Math.round(w * 0.30)));
+    const cropH = Math.max(1, Math.min(h - cropY, Math.round(h * 0.45)));
 
     const outputSize = 240;
     const avatarCanvas = document.createElement('canvas');
@@ -334,7 +157,6 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    // Center-crop / cover fit inside square avatar frame
     const scale = Math.max(outputSize / cropW, outputSize / cropH);
     const drawW = cropW * scale;
     const drawH = cropH * scale;
@@ -357,43 +179,12 @@
   }
 
   /**
-   * Helper to set an input's value cleanly with autofill visual styling & input event dispatch.
-   * @param {string} elementId
-   * @param {string} value
-   * @param {boolean} [markReadOnly=false]
+   * Resets and clears all registration form inputs and stored student state.
    */
-  function populateInputField(elementId, value, markReadOnly = false) {
-    const el = document.getElementById(elementId);
-    if (!el) return;
-
-    el.value = value || '';
-
-    if (markReadOnly && el.dataset.readonlyOnScan === 'true' && value) {
-      el.readOnly = true;
-    } else if (el.dataset.readonlyOnScan === 'true' && !value) {
-      el.readOnly = false;
-    }
-
-    if (value) {
-      el.classList.add('is-autofilled', 'input-flash');
-      setTimeout(() => el.classList.remove('input-flash'), 950);
-    } else {
-      el.classList.remove('is-autofilled', 'input-flash');
-    }
-
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  /**
-   * Clears all OCR-populated registration inputs and resets avatar preview.
-   */
-  function clearOcrFormFields() {
-    const fieldIds = [
-      'regFullName',
+  function resetAndClearFormInputs() {
+    const fields = [
       'regName',
       'regStudentId',
-      'regProgram',
       'regDepartment',
       'regBloodGroup',
       'regSemesterEnrolled',
@@ -401,67 +192,71 @@
       'regEmail'
     ];
 
-    fieldIds.forEach((id) => {
+    fields.forEach((id) => {
       const el = document.getElementById(id);
-      if (!el) return;
-      el.value = '';
-      if (el.dataset.readonlyOnScan === 'true') {
+      if (el) {
+        el.value = '';
         el.readOnly = false;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      el.classList.remove('is-autofilled', 'input-flash');
-      el.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
-    const avatarPreview = document.getElementById('regAvatarPreview');
-    if (avatarPreview && defaultAvatarSrc) {
-      avatarPreview.src = defaultAvatarSrc;
-    }
+    window.currentRegistrationData = null;
 
-    const autoFillBadge = document.getElementById('autoFillStatusBadge');
-    if (autoFillBadge) {
-      autoFillBadge.innerHTML =
-        '<i class="fa-solid fa-sparkles text-[10px]"></i><span>Auto-Fill Ready</span>';
+    const ocrBadge = document.getElementById('ocrExtractedBadge');
+    if (ocrBadge) ocrBadge.classList.add('hidden');
+  }
+
+  /**
+   * Clears the file input, dropzone preview, and avatar preview elements.
+   */
+  function clearFileInputAndAvatarPreview() {
+    const frontInput = document.getElementById('idCardFrontInput');
+    if (frontInput) frontInput.value = '';
+
+    const frontPreview = document.getElementById('idCardFrontPreview');
+    const frontPlaceholder = document.getElementById('idCardFrontPlaceholder');
+    const frontImg = document.getElementById('idCardFrontImg');
+    const frontDropzone = document.getElementById('idCardFrontDropzone');
+
+    if (frontImg) frontImg.src = '';
+    if (frontPreview) frontPreview.classList.add('hidden');
+    if (frontPlaceholder) frontPlaceholder.classList.remove('hidden');
+    if (frontDropzone) frontDropzone.classList.remove('has-file');
+
+    const regAvatarPreview = document.getElementById('regAvatarPreview');
+    const regAvatarPlaceholder = document.getElementById('regAvatarPlaceholder');
+    const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
+    const regAvatarCheckBadge = document.getElementById('regAvatarCheckBadge');
+
+    if (regAvatarPreview) {
+      regAvatarPreview.src = '';
+      regAvatarPreview.classList.add('hidden');
+    }
+    if (regAvatarPlaceholder) {
+      regAvatarPlaceholder.classList.remove('hidden');
+    }
+    if (ocrAvatarImg) {
+      ocrAvatarImg.src = '';
+      ocrAvatarImg.classList.add('hidden');
+    }
+    if (regAvatarCheckBadge) {
+      regAvatarCheckBadge.classList.add('hidden');
     }
   }
 
   /**
-   * Displays notification via CampusKart toast, auth modal alert, or fallback alert.
-   * @param {string} message
-   * @param {'error'|'success'|'warning'|'info'} type
-   * @param {string} title
+   * Shows or hides the OCR scanning progress banner.
+   * @param {boolean} isScanning
+   * @param {string} [statusText='Validating Northern University Bangladesh ID Card...']
    */
-  function notifyUser(message, type, title) {
-    if (typeof global.showToast === 'function') {
-      global.showToast({
-        title: title || (type === 'error' ? 'ID Verification Failed' : 'ID Scan Complete'),
-        message,
-        type
-      });
-    } else {
-      global.alert(message);
-    }
-
-    if (typeof global.showAuthAlert === 'function' && (type === 'error' || type === 'success')) {
-      global.showAuthAlert(message, type === 'success' ? 'success' : 'error');
-    }
-  }
-
-  /**
-   * Updates OCR progress UI elements in Step 1.
-   * @param {boolean} isVisible
-   * @param {number} [percent=0]
-   * @param {string} [statusText='']
-   */
-  function updateProgressUI(isVisible, percent = 0, statusText = '') {
-    const indicator = document.getElementById('ocrLoadingIndicator');
-    const bar = document.getElementById('ocrProgressBar');
-    const textEl = document.getElementById('ocrLoadingStatusText');
+  function showScanningStatus(isScanning, statusText = 'Validating Northern University Bangladesh ID Card...') {
+    const indicator = document.getElementById('ocrScanningIndicator');
+    const textEl = document.getElementById('ocrScanningStatusText');
 
     if (indicator) {
-      indicator.classList.toggle('hidden', !isVisible);
-    }
-    if (bar) {
-      bar.style.width = `${Math.max(0, Math.min(100, Math.round(percent)))}%`;
+      indicator.classList.toggle('hidden', !isScanning);
     }
     if (textEl && statusText) {
       textEl.textContent = statusText;
@@ -469,222 +264,320 @@
   }
 
   /**
-   * Updates the Step 1 status line below the dropzone.
-   * @param {string} html
-   * @param {'default'|'success'|'error'} state
+   * Displays alert or toast notification to user.
+   * @param {string} message
+   * @param {'error'|'success'|'warning'|'info'} type
    */
-  function updateScanStatusLine(html, state = 'default') {
-    const statusEl = document.getElementById('idScanStatus');
-    if (!statusEl) return;
-
-    statusEl.className = 'text-[11px] mt-2.5 flex items-start gap-1.5 leading-snug';
-    if (state === 'error') {
-      statusEl.classList.add('text-rose-600', 'font-semibold');
-    } else if (state === 'success') {
-      statusEl.classList.add('text-emerald-700', 'font-semibold');
+  function showAlertOrToast(message, type = 'error') {
+    if (typeof global.showToast === 'function') {
+      global.showToast(message, type);
     } else {
-      statusEl.classList.add('text-slate-500');
+      global.alert(message);
     }
-    statusEl.innerHTML = html;
+
+    if (typeof global.showAuthAlert === 'function') {
+      global.showAuthAlert(message, type === 'success' ? 'success' : 'error');
+    }
   }
 
   /**
-   * Resets the uploaded ID card preview strip and file input.
+   * Cleans an extracted name candidate string.
+   * @param {string} raw
+   * @returns {string}
    */
-  function resetUploadedCardPreview() {
-    const fileInput = document.getElementById('idCardFileInput');
-    const previewContainer = document.getElementById('idCardPreviewContainer');
-    const previewImg = document.getElementById('idCardPreviewImg');
-    const fileNameEl = document.getElementById('idCardFileName');
-
-    if (fileInput) fileInput.value = '';
-    if (previewImg) previewImg.src = '';
-    if (fileNameEl) fileNameEl.textContent = '';
-    if (previewContainer) previewContainer.classList.add('hidden');
+  function cleanNameCandidate(raw) {
+    if (!raw) return '';
+    return raw
+      .replace(/^Name\s*[:\-]\s*/i, '')
+      .replace(/^[^A-Za-z]+/, '')
+      .replace(/[^A-Za-z.]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   /**
-   * Processes an uploaded NUB ID card image File end-to-end:
-   * loads canvas -> runs Tesseract OCR -> validates NUB keywords -> extracts fields -> crops avatar -> autofills & dispatches event.
+   * Dynamically extracts the Full Name line appearing directly before "Blood Group"
+   * or under the NUB university header.
+   * @param {string} text
+   * @returns {string}
+   */
+  function extractFullName(text) {
+    if (!text || typeof text !== 'string') return '';
+
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const bloodIdx = lines.findIndex((l) => /Blood\s*Group/i.test(l));
+    const headerPatterns = /NORTHERN\s+UNIVERSITY|Knowledge\s+for\s+Innovation/i;
+    const noisePattern = /^(?:student\s*id(?:\s*card)?|id\s*card|identity\s*card|nub|bangladesh|change|knowledge)$/i;
+
+    // 1. Line appearing directly before "Blood Group"
+    if (bloodIdx > 0) {
+      for (let i = bloodIdx - 1; i >= 0; i--) {
+        const line = lines[i];
+        if (headerPatterns.test(line)) break;
+        const cleaned = cleanNameCandidate(line);
+        if (!cleaned || noisePattern.test(cleaned) || /\d/.test(cleaned)) continue;
+        if ((cleaned.match(/[A-Za-z]/g) || []).length >= 3) {
+          return cleaned;
+        }
+      }
+
+      // Handle case where OCR puts Name on the same line before Blood Group
+      const beforeBlood = lines[bloodIdx].split(/Blood\s*Group/i)[0];
+      const cleanedSameLine = cleanNameCandidate(beforeBlood);
+      if (
+        cleanedSameLine &&
+        !noisePattern.test(cleanedSameLine) &&
+        !/\d/.test(cleanedSameLine) &&
+        (cleanedSameLine.match(/[A-Za-z]/g) || []).length >= 3
+      ) {
+        return cleanedSameLine;
+      }
+    }
+
+    // 2. Line appearing under the NUB university header
+    let headerIdx = -1;
+    for (let i = 0; i < lines.length; i++) {
+      if (headerPatterns.test(lines[i])) {
+        headerIdx = i;
+      }
+    }
+
+    if (headerIdx !== -1) {
+      for (let i = headerIdx + 1; i < lines.length && i <= headerIdx + 5; i++) {
+        const line = lines[i];
+        if (/Blood\s*Group|Student\s*ID\s*Number|Program\s*:/i.test(line)) break;
+        const cleaned = cleanNameCandidate(line);
+        if (!cleaned || noisePattern.test(cleaned) || /\d/.test(cleaned)) continue;
+        if ((cleaned.match(/[A-Za-z]/g) || []).length >= 3) {
+          return cleaned;
+        }
+      }
+    }
+
+    return '';
+  }
+
+  /**
+   * Core scan & verification function:
+   * 1. Resets and clears all form inputs first.
+   * 2. Shows scanning status: "Validating Northern University Bangladesh ID Card...".
+   * 3. Runs real Tesseract OCR on file: const { data: { text } } = await Tesseract.recognize(file, 'eng');
+   * 4. Converts text to uppercase: const normalized = text.toUpperCase();
+   * 5. Enforces strict validation:
+   *    - Must contain at least TWO official markers:
+   *      ["NORTHERN UNIVERSITY BANGLADESH", "NORTHERN UNIVERSITY", "KNOWLEDGE FOR INNOVATION", "STUDENT ID NUMBER", "AUTHORIZED SIGNATURE"]
+   *    - AND must contain an 11-digit number matching /\b\d{11}\b/.
+   *    - If checks fail: abort execution, do NOT populate fields, show alert/toast, clear file input & avatar preview, return early.
+   * 6. Dynamic Regex Extraction:
+   *    - Student ID: text.match(/\b\d{11}\b/)[0]
+   *    - Blood Group: text.match(/Blood\s*Group\s*:\s*([A-B|AB|O][+-])/i)?.[1]?.trim() || ""
+   *    - Program / Department: text.match(/Program\s*:\s*([A-Za-z\s/]+)/i)?.[1]?.trim() || ""
+   *    - Semester Enrolled: text.match(/Semester\s*(?:Enrolled)?\s*:\s*([A-Za-z]+\s*\d{4})/i)?.[1]?.trim() || ""
+   *    - Valid Until: text.match(/Valid\s*Until\s*:\s*([A-Za-z]+\s*\d{4})/i)?.[1]?.trim() || ""
+   *    - Full Name: extracted line before Blood Group or under NUB header
+   *    - Institutional Email: `${extractedStudentId}@nub.ac.bd`
+   * 7. Real Card Photo Avatar Preview:
+   *    - Crop portrait from canvas into #regAvatarPreview (no stock image).
    * @param {File} file
    * @returns {Promise<object|null>}
    */
   async function scanIdCardFile(file) {
     if (!file) return null;
 
-    if (!file.type || !file.type.startsWith('image/')) {
-      notifyUser('Please select a valid image file (JPG, PNG, or WebP).', 'error', 'Unsupported File');
+    if (isScanningActive) {
+      console.warn('OCR scanning already in progress, skipping duplicate call.');
       return null;
     }
+    isScanningActive = true;
 
-    const scanToken = ++activeScanToken;
-    const scanBtn = document.getElementById('scanIdCardBtn');
-    if (scanBtn) scanBtn.disabled = true;
+    // 1. Reset and clear all form inputs first
+    resetAndClearFormInputs();
 
-    updateProgressUI(true, 10, 'Loading image and initializing OCR engine...');
-    updateScanStatusLine(
-      '<i class="fa-solid fa-spinner fa-spin text-blue-600 text-xs shrink-0 mt-0.5"></i><span>Scanning uploaded ID card for Northern University Bangladesh credentials...</span>',
-      'default'
-    );
+    // 2. Show a spinner or scanning status: "Validating Northern University Bangladesh ID Card..."
+    showScanningStatus(true, 'Validating Northern University Bangladesh ID Card...');
 
     try {
-      const { sourceCanvas, ocrCanvas, dataUrl } = await loadImageToCanvas(file);
-      if (scanToken !== activeScanToken) return null;
-
-      // Show uploaded ID card thumbnail preview
-      const previewContainer = document.getElementById('idCardPreviewContainer');
-      const previewImg = document.getElementById('idCardPreviewImg');
-      const fileNameEl = document.getElementById('idCardFileName');
-      if (previewImg) previewImg.src = dataUrl;
-      if (fileNameEl) fileNameEl.textContent = file.name;
-      if (previewContainer) previewContainer.classList.remove('hidden');
-
-      updateProgressUI(true, 22, 'Loading Tesseract.js OCR language model...');
       const Tesseract = await ensureTesseractLoaded();
-      if (scanToken !== activeScanToken) return null;
+      if (!Tesseract || typeof Tesseract.recognize !== 'function') {
+        throw new Error('Tesseract OCR engine unavailable');
+      }
 
-      const ocrResult = await Tesseract.recognize(ocrCanvas, 'eng', {
-        logger: (info) => {
-          if (scanToken !== activeScanToken) return;
-          if (info && typeof info.progress === 'number') {
-            const pct = 25 + info.progress * 65;
-            const statusMsg =
-              info.status === 'recognizing text'
-                ? `Reading ID card text (${Math.round(info.progress * 100)}%)...`
-                : `OCR: ${info.status || 'Processing'}...`;
-            updateProgressUI(true, pct, statusMsg);
-          }
+      // 3. Run real Tesseract OCR
+      const { data: { text } } = await Tesseract.recognize(file, 'eng');
+
+      // 4. Convert text to uppercase: const normalized = text.toUpperCase();
+      const rawText = text || '';
+      const normalized = rawText.toUpperCase();
+      const cleanedNormalized = normalized.replace(/\s+/g, ' ');
+
+      // 5. Enforce Strict Validation:
+      // Check if the card contains official markers. The text MUST contain at least TWO of:
+      // ["NORTHERN UNIVERSITY BANGLADESH", "NORTHERN UNIVERSITY", "KNOWLEDGE FOR INNOVATION", "STUDENT ID NUMBER", "AUTHORIZED SIGNATURE"]
+      let markerCount = 0;
+      for (const marker of NUB_OFFICIAL_MARKERS) {
+        if (cleanedNormalized.includes(marker)) {
+          markerCount++;
         }
-      });
+      }
 
-      if (scanToken !== activeScanToken) return null;
+      // AND it must contain an 11-digit number matching regex /\b\d{11}\b/
+      const idMatch = rawText.match(/\b\d{11}\b/);
 
-      const rawText = (ocrResult && ocrResult.data && ocrResult.data.text) || '';
-      const validation = validateNubCardText(rawText);
+      // IF ANY OF THESE CHECKS FAIL (e.g. random selfie, landscape, random paper, non-NUB card):
+      if (markerCount < 2 || !idMatch) {
+        // Immediately abort execution
+        // Do NOT populate any field
+        showScanningStatus(false);
+        clearFileInputAndAvatarPreview();
+        resetAndClearFormInputs();
 
-      // 1. Strict NUB Validation Gate
-      if (!validation.isValid) {
-        clearOcrFormFields();
-        resetUploadedCardPreview();
-        updateScanStatusLine(
-          `<i class="fa-solid fa-circle-xmark text-rose-600 text-xs shrink-0 mt-0.5"></i><span>${INVALID_CARD_MESSAGE}</span>`,
-          'error'
-        );
-        notifyUser(INVALID_CARD_MESSAGE, 'error', 'Invalid ID Card');
+        // Show an alert or toast: "❌ Invalid ID Card! Upload an authentic Northern University Bangladesh student ID card."
+        showAlertOrToast(INVALID_CARD_ALERT, 'error');
+
+        // Return early
         return null;
       }
 
-      updateProgressUI(true, 94, 'Extracting student fields and cropping ID portrait...');
+      // 6. Dynamic Regex Extraction (Only from Real Card Text):
+      const extractedStudentId = (rawText.match(/\b\d{11}\b/) || [])[0] || idMatch[0];
 
-      // 2. Regex Field Extractions
-      const parsed = parseNubCardText(rawText);
+      const extractedBloodGroup = (
+        rawText.match(/Blood\s*Group\s*:\s*([A-B|AB|O][+-])/i)?.[1] ||
+        rawText.match(/Blood\s*Group\s*[:\s.-]*((?:AB|A|B|O)[+-])/i)?.[1] ||
+        ""
+      ).trim().toUpperCase();
 
-      // 3. Canvas Top-Right Portrait Cropping
+      const rawProgram = (rawText.match(/Program\s*:\s*([A-Za-z\s/]+)/i)?.[1] || "").trim();
+      const extractedProgram = rawProgram
+        .split(/\r?\n/)[0]
+        .replace(/\b(?:Authorized\s*Signature|Student\s*Id\s*Number|Valid\s*Until|Semester\s*Enrolled)\b.*$/i, '')
+        .trim();
+
+      const extractedSemester = (
+        rawText.match(/Semester\s*(?:Enrolled)?\s*:\s*([A-Za-z]+\s*\d{4})/i)?.[1] ||
+        rawText.match(/Semester\s*Enrolled\s*[:\s.-]*([A-Za-z]+\s*\d{4})/i)?.[1] ||
+        ""
+      ).trim();
+
+      const extractedValidUntil = (
+        rawText.match(/Valid\s*Until\s*:\s*([A-Za-z]+\s*\d{4})/i)?.[1] ||
+        rawText.match(/Valid\s*Until\s*[:\s.-]*([A-Za-z]+\s*\d{4})/i)?.[1] ||
+        ""
+      ).trim();
+
+      const extractedFullName = extractFullName(rawText);
+      const extractedEmail = `${extractedStudentId}@nub.ac.bd`;
+
+      // 7. Real Card Photo Avatar Preview:
+      // When an authentic card is detected, crop the avatar image area from the uploaded canvas/image directly into #regAvatarPreview.
+      // Do not display any pre-saved stock image.
+      const { sourceCanvas, dataUrl } = await loadImageToCanvas(file);
       const avatarDataUrl = cropAvatarFromCanvas(sourceCanvas);
+
+      // Show front card preview thumbnail
+      const frontPreview = document.getElementById('idCardFrontPreview');
+      const frontPlaceholder = document.getElementById('idCardFrontPlaceholder');
+      const frontImg = document.getElementById('idCardFrontImg');
+      const frontDropzone = document.getElementById('idCardFrontDropzone');
+
+      if (frontImg) frontImg.src = dataUrl;
+      if (frontPreview) frontPreview.classList.remove('hidden');
+      if (frontPlaceholder) frontPlaceholder.classList.add('hidden');
+      if (frontDropzone) frontDropzone.classList.add('has-file');
+
+      // Populate real cropped avatar preview (no stock image)
       const regAvatarPreview = document.getElementById('regAvatarPreview');
+      const regAvatarPlaceholder = document.getElementById('regAvatarPlaceholder');
+      const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
+      const regAvatarCheckBadge = document.getElementById('regAvatarCheckBadge');
+
       if (regAvatarPreview && avatarDataUrl) {
         regAvatarPreview.src = avatarDataUrl;
+        regAvatarPreview.classList.remove('hidden');
+      }
+      if (regAvatarPlaceholder) {
+        regAvatarPlaceholder.classList.add('hidden');
+      }
+      if (ocrAvatarImg && avatarDataUrl) {
+        ocrAvatarImg.src = avatarDataUrl;
+        ocrAvatarImg.classList.remove('hidden');
+      }
+      if (regAvatarCheckBadge) {
+        regAvatarCheckBadge.classList.remove('hidden');
       }
 
-      // 4. Clean Form Autofill
-      populateInputField('regFullName', parsed.fullName);
-      populateInputField('regName', parsed.fullName);
-      populateInputField('regStudentId', parsed.studentId, true);
-      populateInputField('regProgram', parsed.program);
-      populateInputField('regBloodGroup', parsed.bloodGroup);
-      populateInputField('regSemesterEnrolled', parsed.semesterEnrolled);
-      populateInputField('regValidUntil', parsed.validUntil);
-      populateInputField('regEmail', parsed.studentId ? `${parsed.studentId}@nub.ac.bd` : '');
+      // Populate form inputs
+      const regName = document.getElementById('regName');
+      const regStudentId = document.getElementById('regStudentId');
+      const regDepartment = document.getElementById('regDepartment');
+      const regBloodGroup = document.getElementById('regBloodGroup');
+      const regSemesterEnrolled = document.getElementById('regSemesterEnrolled');
+      const regValidUntil = document.getElementById('regValidUntil');
+      const regEmail = document.getElementById('regEmail');
 
-      const autoFillBadge = document.getElementById('autoFillStatusBadge');
-      if (autoFillBadge) {
-        autoFillBadge.innerHTML =
-          '<i class="fa-solid fa-circle-check text-[10px] text-emerald-600"></i><span>NUB ID Verified</span>';
+      if (regName) regName.value = extractedFullName;
+      if (regStudentId) {
+        regStudentId.value = extractedStudentId;
+        regStudentId.readOnly = true;
       }
+      if (regDepartment) regDepartment.value = extractedProgram;
+      if (regBloodGroup) regBloodGroup.value = extractedBloodGroup;
+      if (regSemesterEnrolled) regSemesterEnrolled.value = extractedSemester;
+      if (regValidUntil) regValidUntil.value = extractedValidUntil;
+      if (regEmail) regEmail.value = extractedEmail;
 
-      updateProgressUI(true, 100, 'ID card verified and student details auto-filled!');
-      updateScanStatusLine(
-        '<i class="fa-solid fa-circle-check text-emerald-600 text-xs shrink-0 mt-0.5"></i><span>Authentic NUB Student ID verified. Please review the auto-filled fields below.</span>',
-        'success'
-      );
+      const ocrBadge = document.getElementById('ocrExtractedBadge');
+      if (ocrBadge) ocrBadge.classList.remove('hidden');
 
-      notifyUser(
-        parsed.studentId
-          ? `Verified NUB ID (${parsed.studentId}). Student fields and portrait photo have been auto-filled.`
-          : 'Authentic NUB Student ID verified and fields auto-filled.',
-        'success',
-        'NUB ID Card Scanned'
-      );
+      showScanningStatus(false);
 
-      // 5. Decoupled Custom Event Broadcast
-      const extractedData = {
-        fullName: parsed.fullName,
-        studentId: parsed.studentId,
-        bloodGroup: parsed.bloodGroup,
-        semesterEnrolled: parsed.semesterEnrolled,
-        validUntil: parsed.validUntil,
-        program: parsed.program,
-        email: parsed.studentId ? `${parsed.studentId}@nub.ac.bd` : '',
-        avatarDataUrl,
-        matchedKeywords: validation.matchedKeywords,
+      window.currentRegistrationData = {
+        fullName: extractedFullName,
+        studentId: extractedStudentId,
+        department: extractedProgram,
+        bloodGroup: extractedBloodGroup,
+        semesterEnrolled: extractedSemester,
+        validUntil: extractedValidUntil,
+        email: extractedEmail,
+        avatarUrl: avatarDataUrl,
         rawText
       };
 
-      global.dispatchEvent(new CustomEvent('idCardScanned', { detail: extractedData }));
-      return extractedData;
+      global.dispatchEvent(
+        new CustomEvent('idCardScanned', { detail: window.currentRegistrationData })
+      );
+
+      showAlertOrToast(`Authentic NUB ID verified: ${extractedStudentId}`, 'success');
+
+      return window.currentRegistrationData;
     } catch (err) {
-      if (scanToken !== activeScanToken) return null;
-      console.error('NUB ID Card OCR scan failed:', err);
-      clearOcrFormFields();
-      updateScanStatusLine(
-        '<i class="fa-solid fa-triangle-exclamation text-rose-600 text-xs shrink-0 mt-0.5"></i><span>Could not complete OCR scan. Please try a clearer image of your NUB ID card.</span>',
-        'error'
-      );
-      notifyUser(
-        'Failed to scan ID card image. Please check your connection or upload a clearer photo.',
-        'error',
-        'OCR Scan Error'
-      );
+      console.error('OCR recognition error:', err);
+      showScanningStatus(false);
+      clearFileInputAndAvatarPreview();
+      resetAndClearFormInputs();
+      showAlertOrToast(INVALID_CARD_ALERT, 'error');
       return null;
     } finally {
-      if (scanToken === activeScanToken) {
-        if (scanBtn) scanBtn.disabled = false;
-        setTimeout(() => {
-          if (scanToken === activeScanToken) {
-            updateProgressUI(false, 0, '');
-          }
-        }, 450);
-      }
+      isScanningActive = false;
     }
   }
 
   /**
-   * Binds DOM events for Step 1 ID Card file input, button, dropzone drag-and-drop, and remove button.
+   * Initializes event listeners on #idCardFrontInput and #idCardFrontDropzone.
    */
   function initOcrScanner() {
     if (typeof document === 'undefined') return;
 
-    const regAvatarPreview = document.getElementById('regAvatarPreview');
-    if (regAvatarPreview && !defaultAvatarSrc) {
-      defaultAvatarSrc = regAvatarPreview.getAttribute('src') || '';
-    }
+    const frontInput = document.getElementById('idCardFrontInput');
+    const frontDropzone = document.getElementById('idCardFrontDropzone');
 
-    const fileInput = document.getElementById('idCardFileInput');
-    const scanBtn = document.getElementById('scanIdCardBtn');
-    const dropzone = document.getElementById('idCardDropzone');
-    const removeBtn = document.getElementById('removeIdCardBtn');
-
-    if (scanBtn && fileInput && !scanBtn.dataset.ocrBound) {
-      scanBtn.dataset.ocrBound = 'true';
-      scanBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        fileInput.click();
-      });
-    }
-
-    if (fileInput && !fileInput.dataset.ocrBound) {
-      fileInput.dataset.ocrBound = 'true';
-      fileInput.addEventListener('change', (e) => {
+    if (frontInput && !frontInput.dataset.strictOcrBound) {
+      frontInput.dataset.strictOcrBound = 'true';
+      frontInput.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (file) {
           scanIdCardFile(file);
@@ -692,53 +585,39 @@
       });
     }
 
-    if (dropzone && fileInput && !dropzone.dataset.ocrBound) {
-      dropzone.dataset.ocrBound = 'true';
+    if (frontDropzone && !frontDropzone.dataset.strictOcrBound) {
+      frontDropzone.dataset.strictOcrBound = 'true';
 
-      dropzone.addEventListener('click', (e) => {
-        if (e.target.closest('#scanIdCardBtn')) return;
-        fileInput.click();
-      });
-
-      ['dragenter', 'dragover'].forEach((evtName) => {
-        dropzone.addEventListener(evtName, (e) => {
+      ['dragenter', 'dragover'].forEach((evt) => {
+        frontDropzone.addEventListener(evt, (e) => {
           e.preventDefault();
           e.stopPropagation();
-          dropzone.classList.add('dropzone-dragover');
+          frontDropzone.classList.add('dropzone-dragover', 'ring-2', 'ring-indigo-500');
         });
       });
 
-      ['dragleave', 'dragend'].forEach((evtName) => {
-        dropzone.addEventListener(evtName, (e) => {
+      ['dragleave', 'dragend'].forEach((evt) => {
+        frontDropzone.addEventListener(evt, (e) => {
           e.preventDefault();
           e.stopPropagation();
-          dropzone.classList.remove('dropzone-dragover');
+          frontDropzone.classList.remove('dropzone-dragover', 'ring-2', 'ring-indigo-500');
         });
       });
 
-      dropzone.addEventListener('drop', (e) => {
+      frontDropzone.addEventListener('drop', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        dropzone.classList.remove('dropzone-dragover');
+        frontDropzone.classList.remove('dropzone-dragover', 'ring-2', 'ring-indigo-500');
 
         const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (file) {
+          if (frontInput) {
+            try {
+              frontInput.files = e.dataTransfer.files;
+            } catch (_) {}
+          }
           scanIdCardFile(file);
         }
-      });
-    }
-
-    if (removeBtn && !removeBtn.dataset.ocrBound) {
-      removeBtn.dataset.ocrBound = 'true';
-      removeBtn.addEventListener('click', () => {
-        activeScanToken++;
-        updateProgressUI(false, 0, '');
-        resetUploadedCardPreview();
-        clearOcrFormFields();
-        updateScanStatusLine(
-          '<i class="fa-solid fa-shield-check text-blue-600 text-xs shrink-0 mt-0.5"></i><span>ID images are used strictly to verify active NUB enrollment and pre-fill your profile.</span>',
-          'default'
-        );
       });
     }
   }
@@ -752,14 +631,13 @@
   }
 
   const api = {
-    NUB_VALIDATION_KEYWORDS,
-    INVALID_CARD_MESSAGE,
-    validateNubCardText,
-    extractFullName,
-    parseNubCardText,
-    cropAvatarFromCanvas,
-    clearOcrFormFields,
+    NUB_OFFICIAL_MARKERS,
+    INVALID_CARD_ALERT,
     scanIdCardFile,
+    cropAvatarFromCanvas,
+    extractFullName,
+    resetAndClearFormInputs,
+    clearFileInputAndAvatarPreview,
     initOcrScanner
   };
 

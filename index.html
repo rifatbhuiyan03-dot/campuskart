@@ -1048,8 +1048,8 @@
             </label>
             <input type="text" 
                    id="postSellerName" 
-                   placeholder="Student Name" 
-                   value="Rifat Hasan (202110045)" 
+                   placeholder="Student Name (Student ID)" 
+                   value="" 
                    class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <input type="hidden" id="postSellerMajor" value="CSE '25 (NUB)" />
           </div>
@@ -1430,17 +1430,6 @@
             </div>
           </div>
 
-          <!-- Viva Demo ID Card Button -->
-          <div class="mt-2 text-center">
-            <button type="button" 
-                    id="demoIdCardBtn" 
-                    onclick="fillDemoIdCard()" 
-                    class="w-full py-1.5 px-3 bg-white/90 hover:bg-white text-indigo-700 hover:text-indigo-800 border border-indigo-200 hover:border-indigo-300 rounded-xl text-[11px] font-bold shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer">
-              <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i>
-              <span>Quick Viva Demo: Auto-Fill ID Card (Md. Rifat Bhuiyan - 42240201669)</span>
-            </button>
-          </div>
-
           <!-- Animated OCR Scanning Indicator Banner -->
           <div id="ocrScanningIndicator" class="hidden mt-2.5 p-2.5 bg-indigo-900 text-white rounded-xl relative overflow-hidden ocr-scanner-box shadow-md">
             <div class="ocr-scan-line"></div>
@@ -1450,10 +1439,10 @@
               </div>
               <div>
                 <p class="text-xs font-bold text-white flex items-center gap-1.5">
-                  <span>Extracting student data from ID card...</span>
+                  <span id="ocrScanningStatusText">Validating Northern University Bangladesh ID Card...</span>
                   <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
                 </p>
-                <p class="text-[10px] text-indigo-200">Simulating optical character recognition & smart card decoding</p>
+                <p id="ocrScanningSubText" class="text-[10px] text-indigo-200">Running Tesseract OCR &amp; smart card authenticity check</p>
               </div>
             </div>
           </div>
@@ -1474,11 +1463,18 @@
           <!-- Extracted Avatar + Full Name -->
           <div class="flex items-center gap-3">
             <div class="relative shrink-0">
-              <img id="ocrExtractedAvatarImg" 
-                   src="assets/MD%20Nayan%20Ahmmed.png" 
+              <div id="regAvatarPlaceholder" class="w-12 h-12 rounded-xl bg-slate-200 border-2 border-slate-300 flex items-center justify-center text-slate-400">
+                <i class="fa-solid fa-user text-base"></i>
+              </div>
+              <img id="regAvatarPreview" 
+                   src="" 
                    alt="Student Photo" 
-                   class="w-12 h-12 rounded-xl object-cover border-2 border-indigo-500 shadow-sm" />
-              <span class="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center text-[9px] text-white">
+                   class="hidden w-12 h-12 rounded-xl object-cover border-2 border-indigo-500 shadow-sm" />
+              <img id="ocrExtractedAvatarImg" 
+                   src="" 
+                   alt="Student Photo" 
+                   class="hidden w-12 h-12 rounded-xl object-cover border-2 border-indigo-500 shadow-sm" />
+              <span id="regAvatarCheckBadge" class="hidden absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center text-[9px] text-white">
                 <i class="fa-solid fa-check"></i>
               </span>
             </div>
@@ -1489,7 +1485,7 @@
               <input type="text" 
                      id="regName" 
                      required 
-                     placeholder="e.g. Md. Rifat Bhuiyan" 
+                     placeholder="Full Name as per ID card" 
                      class="w-full text-xs font-semibold px-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
             </div>
           </div>
@@ -1507,7 +1503,7 @@
                      id="regStudentId" 
                      required 
                      maxlength="11"
-                     placeholder="e.g. 42240201669" 
+                     placeholder="11-digit Student ID" 
                      class="w-full text-xs font-mono font-bold px-3 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
             </div>
             <div>
@@ -1530,8 +1526,8 @@
               </label>
               <input type="text" 
                      id="regBloodGroup" 
-                     placeholder="e.g. B+" 
-                     value="B+" 
+                     placeholder="e.g. A+ / B+" 
+                     value="" 
                      class="w-full text-xs font-semibold px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
             </div>
             <div>
@@ -1540,8 +1536,8 @@
               </label>
               <input type="text" 
                      id="regSemesterEnrolled" 
-                     placeholder="Fall 2022" 
-                     value="Fall 2022" 
+                     placeholder="e.g. Fall 2024" 
+                     value="" 
                      class="w-full text-xs font-semibold px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
             </div>
             <div>
@@ -1550,8 +1546,8 @@
               </label>
               <input type="text" 
                      id="regValidUntil" 
-                     placeholder="Dec 2026" 
-                     value="Dec 2026" 
+                     placeholder="e.g. Dec 2028" 
+                     value="" 
                      class="w-full text-xs font-semibold px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
             </div>
           </div>
@@ -1720,7 +1716,7 @@
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 ring-2 ring-emerald-200"></span>
               <div class="truncate">
-                <span id="pwdSetupStudentName" class="font-bold text-slate-800">Md. Rifat Bhuiyan</span>
+                <span id="pwdSetupStudentName" class="font-bold text-slate-800">Student Name</span>
                 <span class="text-slate-400 mx-1">•</span>
                 <span id="pwdSetupEmail" class="font-mono text-indigo-700 font-semibold text-[11px]">student@nub.ac.bd</span>
               </div>

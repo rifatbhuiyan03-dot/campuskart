@@ -1031,33 +1031,67 @@ window.addEventListener('idCardScanned', (e) => {
   const student = e.detail || {};
   // Automatically capture extracted data
   window.currentRegistrationData = {
-    fullName: student.fullName || 'Md. Rifat Bhuiyan',
-    studentId: student.studentId || '42240201669',
-    department: student.department || 'ECSE / CSE',
-    bloodGroup: student.bloodGroup || 'B+',
-    semesterEnrolled: student.semesterEnrolled || 'Fall 2022',
-    validUntil: student.validUntil || 'Dec 2026',
+    fullName: student.fullName || '',
+    studentId: student.studentId || '',
+    department: student.department || student.program || '',
+    bloodGroup: student.bloodGroup || '',
+    semesterEnrolled: student.semesterEnrolled || '',
+    validUntil: student.validUntil || '',
     email: student.email || '',
-    avatarUrl: student.avatarUrl || extractedAvatarDataUrl || uploadedIdFront || 'assets/MD Nayan Ahmmed.png'
+    avatarUrl: student.avatarUrl || student.avatarDataUrl || extractedAvatarDataUrl || uploadedIdFront || ''
   };
 
   // Auto-populate registration input fields from currentRegistrationData
   const regName = document.getElementById('regName');
   const regStudentId = document.getElementById('regStudentId');
   const regDepartment = document.getElementById('regDepartment');
+  const regBloodGroup = document.getElementById('regBloodGroup');
+  const regSemesterEnrolled = document.getElementById('regSemesterEnrolled');
+  const regValidUntil = document.getElementById('regValidUntil');
   const regEmail = document.getElementById('regEmail');
   const ocrBadge = document.getElementById('ocrExtractedBadge');
   const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
+  const regAvatarPreview = document.getElementById('regAvatarPreview');
+  const regAvatarPlaceholder = document.getElementById('regAvatarPlaceholder');
+  const regAvatarCheckBadge = document.getElementById('regAvatarCheckBadge');
 
-  if (regName) regName.value = window.currentRegistrationData.fullName;
-  if (regStudentId) regStudentId.value = window.currentRegistrationData.studentId;
-  if (regDepartment) regDepartment.value = window.currentRegistrationData.department;
-  if (regEmail && (!regEmail.value || regEmail.value.includes('nub.ac.bd')) && window.currentRegistrationData.email) {
+  if (regName && window.currentRegistrationData.fullName) {
+    regName.value = window.currentRegistrationData.fullName;
+  }
+  if (regStudentId && window.currentRegistrationData.studentId) {
+    regStudentId.value = window.currentRegistrationData.studentId;
+    regStudentId.readOnly = true;
+  }
+  if (regDepartment && window.currentRegistrationData.department) {
+    regDepartment.value = window.currentRegistrationData.department;
+  }
+  if (regBloodGroup && window.currentRegistrationData.bloodGroup) {
+    regBloodGroup.value = window.currentRegistrationData.bloodGroup;
+  }
+  if (regSemesterEnrolled && window.currentRegistrationData.semesterEnrolled) {
+    regSemesterEnrolled.value = window.currentRegistrationData.semesterEnrolled;
+  }
+  if (regValidUntil && window.currentRegistrationData.validUntil) {
+    regValidUntil.value = window.currentRegistrationData.validUntil;
+  }
+  if (regEmail && window.currentRegistrationData.email && (!regEmail.value || regEmail.value.includes('nub.ac.bd'))) {
     regEmail.value = window.currentRegistrationData.email;
   }
-  if (ocrBadge) ocrBadge.classList.remove('hidden');
-  if (ocrAvatarImg && window.currentRegistrationData.avatarUrl) {
-    ocrAvatarImg.src = window.currentRegistrationData.avatarUrl;
+  if (ocrBadge && window.currentRegistrationData.studentId) {
+    ocrBadge.classList.remove('hidden');
+  }
+
+  if (window.currentRegistrationData.avatarUrl) {
+    if (regAvatarPreview) {
+      regAvatarPreview.src = window.currentRegistrationData.avatarUrl;
+      regAvatarPreview.classList.remove('hidden');
+    }
+    if (regAvatarPlaceholder) regAvatarPlaceholder.classList.add('hidden');
+    if (ocrAvatarImg) {
+      ocrAvatarImg.src = window.currentRegistrationData.avatarUrl;
+      ocrAvatarImg.classList.remove('hidden');
+    }
+    if (regAvatarCheckBadge) regAvatarCheckBadge.classList.remove('hidden');
   }
 });
 
@@ -1079,24 +1113,14 @@ function handleIdCardUpload(input, side) {
   if (!input || !input.files || !input.files[0]) return;
   const file = input.files[0];
 
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const dataUrl = e.target.result;
-    if (side === 'front') {
-      uploadedIdFront = dataUrl;
-      extractedAvatarDataUrl = dataUrl;
-      const frontPreview = document.getElementById('idCardFrontPreview');
-      const frontPlaceholder = document.getElementById('idCardFrontPlaceholder');
-      const frontImg = document.getElementById('idCardFrontImg');
-      const frontDropzone = document.getElementById('idCardFrontDropzone');
-      const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
-
-      if (frontImg) frontImg.src = dataUrl;
-      if (frontPreview) frontPreview.classList.remove('hidden');
-      if (frontPlaceholder) frontPlaceholder.classList.add('hidden');
-      if (frontDropzone) frontDropzone.classList.add('has-file');
-      if (ocrAvatarImg) ocrAvatarImg.src = dataUrl;
-    } else {
+  if (side === 'front') {
+    if (window.NubOcrScanner && typeof window.NubOcrScanner.scanIdCardFile === 'function') {
+      window.NubOcrScanner.scanIdCardFile(file);
+    }
+  } else {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const dataUrl = e.target.result;
       uploadedIdBack = dataUrl;
       const backPreview = document.getElementById('idCardBackPreview');
       const backPlaceholder = document.getElementById('idCardBackPlaceholder');
@@ -1107,97 +1131,9 @@ function handleIdCardUpload(input, side) {
       if (backPreview) backPreview.classList.remove('hidden');
       if (backPlaceholder) backPlaceholder.classList.add('hidden');
       if (backDropzone) backDropzone.classList.add('has-file');
-    }
-
-    triggerSimulatedOcrExtraction(side);
-  };
-  reader.readAsDataURL(file);
-}
-
-function triggerSimulatedOcrExtraction(side) {
-  const ocrIndicator = document.getElementById('ocrScanningIndicator');
-  if (ocrIndicator) ocrIndicator.classList.remove('hidden');
-
-  setTimeout(() => {
-    if (ocrIndicator) ocrIndicator.classList.add('hidden');
-
-    const studentData = {
-      fullName: 'Md. Rifat Bhuiyan',
-      studentId: '42240201669',
-      department: 'ECSE / CSE',
-      bloodGroup: 'B+',
-      semesterEnrolled: 'Fall 2022',
-      validUntil: 'Dec 2026',
-      email: 'rifat.bhuiyan@nub.ac.bd',
-      avatarUrl: extractedAvatarDataUrl || uploadedIdFront || 'assets/MD Nayan Ahmmed.png'
     };
-
-    // Dispatch idCardScanned inside triggerSimulatedOcrExtraction
-    window.dispatchEvent(new CustomEvent('idCardScanned', { detail: studentData }));
-
-    showToast('OCR Scanned: Extracted Md. Rifat Bhuiyan (ID: 42240201669) 🎓', 'success');
-  }, 850);
-}
-
-function fillDemoIdCard() {
-  const frontPlaceholder = document.getElementById('idCardFrontPlaceholder');
-  const frontPreview = document.getElementById('idCardFrontPreview');
-  const frontImg = document.getElementById('idCardFrontImg');
-  const frontDropzone = document.getElementById('idCardFrontDropzone');
-
-  const backPlaceholder = document.getElementById('idCardBackPlaceholder');
-  const backPreview = document.getElementById('idCardBackPreview');
-  const backImg = document.getElementById('idCardBackImg');
-  const backDropzone = document.getElementById('idCardBackDropzone');
-
-  const demoAvatar = 'assets/MD Nayan Ahmmed.png';
-  uploadedIdFront = demoAvatar;
-  uploadedIdBack = demoAvatar;
-  extractedAvatarDataUrl = demoAvatar;
-
-  if (frontImg) frontImg.src = demoAvatar;
-  if (frontPlaceholder) frontPlaceholder.classList.add('hidden');
-  if (frontPreview) frontPreview.classList.remove('hidden');
-  if (frontDropzone) frontDropzone.classList.add('has-file');
-
-  if (backImg) backImg.src = demoAvatar;
-  if (backPlaceholder) backPlaceholder.classList.add('hidden');
-  if (backPreview) backPreview.classList.remove('hidden');
-  if (backDropzone) backDropzone.classList.add('has-file');
-
-  const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
-  if (ocrAvatarImg) ocrAvatarImg.src = demoAvatar;
-
-  const ocrIndicator = document.getElementById('ocrScanningIndicator');
-  if (ocrIndicator) ocrIndicator.classList.remove('hidden');
-
-  setTimeout(() => {
-    if (ocrIndicator) ocrIndicator.classList.add('hidden');
-
-    const studentData = {
-      fullName: 'Md. Rifat Bhuiyan',
-      studentId: '42240201669',
-      department: 'ECSE / CSE',
-      bloodGroup: 'B+',
-      semesterEnrolled: 'Fall 2022',
-      validUntil: 'Dec 2026',
-      email: 'rifat.bhuiyan@nub.ac.bd',
-      avatarUrl: demoAvatar
-    };
-
-    // Dispatch idCardScanned inside fillDemoIdCard
-    window.dispatchEvent(new CustomEvent('idCardScanned', { detail: studentData }));
-
-    const regPhone = document.getElementById('regPhone');
-    const regPassword = document.getElementById('regPassword');
-    const regConfirmPassword = document.getElementById('regConfirmPassword');
-
-    if (regPhone && !regPhone.value) regPhone.value = '01712345678';
-    if (regPassword && !regPassword.value) regPassword.value = 'campus123';
-    if (regConfirmPassword && !regConfirmPassword.value) regConfirmPassword.value = 'campus123';
-
-    showToast('✨ Demo ID Card auto-filled: Md. Rifat Bhuiyan (ID: 42240201669)', 'success');
-  }, 750);
+    reader.readAsDataURL(file);
+  }
 }
 
 // 2. Real Supabase OTP & Registration Flow
@@ -1219,12 +1155,12 @@ async function sendEmailOtp(e) {
       window.currentRegistrationData = {
         fullName: regName,
         studentId: regStudentId,
-        department: regDept || 'ECSE / CSE',
-        bloodGroup: 'B+',
-        semesterEnrolled: 'Fall 2022',
-        validUntil: 'Dec 2026',
+        department: regDept || '',
+        bloodGroup: document.getElementById('regBloodGroup')?.value.trim() || '',
+        semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || '',
+        validUntil: document.getElementById('regValidUntil')?.value.trim() || '',
         email: enteredEmail,
-        avatarUrl: extractedAvatarDataUrl || uploadedIdFront || 'assets/MD Nayan Ahmmed.png'
+        avatarUrl: extractedAvatarDataUrl || uploadedIdFront || ''
       };
     } else {
       showToast('Please scan or upload your NUB Student ID card first.', 'warning');
@@ -1467,7 +1403,7 @@ function openPasswordSetupCard(email, session) {
   const studentNameEl = document.getElementById('pwdSetupStudentName');
   const studentEmailEl = document.getElementById('pwdSetupEmail');
 
-  const studentName = window.currentRegistrationData?.fullName || 'Md. Rifat Bhuiyan';
+  const studentName = window.currentRegistrationData?.fullName || document.getElementById('regName')?.value.trim() || 'Student';
   if (studentNameEl) studentNameEl.textContent = studentName;
   if (studentEmailEl) studentEmailEl.textContent = email;
 
@@ -1509,14 +1445,14 @@ async function handlePasswordSetupSubmit() {
   if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';
 
   const studentData = window.currentRegistrationData || {
-    fullName: 'Md. Rifat Bhuiyan',
-    studentId: '42240201669',
-    department: 'ECSE / CSE',
-    bloodGroup: 'B+',
-    semesterEnrolled: 'Fall 2022',
-    validUntil: 'Dec 2026',
-    email: verifiedEmailAddress || 'rifat.bhuiyan@nub.ac.bd',
-    avatarUrl: extractedAvatarDataUrl || uploadedIdFront || 'assets/MD Nayan Ahmmed.png'
+    fullName: document.getElementById('regName')?.value.trim() || 'Student',
+    studentId: document.getElementById('regStudentId')?.value.trim() || '',
+    department: document.getElementById('regDepartment')?.value.trim() || '',
+    bloodGroup: document.getElementById('regBloodGroup')?.value.trim() || '',
+    semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || '',
+    validUntil: document.getElementById('regValidUntil')?.value.trim() || '',
+    email: verifiedEmailAddress || '',
+    avatarUrl: extractedAvatarDataUrl || uploadedIdFront || ''
   };
 
   const client = (typeof window !== 'undefined' && window.supabaseClient)
@@ -1549,8 +1485,8 @@ async function handlePasswordSetupSubmit() {
   const studentId = studentData.studentId;
   const name = studentData.fullName;
   const department = studentData.department;
-  const email = verifiedEmailAddress || studentData.email || 'rifat.bhuiyan@nub.ac.bd';
-  const avatarPath = studentData.avatarUrl || 'assets/MD Nayan Ahmmed.png';
+  const email = verifiedEmailAddress || studentData.email || '';
+  const avatarPath = studentData.avatarUrl || '';
   const phone = '+8801712345678';
 
   let userIndex = registeredUsers.findIndex(u => 
@@ -6211,8 +6147,6 @@ if (typeof window !== 'undefined') {
   window.openAuthModal = openAuthModal;
   window.closeAuthModal = closeAuthModal;
   window.handleIdCardUpload = handleIdCardUpload;
-  window.triggerSimulatedOcrExtraction = triggerSimulatedOcrExtraction;
-  window.fillDemoIdCard = fillDemoIdCard;
   window.sendEmailOtp = sendEmailOtp;
   window.verifyEmailOtp = verifyEmailOtp;
   window.sendPhoneOtp = sendPhoneOtp;
