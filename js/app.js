@@ -1068,10 +1068,8 @@ window.addEventListener('idCardScanned', (e) => {
   const regValidUntil = document.getElementById('regValidUntil');
   const regEmail = document.getElementById('regEmail');
   const ocrBadge = document.getElementById('ocrExtractedBadge');
-  const ocrAvatarImg = document.getElementById('ocrExtractedAvatarImg');
   const regAvatarPreview = document.getElementById('regAvatarPreview');
-  const regAvatarPlaceholder = document.getElementById('regAvatarPlaceholder');
-  const regAvatarCheckBadge = document.getElementById('regAvatarCheckBadge');
+  const regAvatarBadge = document.getElementById('regAvatarBadge') || document.getElementById('regAvatarCheckBadge');
 
   if (regName && window.currentRegistrationData.fullName) {
     regName.value = window.currentRegistrationData.fullName;
@@ -1104,12 +1102,7 @@ window.addEventListener('idCardScanned', (e) => {
       regAvatarPreview.src = realAvatar;
       regAvatarPreview.classList.remove('hidden');
     }
-    if (regAvatarPlaceholder) regAvatarPlaceholder.classList.add('hidden');
-    if (ocrAvatarImg) {
-      ocrAvatarImg.src = realAvatar;
-      ocrAvatarImg.classList.remove('hidden');
-    }
-    if (regAvatarCheckBadge) regAvatarCheckBadge.classList.remove('hidden');
+    if (regAvatarBadge) regAvatarBadge.classList.remove('hidden');
   }
 });
 
@@ -1127,31 +1120,12 @@ function getSupabaseClient() {
   return null;
 }
 
-function handleIdCardUpload(input, side) {
+function handleIdCardUpload(input, side = 'front') {
   if (!input || !input.files || !input.files[0]) return;
   const file = input.files[0];
 
-  if (side === 'front') {
-    if (window.NubOcrScanner && typeof window.NubOcrScanner.scanIdCardFile === 'function') {
-      window.NubOcrScanner.scanIdCardFile(file);
-    }
-  } else {
-    // Back side upload is purely optional visual reference and never triggers profile autofill
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const dataUrl = e.target.result;
-      uploadedIdBack = dataUrl;
-      const backPreview = document.getElementById('idCardBackPreview');
-      const backPlaceholder = document.getElementById('idCardBackPlaceholder');
-      const backImg = document.getElementById('idCardBackImg');
-      const backDropzone = document.getElementById('idCardBackDropzone');
-
-      if (backImg) backImg.src = dataUrl;
-      if (backPreview) backPreview.classList.remove('hidden');
-      if (backPlaceholder) backPlaceholder.classList.add('hidden');
-      if (backDropzone) backDropzone.classList.add('has-file');
-    };
-    reader.readAsDataURL(file);
+  if (window.NubOcrScanner && typeof window.NubOcrScanner.scanIdCardFile === 'function') {
+    window.NubOcrScanner.scanIdCardFile(file);
   }
 }
 
@@ -1565,6 +1539,9 @@ async function handlePasswordSetupSubmit() {
   extractedAvatarDataUrl = null;
   window.isFrontCardVerified = false;
   window.currentRegistrationData = null;
+  if (window.NubOcrScanner && typeof window.NubOcrScanner.clearFileInputAndAvatarPreview === 'function') {
+    window.NubOcrScanner.clearFileInputAndAvatarPreview();
+  }
 
   closeAuthModal();
 
