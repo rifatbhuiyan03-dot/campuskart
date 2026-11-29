@@ -292,6 +292,93 @@
   padding: 0.08rem 0.45rem;
 }
 
+/* Blood Group Badge & Session Enrolled / Valid Until Tags */
+.nub-blood-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #be123c;
+  background-color: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 9999px;
+  padding: 0.1rem 0.5rem;
+}
+
+.nub-session-card {
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.9rem;
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  border: 1px solid #dbeafe;
+}
+
+.nub-session-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.nub-session-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 0.12rem 0.5rem;
+}
+
+.nub-session-tag-enrolled {
+  color: #1e40af;
+  background-color: #dbeafe;
+  border: 1px solid #93c5fd;
+}
+
+.nub-session-tag-valid {
+  color: #065f46;
+  background-color: #d1fae5;
+  border: 1px solid #6ee7b7;
+}
+
+/* Dashboard Profile Verification Meta Badges */
+.nub-profile-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.nub-profile-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.14rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+}
+
+.nub-profile-meta-pill.is-blood {
+  color: #be123c;
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.nub-profile-meta-pill.is-enrolled {
+  color: #1e40af;
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.nub-profile-meta-pill.is-validity {
+  color: #065f46;
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
 /* Mobile touch-friendly tweaks for scanner & avatar banner */
 @media (max-width: 639px) {
   .nub-ocr-scanner-box {

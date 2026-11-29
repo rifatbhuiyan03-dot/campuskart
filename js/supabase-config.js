@@ -464,6 +464,38 @@ const SupabaseService = {
     }
 
     return { success: true, count: rows.length };
+  },
+
+  /**
+   * Register a verified NUB student with Supabase Auth and persist extracted ID card metadata.
+   */
+  async signUpStudentWithMetadata(email, password, userMetadata) {
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'local', error: 'Supabase not configured' };
+    }
+
+    try {
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: userMetadata.full_name || '',
+            student_id: userMetadata.student_id || '',
+            department: userMetadata.department || '',
+            blood_group: userMetadata.blood_group || '',
+            semester_enrolled: userMetadata.semester_enrolled || '',
+            valid_until: userMetadata.valid_until || ''
+          }
+        }
+      });
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud', data };
+    } catch (err) {
+      console.warn('Supabase auth.signUp fallback to local:', err);
+      return { success: false, mode: 'local', error: err.message };
+    }
   }
 };
 

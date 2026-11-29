@@ -1467,7 +1467,7 @@
           <div id="regAvatarPreviewContainer" class="nub-avatar-banner">
             <input type="file" id="regAvatarInput" accept="image/*" class="sr-only" />
             <div class="nub-avatar-ring">
-              <img id="regAvatarPreview" 
+              <img id="userAvatarPreview" 
                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80" 
                    alt="Student Avatar Preview" 
                    class="nub-avatar-img rounded-full" />
@@ -1485,7 +1485,7 @@
           <div class="nub-reg-fields-grid">
             <!-- Full Name -->
             <div>
-              <label for="regFullName" class="reg-field-label">
+              <label for="studentNameInput" class="reg-field-label">
                 Full Name <span class="text-rose-500">*</span>
               </label>
               <div class="relative">
@@ -1493,7 +1493,7 @@
                   <i class="fa-solid fa-user"></i>
                 </span>
                 <input type="text" 
-                       id="regFullName" 
+                       id="studentNameInput" 
                        required 
                        placeholder="e.g. Rifat Hasan" 
                        class="reg-input reg-input-with-icon" />
@@ -1503,17 +1503,17 @@
             <!-- Student ID (11-digit, readonly once scanned) -->
             <div>
               <div class="flex items-center justify-between gap-1.5 mb-1">
-                <label for="regStudentId" class="reg-field-label mb-0">
+                <label for="studentIdInput" class="reg-field-label mb-0">
                   Student ID <span class="text-rose-500">*</span>
                 </label>
-                <span class="nub-readonly-tag">11-Digit NUB ID</span>
+                <span id="studentIdLockTag" class="nub-readonly-tag">11-Digit NUB ID</span>
               </div>
               <div class="relative">
                 <span class="reg-input-icon">
                   <i class="fa-solid fa-id-badge text-xs"></i>
                 </span>
                 <input type="text" 
-                       id="regStudentId" 
+                       id="studentIdInput" 
                        required 
                        inputmode="numeric"
                        maxlength="11"
@@ -1526,7 +1526,7 @@
 
             <!-- Department / Program -->
             <div>
-              <label for="regProgram" class="reg-field-label">
+              <label for="programInput" class="reg-field-label">
                 Department / Program <span class="text-rose-500">*</span>
               </label>
               <div class="relative">
@@ -1534,7 +1534,7 @@
                   <i class="fa-solid fa-building-columns text-xs"></i>
                 </span>
                 <input type="text" 
-                       id="regProgram" 
+                       id="programInput" 
                        required 
                        list="nubProgramOptions"
                        placeholder="e.g. ECSE / CSE / BBA / English" 
@@ -1554,15 +1554,18 @@
 
             <!-- Blood Group -->
             <div>
-              <label for="regBloodGroup" class="reg-field-label">
-                Blood Group
-              </label>
+              <div class="flex items-center justify-between gap-1.5 mb-1">
+                <label for="bloodGroupInput" class="reg-field-label mb-0">
+                  Blood Group
+                </label>
+                <span id="bloodGroupBadge" class="hidden nub-blood-badge"></span>
+              </div>
               <div class="relative">
                 <span class="reg-input-icon">
                   <i class="fa-solid fa-droplet text-xs"></i>
                 </span>
                 <input type="text" 
-                       id="regBloodGroup" 
+                       id="bloodGroupInput" 
                        list="nubBloodGroupOptions"
                        placeholder="e.g. A+, B+, AB+, O+" 
                        class="reg-input reg-input-with-icon" />
@@ -1607,6 +1610,29 @@
                 <input type="text" 
                        id="regValidUntil" 
                        placeholder="e.g. Spring 2028" 
+                       class="reg-input reg-input-with-icon" />
+              </div>
+            </div>
+
+            <!-- Academic Session Summary (Enrolled & Valid Until Tags) -->
+            <div class="nub-field-full nub-session-card">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                <label for="sessionInput" class="reg-field-label mb-0">
+                  Academic Session &amp; Validity
+                </label>
+                <div id="sessionTagsContainer" class="nub-session-tags-row">
+                  <span id="sessionEnrolledTag" class="hidden nub-session-tag nub-session-tag-enrolled"></span>
+                  <span id="sessionValidUntilTag" class="hidden nub-session-tag nub-session-tag-valid"></span>
+                </div>
+              </div>
+              <div class="relative">
+                <span class="reg-input-icon">
+                  <i class="fa-solid fa-calendar-days text-xs"></i>
+                </span>
+                <input type="text" 
+                       id="sessionInput" 
+                       readonly
+                       placeholder="Auto-filled from Enrolled & Valid Until (e.g. Summer 2024 → Spring 2028)" 
                        class="reg-input reg-input-with-icon" />
               </div>
             </div>
@@ -1820,6 +1846,7 @@
                 <span class="text-slate-300">&bull;</span>
                 <span class="font-mono bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[11px] font-semibold" id="dashUserIdBadge">ID: 202110045</span>
               </div>
+              <div id="dashVerificationBadges" class="nub-profile-meta-badges mt-1.5"></div>
             </div>
           </div>
 

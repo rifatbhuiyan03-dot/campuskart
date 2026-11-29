@@ -15,18 +15,23 @@
   ];
 
   const NUB_VALIDATION_KEYWORDS = [
+    'NORTHERN UNIVERSITY BANGLADESH',
     'NORTHERN UNIVERSITY',
-    'KNOWLEDGE FOR INNOVATION',
-    'BANGLADESH',
-    'STUDENT ID'
+    'Knowledge for Innovation and Change',
+    'Student Id Number',
+    'Authorized Signature'
   ];
 
   const INVALID_CARD_MESSAGE =
-    '❌ Invalid ID Card! Only official Northern University Bangladesh ID cards are accepted.';
+    'Invalid ID Card! Please upload an official Northern University Bangladesh student ID card.';
+
+  const DEFAULT_STUDENT_ID_LOCK_TEXT = '11-Digit NUB ID';
 
   let tesseractLoadPromise = null;
   let activeScanToken = 0;
   let defaultAvatarSrc = '';
+  let defaultStudentIdLockText = DEFAULT_STUDENT_ID_LOCK_TEXT;
+  let lastScannedData = null;
 
   /**
    * Ensures Tesseract.js is available (uses already-loaded global or loads via CDN).
@@ -78,7 +83,7 @@
 
   /**
    * Validates that raw OCR text belongs to a Northern University Bangladesh ID card.
-   * Normalizes whitespace & case and checks NUB identity markers.
+   * Raw text MUST contain at least two of the required NUB identity tokens.
    * @param {string} text
    * @returns {{ isValid: boolean, cleanText: string, matchedKeywords: string[] }}
    */
@@ -88,21 +93,22 @@
     }
 
     const cleanText = text.toUpperCase().replace(/\s+/g, ' ').trim();
-    const matchedKeywords = [];
-
-    if (cleanText.includes('NORTHERN UNIVERSITY')) matchedKeywords.push('NORTHERN UNIVERSITY');
-    if (cleanText.includes('KNOWLEDGE FOR INNOVATION')) matchedKeywords.push('KNOWLEDGE FOR INNOVATION');
-    if (cleanText.includes('BANGLADESH')) matchedKeywords.push('BANGLADESH');
-    if (/STUDENT\s*ID/i.test(text)) matchedKeywords.push('STUDENT ID');
-
-    const isNUB =
-      cleanText.includes('NORTHERN UNIVERSITY') ||
-      cleanText.includes('KNOWLEDGE FOR INNOVATION') ||
-      cleanText.includes('BANGLADESH') ||
-      /STUDENT\s*ID/i.test(text);
+    const rawMatches = NUB_VALIDATION_KEYWORDS.filter((keyword) =>
+      cleanText.includes(keyword.toUpperCase())
+    );
+    // Do not count a shorter keyword (e.g. NORTHERN UNIVERSITY) as an independent match
+    // when it is contained inside a longer matched keyword (e.g. NORTHERN UNIVERSITY BANGLADESH).
+    const matchedKeywords = rawMatches.filter(
+      (keyword) =>
+        !rawMatches.some(
+          (other) =>
+            other.length > keyword.length &&
+            other.toUpperCase().includes(keyword.toUpperCase())
+        )
+    );
 
     return {
-      isValid: isNUB,
+      isValid: matchedKeywords.length >= 2,
       cleanText,
       matchedKeywords
     };
@@ -224,7 +230,7 @@
       rawText.match(/Blood\s*Group\s*[:;\s.-]*((?:AB|A|B|O)\s*[+-])/i);
     const bloodGroup = bloodMatch && bloodMatch[1] ? bloodMatch[1].replace(/\s+/g, '').toUpperCase() : '';
 
-    // Program: single-line extraction with fallback to "ECSE" if omitted on valid NUB card
+    // Program / Department: single-line extraction (dynamic, no hardcoded fallback)
     const programMatch =
       rawText.match(/Program\s*:\s*([A-Za-z \t/.&()-]+)/i) ||
       rawText.match(/Program\s*[:;\s.-]*([A-Za-z \t/.&()-]+)/i);
@@ -234,13 +240,10 @@
       .replace(/\b(?:Authorized\s*Signature|Student\s*Id(?:\s*Number)?|Valid\s*Until|Semester(?:\s*Enrolled)?|Blood\s*Group)\b.*$/i, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!program) {
-      program = 'ECSE';
-    }
 
     // Semester Enrolled
     const semesterMatch =
-      rawText.match(/Semester\s*(?:Enrolled)?\s*:\s*([A-Za-z]+\s*\d{4})/i) ||
+      rawText.match(/Semester\s*Enrolled\s*:\s*([A-Za-z]+\s*\d{4})/i) ||
       rawText.match(/Semester\s*(?:Enrolled)?\s*[:;\s.-]*([A-Za-z]+\s*\d{4})/i);
     const semesterEnrolled = semesterMatch && semesterMatch[1]
       ? semesterMatch[1].replace(/\s+/g, ' ').trim()
@@ -254,12 +257,17 @@
       ? validMatch[1].replace(/\s+/g, ' ').trim()
       : '';
 
+    const sessionParts = [];
+    if (semesterEnrolled) sessionParts.push(`Enrolled: ${semesterEnrolled}`);
+    if (validUntil) sessionParts.push(`Valid Until: ${validUntil}`);
+
     return {
       fullName,
       studentId,
       bloodGroup,
       semesterEnrolled,
       validUntil,
+      session: sessionParts.join(' • '),
       program,
       email: studentId ? `${studentId}@nub.ac.bd` : ''
     };
@@ -375,6 +383,19 @@
   }
 
   /**
+   * Returns true if the input element should lock on scan and unlock on clear.
+   * @param {string} elementId
+   * @param {HTMLElement} el
+   * @returns {boolean}
+   */
+  function isScanLockableField(elementId, el) {
+    if (!el) return false;
+    if (el.dataset && el.dataset.readonlyOnScan === 'true') return true;
+    if (el.dataset && el.dataset.readonlyOnScan === 'false') return false;
+    return elementId === 'studentIdInput' || elementId === 'regStudentId';
+  }
+
+  /**
    * Helper to set an input's value cleanly with autofill visual styling & input event dispatch.
    * @param {string} elementId
    * @param {string} value
@@ -386,36 +407,114 @@
 
     el.value = value || '';
 
-    if (markReadOnly && el.dataset.readonlyOnScan === 'true' && value) {
+    const lockable = isScanLockableField(elementId, el);
+    if (markReadOnly && lockable && value) {
       el.readOnly = true;
-    } else if (el.dataset.readonlyOnScan === 'true' && !value) {
+    } else if (lockable && !value) {
       el.readOnly = false;
+      if (typeof el.removeAttribute === 'function') {
+        el.removeAttribute('readonly');
+      }
     }
 
     if (value) {
-      el.classList.add('is-autofilled', 'input-flash');
-      setTimeout(() => el.classList.remove('input-flash'), 950);
-    } else {
+      if (el.classList && typeof el.classList.add === 'function') {
+        el.classList.add('is-autofilled', 'input-flash');
+        setTimeout(() => el.classList.remove('input-flash'), 950);
+      }
+    } else if (el.classList && typeof el.classList.remove === 'function') {
       el.classList.remove('is-autofilled', 'input-flash');
     }
 
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
+    if (typeof el.dispatchEvent === 'function' && typeof Event === 'function') {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  /**
+   * Syncs Blood Group pill badge and Enrolled / Valid Until session tags + sessionInput.
+   */
+  function syncRegistrationBadges() {
+    if (typeof document === 'undefined') return;
+
+    const bloodVal = (document.getElementById('bloodGroupInput') || document.getElementById('regBloodGroup'))?.value?.trim() || '';
+    const enrolledVal = document.getElementById('regSemesterEnrolled')?.value?.trim() || '';
+    const validVal = document.getElementById('regValidUntil')?.value?.trim() || '';
+
+    const bloodBadge = document.getElementById('bloodGroupBadge');
+    if (bloodBadge) {
+      if (bloodVal) {
+        bloodBadge.textContent = `🩸 ${bloodVal.toUpperCase()}`;
+        bloodBadge.classList.remove('hidden');
+      } else {
+        bloodBadge.textContent = '';
+        bloodBadge.classList.add('hidden');
+      }
+    }
+
+    const enrolledTag = document.getElementById('sessionEnrolledTag');
+    if (enrolledTag) {
+      if (enrolledVal) {
+        enrolledTag.textContent = `Enrolled: ${enrolledVal}`;
+        enrolledTag.classList.remove('hidden');
+      } else {
+        enrolledTag.textContent = '';
+        enrolledTag.classList.add('hidden');
+      }
+    }
+
+    const validTag = document.getElementById('sessionValidUntilTag');
+    if (validTag) {
+      if (validVal) {
+        validTag.textContent = `Valid Until: ${validVal}`;
+        validTag.classList.remove('hidden');
+      } else {
+        validTag.textContent = '';
+        validTag.classList.add('hidden');
+      }
+    }
+
+    const sessionEl = document.getElementById('sessionInput');
+    if (sessionEl) {
+      const parts = [];
+      if (enrolledVal) parts.push(`Enrolled: ${enrolledVal}`);
+      if (validVal) parts.push(`Valid Until: ${validVal}`);
+      sessionEl.value = parts.join(' • ');
+      sessionEl.classList.toggle('is-autofilled', parts.length > 0);
+    }
+  }
+
+  /**
+   * Returns the avatar preview <img> element if present.
+   * @returns {HTMLImageElement|null}
+   */
+  function getAvatarPreviewElement() {
+    if (typeof document === 'undefined') return null;
+    return document.getElementById('userAvatarPreview') || document.getElementById('regAvatarPreview');
   }
 
   /**
    * Clears all OCR-populated registration inputs and resets avatar preview.
    */
   function clearOcrFormFields() {
+    lastScannedData = null;
+    if (typeof document === 'undefined') return;
+
     const fieldIds = [
+      'studentNameInput',
       'regFullName',
       'regName',
+      'studentIdInput',
       'regStudentId',
+      'programInput',
       'regProgram',
       'regDepartment',
+      'bloodGroupInput',
       'regBloodGroup',
       'regSemesterEnrolled',
       'regValidUntil',
+      'sessionInput',
       'regEmail'
     ];
 
@@ -423,16 +522,28 @@
       const el = document.getElementById(id);
       if (!el) return;
       el.value = '';
-      if (el.dataset.readonlyOnScan === 'true') {
+      if (isScanLockableField(id, el)) {
         el.readOnly = false;
+        if (typeof el.removeAttribute === 'function') {
+          el.removeAttribute('readonly');
+        }
       }
-      el.classList.remove('is-autofilled', 'input-flash');
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+      if (el.classList && typeof el.classList.remove === 'function') {
+        el.classList.remove('is-autofilled', 'input-flash');
+      }
+      if (typeof el.dispatchEvent === 'function' && typeof Event === 'function') {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
     });
 
-    const avatarPreview = document.getElementById('regAvatarPreview');
+    const avatarPreview = getAvatarPreviewElement();
     if (avatarPreview && defaultAvatarSrc) {
       avatarPreview.src = defaultAvatarSrc;
+    }
+
+    const lockTag = document.getElementById('studentIdLockTag');
+    if (lockTag) {
+      lockTag.textContent = defaultStudentIdLockText || DEFAULT_STUDENT_ID_LOCK_TEXT;
     }
 
     const autoFillBadge = document.getElementById('autoFillStatusBadge');
@@ -440,6 +551,8 @@
       autoFillBadge.innerHTML =
         '<i class="fa-solid fa-sparkles text-[10px]"></i><span>Auto-Fill Ready</span>';
     }
+
+    syncRegistrationBadges();
   }
 
   /**
@@ -471,6 +584,8 @@
    * @param {string} [statusText='']
    */
   function updateProgressUI(isVisible, percent = 0, statusText = '') {
+    if (typeof document === 'undefined') return;
+
     const indicator = document.getElementById('ocrLoadingIndicator');
     const bar = document.getElementById('ocrProgressBar');
     const textEl = document.getElementById('ocrLoadingStatusText');
@@ -613,23 +728,41 @@
       // 2. Dynamic Regex Extraction from Real Card Text
       const parsed = parseNubCardText(text);
 
-      // 3. Canvas Top-Right Portrait Cropping
+      // 3. Canvas Top-Right Portrait Cropping -> set as userAvatarPreview
       const avatarDataUrl = cropAvatarFromCanvas(sourceCanvas);
-      const regAvatarPreview = document.getElementById('regAvatarPreview');
-      if (regAvatarPreview && avatarDataUrl) {
-        regAvatarPreview.src = avatarDataUrl;
+      const avatarPreview = getAvatarPreviewElement();
+      if (avatarPreview && avatarDataUrl) {
+        avatarPreview.src = avatarDataUrl;
       }
 
       // 4. Populate UI Dynamically ONLY with extracted values
+      populateInputField('studentNameInput', parsed.fullName);
       populateInputField('regFullName', parsed.fullName);
       populateInputField('regName', parsed.fullName);
+      populateInputField('studentIdInput', parsed.studentId, true);
       populateInputField('regStudentId', parsed.studentId, true);
+      populateInputField('programInput', parsed.program);
       populateInputField('regProgram', parsed.program);
       populateInputField('regDepartment', parsed.program);
+      populateInputField('bloodGroupInput', parsed.bloodGroup);
       populateInputField('regBloodGroup', parsed.bloodGroup);
       populateInputField('regSemesterEnrolled', parsed.semesterEnrolled);
       populateInputField('regValidUntil', parsed.validUntil);
+      populateInputField('sessionInput', parsed.session);
       populateInputField('regEmail', parsed.studentId ? `${parsed.studentId}@nub.ac.bd` : '');
+
+      const lockTag = document.getElementById('studentIdLockTag');
+      if (lockTag) {
+        const currentTagText = lockTag.textContent ? lockTag.textContent.trim() : '';
+        if (currentTagText && currentTagText !== '🔒 Locked via ID Scan') {
+          defaultStudentIdLockText = currentTagText;
+        }
+        lockTag.textContent = parsed.studentId
+          ? '🔒 Locked via ID Scan'
+          : defaultStudentIdLockText || DEFAULT_STUDENT_ID_LOCK_TEXT;
+      }
+
+      syncRegistrationBadges();
 
       const autoFillBadge = document.getElementById('autoFillStatusBadge');
       if (autoFillBadge) {
@@ -658,6 +791,7 @@
         bloodGroup: parsed.bloodGroup,
         semesterEnrolled: parsed.semesterEnrolled,
         validUntil: parsed.validUntil,
+        session: parsed.session,
         program: parsed.program,
         email: parsed.studentId ? `${parsed.studentId}@nub.ac.bd` : '',
         avatarDataUrl,
@@ -665,6 +799,7 @@
         rawText: text
       };
 
+      lastScannedData = extractedData;
       global.dispatchEvent(new CustomEvent('idCardScanned', { detail: extractedData }));
       return extractedData;
     } catch (err) {
@@ -702,10 +837,43 @@
   function initOcrScanner() {
     if (typeof document === 'undefined') return;
 
-    const regAvatarPreview = document.getElementById('regAvatarPreview');
-    if (regAvatarPreview && !defaultAvatarSrc) {
-      defaultAvatarSrc = regAvatarPreview.getAttribute('src') || '';
+    const avatarPreview = getAvatarPreviewElement();
+    if (avatarPreview && !defaultAvatarSrc) {
+      defaultAvatarSrc = avatarPreview.getAttribute('src') || '';
     }
+
+    const lockTag = document.getElementById('studentIdLockTag');
+    if (lockTag && lockTag.textContent) {
+      const initialLockText = lockTag.textContent.trim();
+      if (initialLockText && initialLockText !== '🔒 Locked via ID Scan') {
+        defaultStudentIdLockText = initialLockText;
+      }
+    }
+
+    const avatarInput = document.getElementById('regAvatarInput');
+    if (avatarInput && !avatarInput.dataset.ocrBound) {
+      avatarInput.dataset.ocrBound = 'true';
+      avatarInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !file.type || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          const targetPreview = getAvatarPreviewElement();
+          if (targetPreview && evt.target?.result) {
+            targetPreview.src = evt.target.result;
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    ['bloodGroupInput', 'regBloodGroup', 'regSemesterEnrolled', 'regValidUntil'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.dataset.syncBound) {
+        el.dataset.syncBound = 'true';
+        el.addEventListener('input', syncRegistrationBadges);
+      }
+    });
 
     const fileInputs = getIdCardFileInputs();
     const primaryFileInput = fileInputs[0] || null;
@@ -800,6 +968,9 @@
     parseNubCardText,
     cropAvatarFromCanvas,
     clearOcrFormFields,
+    resetUploadedCardPreview,
+    syncRegistrationBadges,
+    getLastScannedData: () => lastScannedData,
     scanIdCardFile,
     handleIdCardUpload,
     initOcrScanner
