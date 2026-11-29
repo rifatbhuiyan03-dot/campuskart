@@ -79,19 +79,25 @@
   }
 
   /**
-   * Accurate Face Cropping from NUB ID Card:
-   * On Northern University Bangladesh ID cards, the circular logo is at the top-left,
-   * and the student's portrait photo is at the top-right (directly above the student's name and blood group).
+   * Accurate Face Cropping for NUB ID Card:
+   * In Northern University Bangladesh student ID cards:
+   * - The circular NUB logo is on the TOP-LEFT.
+   * - The student's photo (portrait) is strictly on the TOP-RIGHT side (above the Full Name and Blood Group).
+   * Targets ONLY the student photo box (Right side, upper portion):
+   *   sx = nw * 0.52 (starts after 52% width to completely avoid the left logo)
+   *   sy = nh * 0.05 (5% down from top)
+   *   sw = nw * 0.44 (44% width)
+   *   sh = nh * 0.40 (40% height, ends right above student name text)
    * @param {HTMLImageElement} imageElement
    * @returns {string} Base64 JPEG data URL
    */
-  function cropStudentPortrait(imageElement) {
+  function cropStudentPhoto(imageElement) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
 
-    // Standard 3:4 portrait avatar
+    // Final square/rounded profile avatar size
     canvas.width = 300;
-    canvas.height = 360;
+    canvas.height = 300;
 
     // Fill white background before drawing
     ctx.fillStyle = '#ffffff';
@@ -100,15 +106,17 @@
     const nw = imageElement.naturalWidth || imageElement.width;
     const nh = imageElement.naturalHeight || imageElement.height;
 
-    // Target the upper-right quadrant containing student's headshot:
-    const sx = nw * 0.44;  // Start horizontally after the center
-    const sy = nh * 0.04;  // Near the top edge
-    const sw = nw * 0.52;  // Cover the right photo area
-    const sh = nh * 0.42;  // Stop before name/blood group text
+    // Target ONLY the student photo box (Right side, upper portion):
+    const sx = nw * 0.52; // Start after 52% width to completely avoid the left logo
+    const sy = nh * 0.05; // 5% down from top
+    const sw = nw * 0.44; // 44% width (the photo width)
+    const sh = nh * 0.40; // 40% height (ends right above the student name text)
 
     ctx.drawImage(imageElement, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', 0.95);
   }
+
+  const cropStudentPortrait = cropStudentPhoto;
 
   /**
    * Loads an image file onto an HTML Image element to retrieve natural dimensions.
@@ -484,14 +492,14 @@
       // Email: auto-fill `${studentId}@nub.ac.bd` into #regEmail
       const email = `${studentId}@nub.ac.bd`;
 
-      // Execute cropStudentPortrait(imageElement) and update #regAvatarPreview.src. Show #regAvatarBadge.
-      const croppedAvatarBase64 = cropStudentPortrait(img);
+      // Accurate photo cropping targeting only the student photo box (top-right portion)
+      const realAvatar = cropStudentPhoto(img);
 
       const regAvatarPreview = document.getElementById('regAvatarPreview');
       const regAvatarBadge = document.getElementById('regAvatarBadge') || document.getElementById('regAvatarCheckBadge');
 
       if (regAvatarPreview) {
-        regAvatarPreview.src = croppedAvatarBase64;
+        regAvatarPreview.src = realAvatar;
       }
       if (regAvatarBadge) {
         regAvatarBadge.classList.remove('hidden');
@@ -523,8 +531,8 @@
 
       // Lock registration step as verified
       window.isFrontCardVerified = true;
-      window.extractedAvatarDataUrl = croppedAvatarBase64;
-      window.uploadedIdFront = croppedAvatarBase64;
+      window.extractedAvatarDataUrl = realAvatar;
+      window.uploadedIdFront = realAvatar;
 
       // Set window.currentRegistrationData.avatarUrl to this cropped base64 string so Supabase user profile saves this exact photo
       window.currentRegistrationData = {
@@ -535,8 +543,8 @@
         semesterEnrolled: semester,
         validUntil: validUntil,
         email: email,
-        avatarUrl: croppedAvatarBase64,
-        avatar_url: croppedAvatarBase64,
+        avatarUrl: realAvatar,
+        avatar_url: realAvatar,
         rawText: raw
       };
 
@@ -624,6 +632,7 @@
   }
 
   const api = {
+    cropStudentPhoto,
     cropStudentPortrait,
     scanIdCardFile,
     extractFullName,

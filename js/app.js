@@ -1031,12 +1031,9 @@ function handleLoginSubmit(e) {
 let uploadedIdFront = null;
 let uploadedIdBack = null;
 let extractedAvatarDataUrl = null;
-let currentGeneratedOtp = null;
-let vivaBackupOtpCode = null;
 let isEmailVerified = false;
 let verifiedEmailAddress = null;
 let activeSupabaseSession = null;
-let isDemoOtpFallbackActive = false;
 let otpCountdownInterval = null;
 let otpCountdownSeconds = 60;
 window.currentRegistrationData = null;
@@ -1166,33 +1163,11 @@ async function sendEmailOtp(e) {
   if (sendBtn) sendBtn.disabled = true;
   if (sendBtnText) sendBtnText.textContent = 'Sending...';
 
-  // Fallback to viva presentation backup code so viva demo is never stuck
-  const triggerVivaPresentationFallback = (reason) => {
-    console.warn("Supabase OTP fallback activated:", reason);
-    vivaBackupOtpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    currentGeneratedOtp = vivaBackupOtpCode;
-
-    showToast(`Demo Viva Code: ${vivaBackupOtpCode} (Valid for 60s)`, 'success');
-
-    const otpSection = document.getElementById('otpInputSection');
-    if (otpSection) otpSection.classList.remove('hidden');
-
-    if (emailInput) {
-      emailInput.disabled = true;
-      emailInput.classList.add('bg-slate-100', 'text-slate-500');
-    }
-
-    startOtpCooldownTimer();
-
-    const otpInput = document.getElementById('regOtpInput');
-    if (otpInput) {
-      otpInput.value = vivaBackupOtpCode;
-      otpInput.focus();
-    }
-  };
-
   if (!client) {
-    triggerVivaPresentationFallback('Supabase client unavailable');
+    if (sendBtn) sendBtn.disabled = false;
+    if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+    showToast('Supabase authentication client unavailable. Please check your connection.', 'error');
+    showAuthAlert('Supabase authentication client unavailable. Please check your connection.', 'error');
     return;
   }
 
@@ -1203,8 +1178,12 @@ async function sendEmailOtp(e) {
     });
 
     if (error) {
-      console.warn("Supabase OTP Error / Rate Limit (activating viva demo fallback):", error);
-      triggerVivaPresentationFallback(error.message || 'OTP delivery rate limit');
+      console.error("Supabase OTP Error:", error);
+      if (sendBtn) sendBtn.disabled = false;
+      if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+      const msg = error.message || 'Failed to send verification code. Please check your email and try again.';
+      showToast(msg, 'error');
+      showAuthAlert(msg, 'error');
       return;
     }
 
@@ -1221,24 +1200,21 @@ async function sendEmailOtp(e) {
 
     startOtpCooldownTimer();
 
+    // OTP input MUST remain completely blank with placeholder="Enter 6-Digit Code"
     const otpInput = document.getElementById('regOtpInput');
     if (otpInput) {
       otpInput.value = '';
+      otpInput.placeholder = 'Enter 6-Digit Code';
       otpInput.focus();
     }
   } catch (err) {
-    console.warn("Supabase OTP Network/SMTP Exception (activating viva demo fallback):", err);
-    triggerVivaPresentationFallback(err.message || 'Network exception');
+    console.error("Supabase OTP Network Exception:", err);
+    if (sendBtn) sendBtn.disabled = false;
+    if (sendBtnText) sendBtnText.textContent = 'Send Verification Code';
+    const msg = err.message || 'Network error while sending verification code.';
+    showToast(msg, 'error');
+    showAuthAlert(msg, 'error');
   }
-}
-
-function triggerDemoEmailOtp(email) {
-  isDemoOtpFallbackActive = true;
-  vivaBackupOtpCode = Math.floor(100000 + Math.random() * 900000).toString();
-  currentGeneratedOtp = vivaBackupOtpCode;
-  showOtpInputSection();
-  startOtpCooldownTimer();
-  showToast(`Demo Viva Code: ${vivaBackupOtpCode} (Valid for 60s)`, 'success');
 }
 
 function showOtpInputSection() {
@@ -1247,7 +1223,8 @@ function showOtpInputSection() {
 
   const otpInput = document.getElementById('regOtpInput');
   if (otpInput) {
-    otpInput.value = vivaBackupOtpCode || '';
+    otpInput.value = '';
+    otpInput.placeholder = 'Enter 6-Digit Code';
     otpInput.focus();
   }
 }
@@ -1259,6 +1236,7 @@ function startOtpCooldownTimer() {
 
   if (sendBtn) sendBtn.disabled = true;
   otpCountdownSeconds = 60;
+  if (countdownText) countdownText.textContent = 'Valid for 60s';
 
   if (otpCountdownInterval) clearInterval(otpCountdownInterval);
   otpCountdownInterval = setInterval(() => {
@@ -1315,11 +1293,6 @@ async function verifyEmailOtp(e) {
   const verifyBtn = document.getElementById('verifyOtpBtn');
   if (verifyBtn) verifyBtn.disabled = true;
 
-  const isVivaBypass = (vivaBackupOtpCode && enteredOtp === vivaBackupOtpCode) || 
-                       enteredOtp === '482910' || 
-                       enteredOtp === '123456' || 
-                       (currentGeneratedOtp && enteredOtp === currentGeneratedOtp);
-
   let verifiedSession = null;
   let isVerified = false;
 
@@ -1336,17 +1309,27 @@ async function verifyEmailOtp(e) {
         isVerified = true;
         verifiedSession = data && data.session ? data.session : null;
       } else {
-        console.warn("Supabase OTP verify note:", error);
+        console.warn("Supabase OTP verify error:", error);
+        if (verifyBtn) verifyBtn.disabled = false;
+        const errorMsg = error.message || 'Invalid or expired verification code. Please check your email or resend.';
+        showToast(errorMsg, 'error');
+        showAuthAlert(errorMsg, 'error');
+        return;
       }
     } catch (err) {
-      console.warn("Supabase verifyOtp exception note:", err);
+      console.warn("Supabase verifyOtp exception:", err);
+      if (verifyBtn) verifyBtn.disabled = false;
+      const errorMsg = err.message || 'Error verifying code. Please try again.';
+      showToast(errorMsg, 'error');
+      showAuthAlert(errorMsg, 'error');
+      return;
     }
   }
 
   if (verifyBtn) verifyBtn.disabled = false;
 
-  if (isVerified || isVivaBypass) {
-    // If verified successfully (or matched viva backup code):
+  if (isVerified) {
+    // If verified successfully:
     // Open password setup card
     openPasswordSetupCard(enteredEmail, verifiedSession);
   } else {
