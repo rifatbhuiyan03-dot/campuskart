@@ -9,8 +9,8 @@
 // ============================================================================
 // You can enter your Supabase Project URL and public anon key below, OR configure
 // them dynamically at runtime via the "Cloud DB" settings button in the navbar.
-const DEFAULT_SUPABASE_URL = ""; // e.g. "https://xyzcompany.supabase.co"
-const DEFAULT_SUPABASE_ANON_KEY = ""; // e.g. "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+const DEFAULT_SUPABASE_URL = "https://bzohyzjlbvzayuldbobc.supabase.co"; // e.g. "https://xyzcompany.supabase.co"
+const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_L3LSivi71Y7pkjd6YAOqHw_U40O9r8X"; // e.g. "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
 
 const STORAGE_SUPABASE_URL_KEY = 'campuskart_supabase_url';
 const STORAGE_SUPABASE_ANON_KEY = 'campuskart_supabase_anon_key';
@@ -79,6 +79,7 @@ function initSupabaseClient() {
           autoRefreshToken: false
         }
       });
+      window.supabaseClient = supabaseClient;
       supabaseBackendState.isConfigured = true;
       console.log('✅ Supabase client initialized with cloud URL:', url);
       return supabaseClient;
@@ -501,6 +502,8 @@ const SupabaseService = {
 
 // Initialize on script load
 if (typeof window !== 'undefined') {
+  window.DEFAULT_SUPABASE_URL = DEFAULT_SUPABASE_URL;
+  window.DEFAULT_SUPABASE_ANON_KEY = DEFAULT_SUPABASE_ANON_KEY;
   window.SupabaseService = SupabaseService;
   window.initSupabaseClient = initSupabaseClient;
   window.isSupabaseConfigured = isSupabaseConfigured;
@@ -511,5 +514,6 @@ if (typeof window !== 'undefined') {
   // Try initializing if library already loaded
   if (typeof window.supabase !== 'undefined') {
     initSupabaseClient();
+    window.supabaseClient = supabaseClient;
   }
 }

@@ -11,40 +11,51 @@
 // ============================================================================
 // SUPABASE CLIENT CONFIGURATION & CLOUD PERSISTENCE
 // ============================================================================
-// Central Supabase configuration (fill credentials to enable real-time PostgreSQL persistence)
-const SUPABASE_URL = ""; // e.g. "https://your-project.supabase.co"
-const SUPABASE_ANON_KEY = ""; // e.g. "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+// Direct Supabase credentials (from js/supabase-config.js or fallback defaults)
+// Supabase credentials fallback references
+const SUPABASE_URL = (typeof window !== 'undefined' && window.DEFAULT_SUPABASE_URL) 
+  ? window.DEFAULT_SUPABASE_URL 
+  : "https://bzohyzjlbvzayuldbobc.supabase.co";
+
+const SUPABASE_ANON_KEY = (typeof window !== 'undefined' && window.DEFAULT_SUPABASE_ANON_KEY) 
+  ? window.DEFAULT_SUPABASE_ANON_KEY 
+  : "sb_publishable_L3LSivi71Y7pkjd6YAOqHw_U40O9r8X";
 
 let supabaseClientInstance = null;
 let isSupabaseActive = false;
 
 /**
- * Initializes the Supabase client safely with graceful fallback to localStorage.
- * If credentials are not filled or invalid, it runs without throwing any runtime errors.
+ * Initializes the Supabase client safely with direct configuration.
+ * Uses window.supabaseClient or creates client with DEFAULT_SUPABASE_URL & DEFAULT_SUPABASE_ANON_KEY.
  */
 function initSupabase() {
   try {
-    const hasValidUrl = typeof SUPABASE_URL === 'string' && 
-                        SUPABASE_URL.trim().startsWith('https://') && 
-                        SUPABASE_URL.trim().includes('.supabase.co');
-    const hasValidKey = typeof SUPABASE_ANON_KEY === 'string' && 
-                        SUPABASE_ANON_KEY.trim().length > 20;
+    if (typeof window !== 'undefined' && window.supabaseClient) {
+      supabaseClientInstance = window.supabaseClient;
+      isSupabaseActive = true;
+      console.log('✅ Supabase PostgreSQL connected via window.supabaseClient.');
+      return supabaseClientInstance;
+    }
 
     const sbLib = (typeof window !== 'undefined' && window.supabase) ? window.supabase : null;
 
-    if (sbLib && typeof sbLib.createClient === 'function' && hasValidUrl && hasValidKey) {
-      supabaseClientInstance = sbLib.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim(), {
+    if (sbLib && typeof sbLib.createClient === 'function') {
+      supabaseClientInstance = sbLib.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, {
         auth: {
-          persistSession: false,
-          autoRefreshToken: false
+          persistSession: true,
+          autoRefreshToken: true
         }
       });
+      if (typeof window !== 'undefined') {
+        window.supabaseClient = supabaseClientInstance;
+      }
       isSupabaseActive = true;
       console.log('✅ Supabase PostgreSQL connected via central app.js configuration.');
+      return supabaseClientInstance;
     } else {
       supabaseClientInstance = null;
       isSupabaseActive = false;
-      console.log('⚡ Supabase credentials not configured. Gracefully operating with localStorage persistence.');
+      console.log('⚡ Supabase library not loaded. Operating with localStorage persistence.');
     }
   } catch (err) {
     console.warn('⚠️ Supabase client initialization warning (falling back to localStorage):', err);
@@ -69,7 +80,7 @@ const DEFAULT_NUB_USERS = [
     studentId: "202110045",
     department: "Computer Science & Engineering (CSE)",
     password: "campus123",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+    avatar: "assets/MD Nayan Ahmmed.png",
     createdAt: "2026-01-10"
   },
   {
@@ -79,7 +90,7 @@ const DEFAULT_NUB_USERS = [
     studentId: "202220015",
     department: "Computer Science & Engineering (CSE)",
     password: "campus123",
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80",
+    avatar: "assets/Afia Afrin.png",
     createdAt: "2026-02-14"
   }
 ];
@@ -208,33 +219,85 @@ let currentUploadedImageDataUrl = null;
 
 // Initialize application on DOM loaded
 document.addEventListener('DOMContentLoaded', () => {
-  initSupabase();
-  loadAuthData();
-  loadData();
-  initUI();
-  setupImageUploadAndPreview();
-  bindDemoAndOfferEvents();
-  populateDropdowns();
-  bindEvents();
-  bindAuthEvents();
-  bindStateMachineEvents();
-  renderItems();
-  updateWishlistCount();
-  updateAuthUI();
-  updateNotificationBadges();
-  // Real-Time Live Clock & Date initialization
-  if (typeof updateCampusClock === 'function') {
-    try {
-      updateCampusClock();
-      setInterval(updateCampusClock, 1000);
-    } catch (e) {
-      console.warn('Campus clock initialization skipped:', e);
+  // 1. Core synchronous data initialization with immediate fallback to INITIAL_ITEMS
+  try {
+    loadAuthData();
+  } catch (e) {
+    console.warn('loadAuthData notice:', e);
+  }
+
+  try {
+    loadData();
+  } catch (e) {
+    console.warn('loadData notice (falling back to INITIAL_ITEMS):', e);
+    if (typeof INITIAL_ITEMS !== 'undefined' && Array.isArray(INITIAL_ITEMS)) {
+      items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
     }
   }
-  setInterval(updateBorrowedCountdowns, 1000);
 
-  // Initialize Featured Items Hero Carousel
-  initHeroCarousel();
+  // Ensure items is populated synchronously
+  if (!Array.isArray(items) || items.length === 0) {
+    if (typeof INITIAL_ITEMS !== 'undefined' && Array.isArray(INITIAL_ITEMS)) {
+      items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+    } else {
+      items = [];
+    }
+  }
+
+  // 2. Immediate synchronous rendering of items grid & hero carousel
+  try {
+    populateDropdowns();
+  } catch (e) {
+    console.warn('populateDropdowns notice:', e);
+  }
+
+  try {
+    renderItems();
+  } catch (e) {
+    console.error('Critical render error:', e);
+  }
+
+  try {
+    initHeroCarousel();
+  } catch (e) {
+    console.warn('initHeroCarousel notice:', e);
+  }
+
+  // 3. Safe live campus clock and countdown timers
+  try {
+    updateCampusClock();
+    setInterval(updateCampusClock, 1000);
+  } catch (e) {
+    console.warn('Safe campus clock initialization notice:', e);
+  }
+
+  try {
+    setInterval(updateBorrowedCountdowns, 1000);
+  } catch (e) {
+    console.warn('updateBorrowedCountdowns notice:', e);
+  }
+
+  // 4. UI and event binding
+  try {
+    initUI();
+    setupImageUploadAndPreview();
+    bindDemoAndOfferEvents();
+    bindEvents();
+    bindAuthEvents();
+    bindStateMachineEvents();
+    updateWishlistCount();
+    updateAuthUI();
+    updateNotificationBadges();
+  } catch (e) {
+    console.warn('UI setup notice:', e);
+  }
+
+  // 5. Supabase non-blocking background initialization (never blocks rendering)
+  try {
+    initSupabase();
+  } catch (e) {
+    console.warn('Supabase init notice:', e);
+  }
 });
 
 /**
@@ -255,21 +318,62 @@ function loadAuthData() {
     const savedUsers = localStorage.getItem(STORAGE_USERS_KEY);
     if (savedUsers) {
       registeredUsers = JSON.parse(savedUsers);
-      // Ensure Rifat and Ruma exist in registeredUsers pool
-      DEFAULT_NUB_USERS.forEach(defUser => {
-        if (!registeredUsers.some(u => u.studentId === defUser.studentId)) {
-          registeredUsers.push(defUser);
-        }
-      });
-      saveUsersToStorage();
     } else {
       registeredUsers = [...DEFAULT_NUB_USERS];
-      saveUsersToStorage();
     }
+
+    // Synchronize user pool with INITIAL_USERS and update avatars to assets/ paths
+    const userPool = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS)) ? INITIAL_USERS : DEFAULT_NUB_USERS;
+    userPool.forEach(u => {
+      const cleanAvatar = u.avatar && u.avatar.startsWith('Assets/') ? 'assets/' + u.avatar.slice(7) : (u.avatar || 'assets/MD Nayan Ahmmed.png');
+      const existing = registeredUsers.find(reg => reg.studentId === u.studentId || (reg.email && reg.email.toLowerCase() === u.email.toLowerCase()));
+      if (!existing) {
+        registeredUsers.push({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          studentId: u.studentId,
+          department: u.department,
+          password: u.password || 'campus123',
+          avatar: cleanAvatar,
+          createdAt: "2026-01-10"
+        });
+      } else {
+        const isDataAvatar = existing.avatar && existing.avatar.startsWith('data:');
+        const needsUpdate = !isDataAvatar && (!existing.avatar || 
+                            existing.avatar.includes('unsplash') || 
+                            existing.avatar.startsWith('Assets/'));
+        if (cleanAvatar && needsUpdate) {
+          existing.avatar = cleanAvatar;
+        }
+      }
+    });
+
+    // Ensure all registeredUsers have lowercase assets/
+    registeredUsers.forEach(reg => {
+      if (reg.avatar && reg.avatar.startsWith('Assets/')) {
+        reg.avatar = 'assets/' + reg.avatar.slice(7);
+      }
+    });
+    saveUsersToStorage();
 
     const savedSession = localStorage.getItem(STORAGE_AUTH_KEY);
     if (savedSession) {
       currentUser = JSON.parse(savedSession);
+      // Synchronize logged-in user avatar from registeredUsers pool
+      if (currentUser && currentUser.studentId) {
+        const found = registeredUsers.find(u => u.studentId === currentUser.studentId);
+        if (found && (found.avatar || found.avatar_url)) {
+          const av = found.avatar || found.avatar_url;
+          currentUser.avatar = av && av.startsWith('Assets/') ? 'assets/' + av.slice(7) : av;
+          currentUser.avatar_url = currentUser.avatar;
+          saveSessionToStorage(currentUser);
+        }
+      }
+      if (currentUser && currentUser.avatar && currentUser.avatar.startsWith('Assets/')) {
+        currentUser.avatar = 'assets/' + currentUser.avatar.slice(7);
+        saveSessionToStorage(currentUser);
+      }
     } else {
       currentUser = null;
     }
@@ -311,6 +415,34 @@ function getUserVerificationMetadata(user) {
     semester_enrolled: meta.semester_enrolled || user.semesterEnrolled || '',
     valid_until: meta.valid_until || user.validUntil || ''
   };
+function getStudentInitials(name) {
+  if (!name || typeof name !== 'string') return 'NUB';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'NB';
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function getStudentAvatarFallback(name) {
+  const initials = getStudentInitials(name);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dy=".3em" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="bold" font-size="36">${initials}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+function safeAvatarUrl(src, defaultName = 'Student') {
+  if (!src) return getStudentAvatarFallback(defaultName);
+  if (typeof src === 'string' && src.startsWith('data:')) return src;
+  try {
+    return encodeURI(src);
+  } catch (e) {
+    return src;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.getStudentInitials = getStudentInitials;
+  window.getStudentAvatarFallback = getStudentAvatarFallback;
+  window.safeAvatarUrl = safeAvatarUrl;
 }
 
 function updateAuthUI() {
@@ -319,26 +451,29 @@ function updateAuthUI() {
 
   if (navContainer) {
     if (currentUser) {
+      const initials = getStudentInitials(currentUser.name);
+      const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student');
       navContainer.innerHTML = `
         <div class="relative">
           <button type="button" 
                   id="userDropdownBtn" 
-                  class="flex items-center space-x-2 py-1 px-2 rounded-xl hover:bg-slate-100 transition border border-transparent hover:border-slate-200 group">
-            <div class="relative">
-              <img src="${currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}" 
+                  class="flex items-center space-x-1.5 sm:space-x-2 py-1 px-1.5 sm:px-2.5 rounded-xl hover:bg-slate-100 transition border border-slate-200/90 bg-white shadow-2xs group cursor-pointer"
+                  title="${currentUser.name} (${currentUser.studentId})">
+            <div class="relative w-8 h-8 rounded-full shrink-0 ring-2 ring-indigo-500 shadow-xs">
+              <img src="${userAvatarUrl}" 
                    alt="${currentUser.name}" 
-                   class="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500 shadow-xs" 
-                   onerror="this.src='https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'" />
+                   class="w-full h-full object-cover rounded-full" 
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
               <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
             </div>
-            <div class="text-left hidden xl:block">
+            <div class="text-left hidden sm:block">
               <div class="flex items-center gap-1">
-                <span class="text-xs font-bold text-slate-800 leading-none group-hover:text-indigo-600 transition-colors">${currentUser.name.split(' ')[0]}</span>
-                <i class="fa-solid fa-circle-check text-blue-600 text-[10px]" title="Verified @nub.ac.bd student"></i>
+                <span class="text-xs font-bold text-slate-800 leading-none group-hover:text-indigo-600 transition-colors">${currentUser.name}</span>
+                <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Verified NUB Student ✓"></i>
               </div>
               <span class="text-[10px] text-slate-500 font-mono">ID: ${currentUser.studentId}</span>
             </div>
-            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 group-hover:text-indigo-600 transition-colors hidden sm:inline-block"></i>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 group-hover:text-indigo-600 transition-colors"></i>
           </button>
 
           <!-- Dropdown Profile Menu -->
@@ -351,7 +486,7 @@ function updateAuthUI() {
               <p class="text-[11px] text-slate-500 truncate">${currentUser.email}</p>
               <div class="mt-1 flex items-center justify-between text-[10px] text-slate-600 font-medium">
                 <span>ID: <strong class="font-mono">${currentUser.studentId}</strong></span>
-                <span class="text-emerald-600 font-bold"><i class="fa-solid fa-shield text-[9px]"></i> Active Student</span>
+                <span class="text-emerald-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check text-[9px]"></i> Verified NUB Student ✓</span>
               </div>
               <p class="text-[10px] text-indigo-700 font-semibold mt-1 truncate">${currentUser.department || 'NUB Student'}</p>
               ${(() => {
@@ -365,16 +500,33 @@ function updateAuthUI() {
             </div>
 
             <div class="py-1">
+              <!-- My Profile -->
               <button type="button" 
-                      id="menuDashboardBtn" 
-                      class="w-full text-left px-4 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50 flex items-center justify-between transition">
-                <span class="flex items-center gap-2"><i class="fa-solid fa-id-badge text-xs"></i> Profile & Dashboard</span>
+                      id="menuProfileBtn" 
+                      class="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/70 flex items-center justify-between transition group cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                  <i class="fa-solid fa-id-badge text-indigo-500 text-xs group-hover:scale-110 transition-transform"></i>
+                  <span>My Profile</span>
+                </span>
+                <span class="text-[10px] text-slate-400 font-mono">${currentUser.studentId}</span>
+              </button>
+
+              <!-- My Transactions -->
+              <button type="button" 
+                      id="menuTransactionsBtn" 
+                      class="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/70 flex items-center justify-between transition group cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                  <i class="fa-solid fa-arrows-rotate text-indigo-500 text-xs group-hover:rotate-180 transition-transform"></i>
+                  <span>My Transactions</span>
+                </span>
                 <span id="menuRequestBadge" class="hidden bg-amber-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-bold">0</span>
               </button>
+
+              <!-- My Saved Items -->
               <button type="button" 
                       id="menuSavedItemsBtn" 
-                      class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2.5">
-                <i class="fa-solid fa-heart text-slate-400 text-xs"></i>
+                      class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-700 flex items-center gap-2.5 transition cursor-pointer">
+                <i class="fa-solid fa-heart text-rose-400 text-xs"></i>
                 <span>My Saved Items</span>
               </button>
             </div>
@@ -383,14 +535,14 @@ function updateAuthUI() {
               <button type="button" 
                       id="menuResetDemoBtn" 
                       onclick="resetDemoData()" 
-                      class="reset-demo-btn w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-orange-600 hover:bg-orange-50 flex items-center gap-2.5 transition"
+                      class="reset-demo-btn w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center gap-2.5 transition cursor-pointer"
                       title="Reset demo data to 10 factory default items">
                 <i class="fa-solid fa-arrows-rotate text-xs text-orange-500"></i>
                 <span>🔄 Reset Demo Data</span>
               </button>
               <button type="button" 
                       id="menuLogoutBtn" 
-                      class="w-full text-left px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition">
+                      class="w-full text-left px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition cursor-pointer">
                 <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
                 <span>Sign Out</span>
               </button>
@@ -409,6 +561,17 @@ function updateAuthUI() {
         });
       }
 
+      document.getElementById('menuProfileBtn')?.addEventListener('click', () => {
+        menu?.classList.add('hidden');
+        openDashboard('listings');
+      });
+
+      document.getElementById('menuTransactionsBtn')?.addEventListener('click', () => {
+        menu?.classList.add('hidden');
+        openDashboard('borrowed');
+      });
+
+      // Alias for backwards compatibility
       document.getElementById('menuDashboardBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
         openDashboard('listings');
@@ -429,17 +592,22 @@ function updateAuthUI() {
 
     } else {
       // Guest state: Show Login & Sign Up buttons on both desktop and mobile
+      // Guest state: Prominently display Login and Sign Up buttons
       navContainer.innerHTML = `
         <div class="flex items-center space-x-1 sm:space-x-1.5">
           <button type="button" 
                   id="navLoginBtn" 
                   class="px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/50 transition flex items-center gap-1 border border-slate-200 whitespace-nowrap shrink-0">
+                  onclick="openAuthModal('login')"
+                  class="px-2 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 bg-white border border-slate-200 transition flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer">
             <i class="fa-solid fa-arrow-right-to-bracket text-xs text-orange-500"></i>
             <span>Login</span>
           </button>
           <button type="button" 
                   id="navRegisterBtn" 
                   class="flex px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 sm:gap-1.5 active:scale-95 shadow-xs whitespace-nowrap shrink-0">
+                  onclick="openAuthModal('signup')"
+                  class="hidden sm:inline-flex px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 active:scale-95 shadow-xs cursor-pointer">
             <i class="fa-solid fa-user-plus text-xs text-orange-400"></i>
             <span>Sign Up</span>
           </button>
@@ -447,17 +615,24 @@ function updateAuthUI() {
       `;
 
       document.getElementById('navLoginBtn')?.addEventListener('click', () => openAuthModal('login'));
-      document.getElementById('navRegisterBtn')?.addEventListener('click', () => openAuthModal('register'));
+      document.getElementById('navRegisterBtn')?.addEventListener('click', () => openAuthModal('signup'));
     }
   }
 
   // Mobile Drawer Auth Container
   if (mobileContainer) {
     if (currentUser) {
+      const initials = getStudentInitials(currentUser.name);
+      const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student');
       mobileContainer.innerHTML = `
         <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
           <div class="flex items-center space-x-3 mb-2.5">
-            <img src="${currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'}" class="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500" alt="${currentUser.name}" />
+            <div class="relative w-10 h-10 rounded-full shrink-0 ring-2 ring-indigo-500">
+              <img src="${userAvatarUrl}" 
+                   alt="${currentUser.name}" 
+                   class="w-full h-full object-cover rounded-full" 
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
+            </div>
             <div>
               <div class="flex items-center gap-1">
                 <p class="text-xs font-bold text-slate-900">${currentUser.name}</p>
@@ -467,11 +642,14 @@ function updateAuthUI() {
               <p class="text-[10px] text-indigo-600 font-medium truncate">${currentUser.department || 'NUB Student'}</p>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2 mb-2">
-            <button type="button" onclick="openDashboard('listings')" class="py-1.5 px-2 bg-indigo-600 text-white rounded-xl text-xs font-bold text-center">
-              Dashboard
+          <div class="grid grid-cols-3 gap-1.5 mb-2">
+            <button type="button" onclick="openDashboard('listings')" class="py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] font-bold text-center">
+              Profile
             </button>
-            <button type="button" onclick="handleLogout()" class="py-1.5 px-2 bg-white border border-rose-200 text-rose-600 rounded-xl text-xs font-semibold text-center">
+            <button type="button" onclick="openDashboard('borrowed')" class="py-1.5 px-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-[11px] font-bold text-center">
+              Transactions
+            </button>
+            <button type="button" onclick="handleLogout()" class="py-1.5 px-2 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-[11px] font-semibold text-center">
               Sign Out
             </button>
           </div>
@@ -483,10 +661,10 @@ function updateAuthUI() {
           <p class="text-xs font-bold text-indigo-950 mb-0.5">Northern University Bangladesh</p>
           <p class="text-[11px] text-indigo-700 mb-2.5">Access verified marketplace with your @nub.ac.bd ID</p>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="openAuthModal('login')" class="py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-xl text-xs font-bold shadow-xs">
+            <button type="button" onclick="openAuthModal('login')" class="py-2 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl text-xs font-bold shadow-xs">
               Login
             </button>
-            <button type="button" onclick="openAuthModal('register')" class="py-1.5 bg-orange-600 text-white rounded-xl text-xs font-bold shadow-sm">
+            <button type="button" onclick="openAuthModal('signup')" class="py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm">
               Sign Up
             </button>
           </div>
@@ -521,6 +699,7 @@ function updateCampusClock() {
   try {
     const campusClockDisplay = document.getElementById('campusClockDisplay');
     const mobileClockDisplay = document.getElementById('mobileClockDisplay');
+    const navCampusClock = document.getElementById('navCampusClock');
     const navClockText = document.getElementById('navClockText');
     const navClockTime = document.getElementById('campusClockTime');
     const navClockDate = document.getElementById('campusClockDate');
@@ -541,6 +720,10 @@ function updateCampusClock() {
       !mobileClockTime &&
       !mobileClockDate
     ) {
+    // If no header or mobile clock element is found in the DOM, simply return or exit safely
+    if (!campusClockDisplay && !mobileClockDisplay && !navCampusClock && !navClockText && 
+        !navClockTime && !navClockDate && !topTickerClockTime && 
+        !topTickerClockDate && !mobileClockTime && !mobileClockDate) {
       return;
     }
 
@@ -558,6 +741,8 @@ function updateCampusClock() {
 
     // Date format: e.g. "20 Nov 2026"
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const dayName = days[now.getDay()];
     const dayNum = now.getDate();
     const monthName = months[now.getMonth()];
     const year = now.getFullYear();
@@ -572,10 +757,21 @@ function updateCampusClock() {
 
     if (navClockTime) navClockTime.textContent = timeString;
     if (navClockDate) navClockDate.textContent = dateShortString;
+    const dateFullString = `${dayName}, ${dayNum} ${monthName} ${year}`;
 
+    // Unified full clock string as requested: "11:15:30 PM • 20 Nov 2026"
+    const fullClockString = `${timeString} • ${dateShortString}`;
+
+    // Strict null-checked element updates to NEVER throw null reference or type errors
+    if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;
+    if (mobileClockDisplay) mobileClockDisplay.textContent = fullClockString;
+    if (navClockText) navClockText.textContent = fullClockString;
+    if (navClockTime) navClockTime.textContent = timeString;
+    if (navClockDate) navClockDate.textContent = dateShortString;
     if (topTickerClockTime) topTickerClockTime.textContent = timeString;
     if (topTickerClockDate) topTickerClockDate.textContent = dateShortString;
 
+    if (topTickerClockDate) topTickerClockDate.textContent = dateFullString;
     if (mobileClockTime) mobileClockTime.textContent = timeString;
     if (mobileClockDate) mobileClockDate.textContent = dateShortString;
   } catch (err) {
@@ -666,13 +862,18 @@ function openAuthModal(mode = 'login', noticeMessage = null) {
     }
   }
 
-  switchAuthTab(mode);
+  const activeTab = (mode === 'signup' || mode === 'register') ? 'register' : 'login';
+  switchAuthTab(activeTab);
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 }
 
 function closeAuthModal() {
   const modal = document.getElementById('authModal');
+  const passwordSetupCard = document.getElementById('passwordSetupCard');
+  const formRegister = document.getElementById('registerForm');
+  if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
+  if (formRegister) formRegister.classList.remove('hidden');
   if (modal) {
     modal.classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
@@ -684,23 +885,25 @@ function switchAuthTab(mode) {
   const tabRegister = document.getElementById('tabRegisterBtn');
   const formLogin = document.getElementById('loginForm');
   const formRegister = document.getElementById('registerForm');
+  const passwordSetupCard = document.getElementById('passwordSetupCard');
   const alertBox = document.getElementById('authAlert');
 
   if (alertBox) alertBox.classList.add('hidden');
+  if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
 
   if (mode === 'login') {
-    tabLogin?.classList.add('active', 'text-indigo-600');
-    tabLogin?.classList.remove('text-slate-500');
-    tabRegister?.classList.remove('active', 'text-indigo-600');
-    tabRegister?.classList.add('text-slate-500');
+    tabLogin?.classList.add('active', 'bg-white', 'text-indigo-600', 'shadow-xs');
+    tabLogin?.classList.remove('text-slate-500', 'hover:text-slate-700');
+    tabRegister?.classList.remove('active', 'bg-white', 'text-indigo-600', 'shadow-xs');
+    tabRegister?.classList.add('text-slate-500', 'hover:text-slate-700');
 
     formLogin?.classList.remove('hidden');
     formRegister?.classList.add('hidden');
   } else {
-    tabRegister?.classList.add('active', 'text-indigo-600');
-    tabRegister?.classList.remove('text-slate-500');
-    tabLogin?.classList.remove('active', 'text-indigo-600');
-    tabLogin?.classList.add('text-slate-500');
+    tabRegister?.classList.add('active', 'bg-white', 'text-indigo-600', 'shadow-xs');
+    tabRegister?.classList.remove('text-slate-500', 'hover:text-slate-700');
+    tabLogin?.classList.remove('active', 'bg-white', 'text-indigo-600', 'shadow-xs');
+    tabLogin?.classList.add('text-slate-500', 'hover:text-slate-700');
 
     formRegister?.classList.remove('hidden');
     formLogin?.classList.add('hidden');
@@ -727,6 +930,7 @@ function showAuthAlert(message, type = 'error') {
 
 function bindAuthEvents() {
   document.getElementById('closeAuthModal')?.addEventListener('click', closeAuthModal);
+  document.getElementById('closeAuthModalBtn')?.addEventListener('click', closeAuthModal);
   document.getElementById('tabLoginBtn')?.addEventListener('click', () => switchAuthTab('login'));
   document.getElementById('tabRegisterBtn')?.addEventListener('click', () => switchAuthTab('register'));
 
@@ -742,21 +946,27 @@ function bindAuthEvents() {
         regEmailInput.classList.remove('input-valid', 'input-invalid');
         if (emailMsg) {
           emailMsg.innerHTML = `<i class="fa-solid fa-circle-info text-[10px]"></i> Auto-filled as <strong>{id}@nub.ac.bd</strong> after scan; editable for personal OTP email.`;
+          emailMsg.innerHTML = '<i class="fa-solid fa-circle-info text-[10px]"></i> Enter your university <strong>@nub.ac.bd</strong> or personal email';
           emailMsg.className = 'text-[11px] mt-1 text-slate-500 flex items-center gap-1';
         }
         if (emailIcon) emailIcon.innerHTML = '';
         return;
       }
 
-      if (isValidNubEmail(val)) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (emailRegex.test(val)) {
         regEmailInput.classList.add('input-valid');
         regEmailInput.classList.remove('input-invalid');
+        const isNub = val.endsWith('@nub.ac.bd');
         if (emailMsg) {
           emailMsg.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid Northern University Bangladesh institutional email`;
+          emailMsg.innerHTML = isNub
+            ? '<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid Northern University Bangladesh student email domain'
+            : '<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid email for Supabase verification code';
           emailMsg.className = 'text-[11px] mt-1 text-emerald-600 font-semibold flex items-center gap-1';
         }
         if (emailIcon) {
-          emailIcon.innerHTML = `<i class="fa-solid fa-check text-emerald-500 text-sm"></i>`;
+          emailIcon.innerHTML = '<i class="fa-solid fa-check text-emerald-500 text-sm"></i>';
         }
       } else if (generalEmailOk) {
         regEmailInput.classList.add('input-valid');
@@ -773,10 +983,11 @@ function bindAuthEvents() {
         regEmailInput.classList.remove('input-valid');
         if (emailMsg) {
           emailMsg.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 text-[11px]"></i> Enter a valid <strong>@nub.ac.bd</strong> or personal email address`;
+          emailMsg.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-600 text-[11px]"></i> Please enter a valid email address (e.g. name@nub.ac.bd or name@gmail.com)';
           emailMsg.className = 'text-[11px] mt-1 text-rose-600 font-medium flex items-center gap-1';
         }
         if (emailIcon) {
-          emailIcon.innerHTML = `<i class="fa-solid fa-xmark text-rose-500 text-sm"></i>`;
+          emailIcon.innerHTML = '<i class="fa-solid fa-xmark text-rose-500 text-sm"></i>';
         }
       }
     });
@@ -794,6 +1005,21 @@ function bindAuthEvents() {
 
   document.getElementById('loginForm')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('registerForm')?.addEventListener('submit', handleRegisterSubmit);
+  document.getElementById('sendOtpBtn')?.addEventListener('click', sendEmailOtp);
+  document.getElementById('verifyOtpBtn')?.addEventListener('click', verifyEmailOtp);
+
+  // Post-OTP Password Setup Handlers
+  document.getElementById('togglePostOtpPassBtn')?.addEventListener('click', function() {
+    togglePasswordVisibility('postOtpPassword', this);
+  });
+  document.getElementById('togglePostOtpConfirmPassBtn')?.addEventListener('click', function() {
+    togglePasswordVisibility('postOtpConfirmPassword', this);
+  });
+  document.getElementById('savePasswordCompleteBtn')?.addEventListener('click', handlePasswordSetupSubmit);
+  document.getElementById('passwordSetupForm')?.addEventListener('submit', function(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    handlePasswordSetupSubmit();
+  });
 
   document.addEventListener('click', (e) => {
     const menu = document.getElementById('userDropdownMenu');
@@ -897,42 +1123,375 @@ async function handleRegisterSubmit(e) {
     showAuthAlert('Enter your @nub.ac.bd email (or a valid personal OTP email with a verified 11-digit NUB Student ID).', 'error');
     document.getElementById('regEmail')?.focus();
     return;
+/**
+ * =========================================================================
+ * SMART STUDENT ID CARD OCR & SUPABASE REAL EMAIL OTP REGISTRATION
+ * =========================================================================
+ */
+
+let uploadedIdFront = null;
+let uploadedIdBack = null;
+let extractedAvatarDataUrl = null;
+let isEmailVerified = false;
+let verifiedEmailAddress = null;
+let activeSupabaseSession = null;
+let otpCountdownInterval = null;
+let otpCountdownSeconds = 60;
+window.currentRegistrationData = null;
+
+// 1. Listen to Scanned ID Card Data
+window.addEventListener('idCardScanned', (e) => {
+  const student = e.detail || {};
+  const realAvatar = student.avatar_url || student.avatarUrl || extractedAvatarDataUrl || uploadedIdFront || '';
+  window.isFrontCardVerified = true;
+  // Automatically capture extracted data
+  window.currentRegistrationData = {
+    fullName: student.fullName || '',
+    studentId: student.studentId || '',
+    department: student.department || student.program || '',
+    bloodGroup: student.bloodGroup || '',
+    semesterEnrolled: student.semesterEnrolled || '',
+    validUntil: student.validUntil || '',
+    email: student.email || '',
+    avatar_url: realAvatar,
+    avatarUrl: realAvatar
+  };
+
+  // Auto-populate registration input fields from currentRegistrationData
+  const regName = document.getElementById('regName');
+  const regStudentId = document.getElementById('regStudentId');
+  const regDepartment = document.getElementById('regDepartment');
+  const regBloodGroup = document.getElementById('regBloodGroup');
+  const regSemesterEnrolled = document.getElementById('regSemesterEnrolled');
+  const regValidUntil = document.getElementById('regValidUntil');
+  const regEmail = document.getElementById('regEmail');
+  const ocrBadge = document.getElementById('ocrExtractedBadge');
+  const regAvatarPreview = document.getElementById('regAvatarPreview');
+  const regAvatarBadge = document.getElementById('regAvatarBadge') || document.getElementById('regAvatarCheckBadge');
+
+  if (regName && window.currentRegistrationData.fullName) {
+    regName.value = window.currentRegistrationData.fullName;
+  }
+  if (regStudentId && window.currentRegistrationData.studentId) {
+    regStudentId.value = window.currentRegistrationData.studentId;
+    regStudentId.readOnly = true;
+  }
+  if (regDepartment && window.currentRegistrationData.department) {
+    regDepartment.value = window.currentRegistrationData.department;
+  }
+  if (regBloodGroup && window.currentRegistrationData.bloodGroup) {
+    regBloodGroup.value = window.currentRegistrationData.bloodGroup;
+  }
+  if (regSemesterEnrolled && window.currentRegistrationData.semesterEnrolled) {
+    regSemesterEnrolled.value = window.currentRegistrationData.semesterEnrolled;
+  }
+  if (regValidUntil && window.currentRegistrationData.validUntil) {
+    regValidUntil.value = window.currentRegistrationData.validUntil;
+  }
+  if (regEmail && !regEmail.value) {
+    regEmail.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
+  }
+  if (ocrBadge && window.currentRegistrationData.studentId) {
+    ocrBadge.classList.remove('hidden');
   }
 
-  if (!name || !studentId || !password) {
-    showAuthAlert('Please complete all required fields.', 'error');
+  if (realAvatar) {
+    if (regAvatarPreview) {
+      regAvatarPreview.src = realAvatar;
+      regAvatarPreview.classList.remove('hidden');
+    }
+    if (regAvatarBadge) regAvatarBadge.classList.remove('hidden');
+  }
+});
+
+function getSupabaseClient() {
+  if (supabaseClientInstance) return supabaseClientInstance;
+  if (typeof window !== 'undefined' && window.supabaseClient) {
+    supabaseClientInstance = window.supabaseClient;
+    return supabaseClientInstance;
+  }
+  if (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function') {
+    supabaseClientInstance = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+    window.supabaseClient = supabaseClientInstance;
+    return supabaseClientInstance;
+  }
+  return null;
+}
+
+function handleIdCardUpload(input, side = 'front') {
+  if (!input || !input.files || !input.files[0]) return;
+  const file = input.files[0];
+
+  if (window.NubOcrScanner && typeof window.NubOcrScanner.scanIdCardFile === 'function') {
+    window.NubOcrScanner.scanIdCardFile(file);
+  }
+}
+
+// 2. Real Supabase OTP & Registration Flow
+async function sendEmailOtp(e) {
+  if (e && typeof e.preventDefault === 'function') {
+    e.preventDefault();
+  }
+
+  const emailInput = document.getElementById('regEmail');
+  const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
+
+  // Validate that an authentic NUB card has been scanned and currentRegistrationData exists
+  if (!window.isFrontCardVerified || !window.currentRegistrationData || !window.currentRegistrationData.studentId) {
+    showToast('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'warning');
+    showAuthAlert('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'error');
     return;
   }
 
-  if (studentId.length < 5) {
-    showAuthAlert('Please enter a valid official Northern University Bangladesh Student ID.', 'error');
+  if (!enteredEmail) {
+    showAuthAlert('Please enter your university or personal email to receive OTP.', 'error');
+    if (emailInput) emailInput.focus();
     return;
   }
 
-  if (password.length < 6) {
-    showAuthAlert('Password must be at least 6 characters.', 'error');
+  const client = (typeof window !== 'undefined' && window.supabaseClient)
+    ? window.supabaseClient
+    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
+        ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
+        : null);
+
+  if (typeof window !== 'undefined' && client && !window.supabaseClient) {
+    window.supabaseClient = client;
+  }
+
+  const sendBtn = document.getElementById('sendOtpBtn');
+  const sendBtnText = document.getElementById('sendOtpBtnText');
+  const resendBtn = document.getElementById('resendCodeBtn');
+  if (sendBtn) sendBtn.disabled = true;
+  if (sendBtnText) sendBtnText.textContent = 'Sending...';
+  if (resendBtn) resendBtn.disabled = true;
+
+  if (!client) {
+    if (sendBtn) sendBtn.disabled = false;
+    if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+    if (resendBtn) resendBtn.disabled = false;
+    showToast('Supabase authentication client unavailable. Please check your connection.', 'error');
+    showAuthAlert('Supabase authentication client unavailable. Please check your connection.', 'error');
     return;
   }
 
-  if (password !== confirmPassword) {
-    showAuthAlert('Passwords do not match. Please re-enter carefully.', 'error');
+  try {
+    const { data, error } = await client.auth.signInWithOtp({
+      email: enteredEmail,
+      options: { shouldCreateUser: true }
+    });
+
+    if (error) {
+      console.error("Supabase OTP Error:", error);
+      if (sendBtn) sendBtn.disabled = false;
+      if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+      if (resendBtn) resendBtn.disabled = false;
+      const msg = error.message || 'Failed to send verification code. Please check your email and try again.';
+      showToast(msg, 'error');
+      showAuthAlert(msg, 'error');
+      return;
+    }
+
+    // Success response from Supabase
+    showToast("Verification code sent to your email! Please check your inbox/spam.", "success");
+
+    const otpSection = document.getElementById('otpInputSection');
+    if (otpSection) otpSection.classList.remove('hidden');
+
+    if (sendBtn) sendBtn.disabled = false;
+    if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+    if (resendBtn) resendBtn.disabled = false;
+
+    // Supabase email OTPs are naturally valid for 1 hour by default.
+    // Keep the input unlocked and active until the user clicks "Verify Code".
+    const otpInput = document.getElementById('regOtpInput');
+    if (otpInput) {
+      otpInput.disabled = false;
+      otpInput.readOnly = false;
+      otpInput.value = '';
+      otpInput.placeholder = 'Enter 6-Digit Code';
+      otpInput.focus();
+    }
+  } catch (err) {
+    console.error("Supabase OTP Network Exception:", err);
+    if (sendBtn) sendBtn.disabled = false;
+    if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+    if (resendBtn) resendBtn.disabled = false;
+    const msg = err.message || 'Network error while sending verification code.';
+    showToast(msg, 'error');
+    showAuthAlert(msg, 'error');
+  }
+}
+
+function showOtpInputSection() {
+  const otpSection = document.getElementById('otpInputSection');
+  if (otpSection) otpSection.classList.remove('hidden');
+
+  const otpInput = document.getElementById('regOtpInput');
+  if (otpInput) {
+    otpInput.disabled = false;
+    otpInput.readOnly = false;
+    otpInput.value = '';
+    otpInput.placeholder = 'Enter 6-Digit Code';
+    otpInput.focus();
+  }
+}
+
+function startOtpCooldownTimer() {
+  // No automatic countdown or expiry interval:
+  // Supabase email OTPs are naturally valid for 1 hour by default.
+  // The Resend Code buttons remain clean, static, and active without artificial locks.
+  if (otpCountdownInterval) {
+    clearInterval(otpCountdownInterval);
+    otpCountdownInterval = null;
+  }
+  const sendBtn = document.getElementById('sendOtpBtn');
+  const sendBtnText = document.getElementById('sendOtpBtnText');
+  const resendBtn = document.getElementById('resendCodeBtn');
+  if (sendBtn) sendBtn.disabled = false;
+  if (sendBtnText) sendBtnText.textContent = 'Resend Code';
+  if (resendBtn) resendBtn.disabled = false;
+}
+
+// 3. Complete Registration & Password Setup (Verify Code)
+async function verifyEmailOtp(e) {
+  if (e && typeof e.preventDefault === 'function') {
+    e.preventDefault();
+  }
+
+  const emailInput = document.getElementById('regEmail');
+  const otpInput = document.getElementById('regOtpInput');
+  const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
+  const enteredOtp = otpInput ? otpInput.value.trim().replace(/\s+/g, '') : '';
+
+  if (!enteredEmail) {
+    showAuthAlert('Please enter your email address.', 'error');
+    if (emailInput) emailInput.focus();
     return;
   }
 
-  if (!terms) {
-    showAuthAlert('Please confirm that you are an actively enrolled NUB student.', 'error');
+  if (!enteredOtp) {
+    showAuthAlert('Please enter the 6-digit verification code.', 'error');
+    if (otpInput) otpInput.focus();
     return;
   }
 
   const existingEmail = registeredUsers.find(u => u.email.toLowerCase() === email);
   if (existingEmail) {
     showAuthAlert('This email is already registered. Please sign in instead.', 'error');
+  const client = (typeof window !== 'undefined' && window.supabaseClient)
+    ? window.supabaseClient
+    : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
+        ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
+        : null);
+
+  const verifyBtn = document.getElementById('verifyOtpBtn');
+  if (verifyBtn) verifyBtn.disabled = true;
+
+  let verifiedSession = null;
+  let isVerified = false;
+
+  if (client) {
+    try {
+      // Call Supabase verifyOtp with type 'email'
+      const { data, error } = await client.auth.verifyOtp({
+        email: enteredEmail,
+        token: enteredOtp,
+        type: 'email'
+      });
+
+      if (!error) {
+        isVerified = true;
+        verifiedSession = data && data.session ? data.session : null;
+      } else {
+        console.warn("Supabase OTP verify error:", error);
+        if (verifyBtn) verifyBtn.disabled = false;
+        const errorMsg = error.message || 'Invalid or expired verification code. Please check your email or resend.';
+        showToast(errorMsg, 'error');
+        showAuthAlert(errorMsg, 'error');
+        return;
+      }
+    } catch (err) {
+      console.warn("Supabase verifyOtp exception:", err);
+      if (verifyBtn) verifyBtn.disabled = false;
+      const errorMsg = err.message || 'Error verifying code. Please try again.';
+      showToast(errorMsg, 'error');
+      showAuthAlert(errorMsg, 'error');
+      return;
+    }
+  }
+
+  if (verifyBtn) verifyBtn.disabled = false;
+
+  if (isVerified) {
+    // If verified successfully:
+    // Open password setup card
+    openPasswordSetupCard(enteredEmail, verifiedSession);
+  } else {
+    const errorMsg = 'Invalid or expired verification code. Please check your email or resend.';
+    showToast(errorMsg, 'error');
+    showAuthAlert(errorMsg, 'error');
+  }
+}
+
+function openPasswordSetupCard(email, session) {
+  isEmailVerified = true;
+  verifiedEmailAddress = email;
+  activeSupabaseSession = session;
+
+  if (otpCountdownInterval) {
+    clearInterval(otpCountdownInterval);
+    otpCountdownInterval = null;
+  }
+
+  // Hide #registerForm and show #passwordSetupCard inside #authModal
+  const registerForm = document.getElementById('registerForm');
+  const loginForm = document.getElementById('loginForm');
+  const passwordSetupCard = document.getElementById('passwordSetupCard');
+
+  if (registerForm) registerForm.classList.add('hidden');
+  if (loginForm) loginForm.classList.add('hidden');
+  if (passwordSetupCard) passwordSetupCard.classList.remove('hidden');
+
+  // Populate #pwdSetupStudentName with window.currentRegistrationData.fullName and #pwdSetupEmail with enteredEmail
+  const studentNameEl = document.getElementById('pwdSetupStudentName');
+  const studentEmailEl = document.getElementById('pwdSetupEmail');
+
+  const studentName = window.currentRegistrationData?.fullName || document.getElementById('regName')?.value.trim() || 'Student';
+  if (studentNameEl) studentNameEl.textContent = studentName;
+  if (studentEmailEl) studentEmailEl.textContent = email;
+
+  showToast('Email verified successfully! Please set your account password 🔑', 'success');
+
+  const pwdInput = document.getElementById('postOtpPassword');
+  if (pwdInput) {
+    pwdInput.value = '';
+    pwdInput.focus();
+  }
+  const confirmPwdInput = document.getElementById('postOtpConfirmPassword');
+  if (confirmPwdInput) confirmPwdInput.value = '';
+}
+
+// Handler for "Save & Complete Registration"
+async function handlePasswordSetupSubmit() {
+  const pwdInput = document.getElementById('postOtpPassword');
+  const confirmInput = document.getElementById('postOtpConfirmPassword');
+  const saveBtn = document.getElementById('savePasswordCompleteBtn');
+  const saveBtnText = document.getElementById('savePasswordBtnText');
+
+  const enteredPassword = pwdInput ? pwdInput.value : '';
+  const confirmPassword = confirmInput ? confirmInput.value : '';
+
+  // Validate password match (minimum 6 characters)
+  if (!enteredPassword || enteredPassword.length < 6) {
+    showToast('Password must be at least 6 characters long.', 'warning');
+    if (pwdInput) pwdInput.focus();
     return;
   }
 
-  const existingId = registeredUsers.find(u => u.studentId.toLowerCase() === studentId.toLowerCase());
-  if (existingId) {
-    showAuthAlert('An account with this Student ID is already registered.', 'error');
+  if (enteredPassword !== confirmPassword) {
+    showToast('Passwords do not match. Please re-enter.', 'error');
+    if (confirmInput) confirmInput.focus();
     return;
   }
 
@@ -979,14 +1538,180 @@ async function handleRegisterSubmit(e) {
     avatar: avatarUrl,
     user_metadata: userMetadata,
     createdAt: new Date().toISOString()
+  if (saveBtn) saveBtn.disabled = true;
+  if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';
+
+  const rawAvatar = (window.currentRegistrationData && (window.currentRegistrationData.avatar_url || window.currentRegistrationData.avatarUrl)) || extractedAvatarDataUrl || uploadedIdFront || '';
+
+  const registrationData = window.currentRegistrationData || {
+    fullName: document.getElementById('regName')?.value.trim() || 'Student',
+    studentId: document.getElementById('regStudentId')?.value.trim() || '',
+    department: document.getElementById('regDepartment')?.value.trim() || 'ECSE',
+    bloodGroup: document.getElementById('regBloodGroup')?.value.trim() || 'A+',
+    semester: document.getElementById('regSemesterEnrolled')?.value.trim() || 'Summer 2024',
+    semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || 'Summer 2024',
+    validUntil: document.getElementById('regValidUntil')?.value.trim() || 'Spring 2028',
+    email: verifiedEmailAddress || document.getElementById('regEmail')?.value.trim() || '',
+    avatarUrl: rawAvatar || null,
+    avatar_url: rawAvatar || null,
+    phone: document.getElementById('regPhone')?.value.trim() || null
   };
 
-  registeredUsers.push(newUser);
-  saveUsersToStorage();
+  if (!registrationData.semester && registrationData.semesterEnrolled) {
+    registrationData.semester = registrationData.semesterEnrolled;
+  }
+  if (!registrationData.email) {
+    registrationData.email = verifiedEmailAddress || document.getElementById('regEmail')?.value.trim() || '';
+  }
+  if (!registrationData.avatarUrl && rawAvatar) {
+    registrationData.avatarUrl = rawAvatar;
+  }
+  if (!registrationData.phone) {
+    registrationData.phone = document.getElementById('regPhone')?.value.trim() || null;
+  }
 
-  currentUser = { ...newUser };
+  const supabaseClient = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+
+  let user = (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user : null;
+
+  if (supabaseClient) {
+    try {
+      if (!user && supabaseClient.auth) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (sessionData && sessionData.session) {
+          activeSupabaseSession = sessionData.session;
+          user = sessionData.session.user;
+        }
+        if (!user) {
+          const { data: userData } = await supabaseClient.auth.getUser();
+          if (userData && userData.user) {
+            user = userData.user;
+          }
+        }
+      }
+
+      // Update auth user credentials (password & user_metadata)
+      const { data: updateData, error: updateError } = await supabaseClient.auth.updateUser({
+        password: enteredPassword,
+        data: {
+          full_name: registrationData.fullName,
+          student_id: registrationData.studentId,
+          department: registrationData.department || 'ECSE',
+          blood_group: registrationData.bloodGroup || 'A+',
+          semester: registrationData.semester || 'Summer 2024',
+          valid_until: registrationData.validUntil || 'Spring 2028',
+          avatar_url: registrationData.avatarUrl || null,
+          phone: registrationData.phone || null,
+          is_verified_nub: true
+        }
+      });
+
+      if (updateError) {
+        console.error("Supabase Save Error Details:", updateError.message, updateError.details, updateError.hint);
+        showToast(updateError.message, 'error');
+      } else if (updateData && updateData.user) {
+        user = updateData.user;
+      }
+    } catch (err) {
+      console.error("Supabase Save Error Details:", err.message, err.details, err.hint);
+      showToast(err.message || 'Error updating user credentials.', 'error');
+    }
+  }
+
+  // 1. Use Upsert Instead of Plain Insert for profiles table
+  if (supabaseClient && user && user.id) {
+    try {
+      const { data, error } = await supabaseClient
+        .from('profiles')
+        .upsert({
+          id: user.id,
+          full_name: registrationData.fullName,
+          student_id: registrationData.studentId,
+          email: registrationData.email,
+          department: registrationData.department || 'ECSE',
+          blood_group: registrationData.bloodGroup || 'A+',
+          semester: registrationData.semester || 'Summer 2024',
+          valid_until: registrationData.validUntil || 'Spring 2028',
+          avatar_url: registrationData.avatarUrl || null,
+          phone: registrationData.phone || null,
+          updated_at: new Date()
+        }, { onConflict: 'id' });
+
+      if (error) {
+        // 2. Catch and Surface Exact Error
+        console.error("Supabase Save Error Details:", error.message, error.details, error.hint);
+        showToast(error.message, 'error');
+      }
+    } catch (err) {
+      console.error("Supabase Save Error Details:", err.message, err.details, err.hint);
+      showToast(err.message || 'Database error saving user profile.', 'error');
+    }
+  }
+
+  // 3. Seamless Session Finalization
+  // Automatically log the user in, store their active session, close registration modal, and update navbar
+  const studentId = registrationData.studentId;
+  const name = registrationData.fullName;
+  const department = registrationData.department || 'ECSE';
+  const email = registrationData.email || verifiedEmailAddress || '';
+  const avatarPath = registrationData.avatarUrl || rawAvatar || '';
+  const phone = registrationData.phone || '+8801712345678';
+  const userId = (user && user.id) || (activeSupabaseSession && activeSupabaseSession.user && activeSupabaseSession.user.id) || ('nub-user-' + Date.now().toString().slice(-5));
+
+  let userIndex = registeredUsers.findIndex(u => 
+    (u.studentId && studentId && u.studentId.toLowerCase() === studentId.toLowerCase()) || 
+    (u.email && email && u.email.toLowerCase() === email.toLowerCase())
+  );
+
+  let newUser;
+  if (userIndex >= 0) {
+    registeredUsers[userIndex].name = name;
+    registeredUsers[userIndex].department = department;
+    registeredUsers[userIndex].phone = phone;
+    registeredUsers[userIndex].avatar = avatarPath;
+    registeredUsers[userIndex].avatar_url = avatarPath;
+    registeredUsers[userIndex].password = enteredPassword;
+    registeredUsers[userIndex].isEmailVerified = true;
+    registeredUsers[userIndex].isOcrVerified = true;
+    registeredUsers[userIndex].isVerifiedNub = true;
+    registeredUsers[userIndex].bloodGroup = registrationData.bloodGroup || 'A+';
+    registeredUsers[userIndex].semesterEnrolled = registrationData.semester || 'Summer 2024';
+    registeredUsers[userIndex].semester = registrationData.semester || 'Summer 2024';
+    registeredUsers[userIndex].validUntil = registrationData.validUntil || 'Spring 2028';
+    registeredUsers[userIndex].supabaseId = userId;
+    newUser = registeredUsers[userIndex];
+  } else {
+    newUser = {
+      id: userId,
+      name: name,
+      email: email,
+      studentId: studentId,
+      department: department,
+      bloodGroup: registrationData.bloodGroup || 'A+',
+      semesterEnrolled: registrationData.semester || 'Summer 2024',
+      semester: registrationData.semester || 'Summer 2024',
+      validUntil: registrationData.validUntil || 'Spring 2028',
+      phone: phone,
+      password: enteredPassword,
+      avatar: avatarPath,
+      avatar_url: avatarPath,
+      isEmailVerified: true,
+      isOcrVerified: true,
+      isVerifiedNub: true,
+      supabaseId: userId,
+      createdAt: new Date().toISOString()
+    };
+    registeredUsers.push(newUser);
+  }
+
+  saveUsersToStorage();
+  currentUser = Object.assign({}, newUser);
   saveSessionToStorage(currentUser);
 
+  if (saveBtn) saveBtn.disabled = false;
+  if (saveBtnText) saveBtnText.textContent = 'Save & Complete Registration';
+
+  // Update UI badge to "Verified NUB Student ✓" and update top header navbar to show name and cropped profile image
   updateAuthUI();
   e.target.reset();
   if (typeof window !== 'undefined' && window.NubOcrScanner) {
@@ -997,12 +1722,65 @@ async function handleRegisterSubmit(e) {
 
   showToast(`🎉 Registration successful! Welcome to CampusKart, ${name} (NUB ID ${studentId} verified)`, 'success');
 
+  // Reset forms and modal views
+  const regForm = document.getElementById('registerForm');
+  if (regForm) regForm.reset();
+  const pwdForm = document.getElementById('passwordSetupForm');
+  if (pwdForm) pwdForm.reset();
+
+  const pwdCard = document.getElementById('passwordSetupCard');
+  if (pwdCard) pwdCard.classList.add('hidden');
+  if (regForm) regForm.classList.remove('hidden');
+
+  isEmailVerified = false;
+  verifiedEmailAddress = null;
+  uploadedIdFront = null;
+  uploadedIdBack = null;
+  extractedAvatarDataUrl = null;
+  window.isFrontCardVerified = false;
+  window.currentRegistrationData = null;
+  if (window.NubOcrScanner && typeof window.NubOcrScanner.clearFileInputAndAvatarPreview === 'function') {
+    window.NubOcrScanner.clearFileInputAndAvatarPreview();
+  }
+
+  closeAuthModal();
+
+  // Show success toast
+  showToast(`Registration Complete! Welcome to CampusKart, ${currentUser.name} 🎓`, 'success');
+
   if (pendingAuthAction) {
     const action = pendingAuthAction;
     pendingAuthAction = null;
     action();
   }
 }
+
+function handleRegisterSubmit(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+
+  if (!window.isFrontCardVerified || !window.currentRegistrationData || !window.currentRegistrationData.studentId) {
+    showToast('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'warning');
+    showAuthAlert('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'error');
+    return;
+  }
+
+  if (!isEmailVerified) {
+    showAuthAlert('Email verification is mandatory. Please click "Send Verification Code" and verify with the code sent to your email.', 'error');
+    const sendOtpBtn = document.getElementById('sendOtpBtn');
+    if (sendOtpBtn) sendOtpBtn.focus();
+    return;
+  }
+
+  const emailInput = document.getElementById('regEmail');
+  const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : (verifiedEmailAddress || '');
+  openPasswordSetupCard(enteredEmail, activeSupabaseSession);
+}
+
+const completeVerifiedRegistration = handlePasswordSetupSubmit;
+
+// Backward compatibility aliases
+const sendPhoneOtp = sendEmailOtp;
+const verifyPhoneOtp = verifyEmailOtp;
 
 function handleLogout() {
   currentUser = null;
@@ -1151,115 +1929,316 @@ function handleRequestFormSubmit(e) {
 
 /**
  * =========================================================================
- * MAKE PRICE OFFER SYSTEM (FOR SALE ITEMS)
+ * PEER CHAT & OFFER NEGOTIATION SYSTEM
  * =========================================================================
  */
+let currentChatActiveItemId = null;
+const CHAT_STORAGE_KEY = 'campuskart_chat_messages_v1';
 
-function openMakeOfferModal(itemId) {
-  const item = items.find(i => i.id === itemId);
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .split('&').join('&amp;')
+    .split('<').join('&lt;')
+    .split('>').join('&gt;')
+    .split('"').join('&quot;')
+    .split("'").join('&#039;');
+}
+
+function loadChatMessages(itemId) {
+  try {
+    const raw = localStorage.getItem(`${CHAT_STORAGE_KEY}_${itemId}`);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    console.warn('Error reading chat messages', e);
+  }
+  return null;
+}
+
+function saveChatMessages(itemId, messages) {
+  try {
+    localStorage.setItem(`${CHAT_STORAGE_KEY}_${itemId}`, JSON.stringify(messages));
+  } catch (e) {
+    console.warn('Error saving chat messages', e);
+  }
+}
+
+function openChatModal(itemId) {
+  let item = items.find(i => i.id === itemId);
+  if (!item && items.length > 0) item = items[0];
   if (!item) return;
 
   if (!currentUser) {
-    pendingAuthAction = () => openMakeOfferModal(itemId);
-    openAuthModal('login', `Please sign in with your @nub.ac.bd account to make an offer on ${item.title}.`);
+    pendingAuthAction = () => openChatModal(itemId);
+    closeDetailsModal();
+    openAuthModal('login', `Please sign in with your @nub.ac.bd account to chat with ${item.seller.name}.`);
     return;
   }
 
   if (item.seller.studentId === currentUser.studentId) {
     showToast({
       title: 'Action Not Allowed',
-      message: 'You cannot make an offer on your own listing!',
+      message: 'You cannot message yourself about your own listing!',
       type: 'warning'
     });
     return;
   }
 
-  const modal = document.getElementById('makeOfferModal');
-  const preview = document.getElementById('makeOfferItemPreview');
-  const itemIdInput = document.getElementById('offerItemId');
-  const priceInput = document.getElementById('offerPriceInput');
-  const chipsContainer = document.getElementById('quickOfferChips');
+  currentChatActiveItemId = item.id;
+  closeDetailsModal();
 
+  const modal = document.getElementById('peerChatModal');
   if (!modal) return;
 
-  itemIdInput.value = item.id;
-  const askingPrice = item.price || 500;
-  const defaultOffer = Math.max(10, Math.round(askingPrice * 0.9));
-  if (priceInput) {
-    priceInput.value = defaultOffer;
+  // 1. Populate Seller Profile Header
+  const sellerAvatar = document.getElementById('chatSellerAvatar');
+  const sellerName = document.getElementById('chatSellerName');
+  if (sellerAvatar) {
+    sellerAvatar.src = safeAvatarUrl(item.seller.avatar, item.seller.name);
+    sellerAvatar.alt = item.seller.name;
+    sellerAvatar.onerror = function() {
+      this.onerror = null;
+      this.src = getStudentAvatarFallback(item.seller.name);
+    };
+  }
+  if (sellerName) sellerName.textContent = item.seller.name;
+
+  // 2. Populate Item Context Strip
+  const itemThumb = document.getElementById('chatItemThumb');
+  const itemTitle = document.getElementById('chatItemTitle');
+  const itemPrice = document.getElementById('chatItemPrice');
+  const itemCourse = document.getElementById('chatItemCourse');
+  const backToDetailsBtn = document.getElementById('chatBackToDetailsBtn');
+
+  if (itemThumb) {
+    itemThumb.src = item.image;
+    itemThumb.alt = item.title;
+    itemThumb.onerror = function() {
+      this.onerror = null;
+      this.src = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80';
+    };
+  }
+  if (itemTitle) itemTitle.textContent = item.title;
+  if (itemPrice) itemPrice.textContent = item.priceLabel || `৳${item.price || 0}`;
+  if (itemCourse) itemCourse.textContent = item.courseCode || 'General';
+  if (backToDetailsBtn) {
+    backToDetailsBtn.onclick = () => {
+      closeChatModal();
+      openDetailsModal(item.id);
+    };
   }
 
-  if (preview) {
-    preview.innerHTML = `
-      <img src="${item.image}" alt="${item.title}" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200" />
-      <div class="min-w-0 flex-1">
-        <h4 class="text-xs font-bold text-slate-900 truncate">${item.title}</h4>
-        <p class="text-[11px] text-slate-500">Seller: <strong>${item.seller.name}</strong> • ${item.courseCode}</p>
-        <p class="text-xs text-orange-600 font-extrabold">Asking Price: ৳${askingPrice}</p>
-      </div>
-    `;
+  // 3. Configure 3 Preset Quick-Offer Discount Buttons
+  const askingPrice = typeof item.price === 'number' && item.price > 0 ? item.price : 500;
+  const discountPrice = Math.max(10, Math.round(askingPrice * 0.9));
+  const quickOffer10Btn = document.getElementById('quickOffer10Btn');
+  const quickOffer10Label = document.getElementById('quickOffer10Label');
+  const quickOfferExchangeBtn = document.getElementById('quickOfferExchangeBtn');
+  const quickOfferAvailBtn = document.getElementById('quickOfferAvailBtn');
+
+  const sellerFirstName = (item.seller.name || 'Seller').split(' ')[0];
+
+  if (quickOffer10Label) {
+    quickOffer10Label.textContent = `Offer 10% Less (৳${discountPrice})`;
+  }
+  if (quickOffer10Btn) {
+    quickOffer10Btn.onclick = () => {
+      sendChatMessage(`Hi ${sellerFirstName}, would you accept ৳${discountPrice} (10% less)? I can meet you at the campus library today!`);
+    };
+  }
+  if (quickOfferExchangeBtn) {
+    quickOfferExchangeBtn.onclick = () => {
+      sendChatMessage(`Hi! Would you be open to an exchange for other course materials, notes, or lab gear?`);
+    };
+  }
+  if (quickOfferAvailBtn) {
+    quickOfferAvailBtn.onclick = () => {
+      sendChatMessage(`Hi ${sellerFirstName}, is this item still available for pickup at NUB?`);
+    };
   }
 
-  if (chipsContainer) {
-    const offer90 = Math.max(10, Math.round(askingPrice * 0.9));
-    const offer85 = Math.max(10, Math.round(askingPrice * 0.85));
-    const offer80 = Math.max(10, Math.round(askingPrice * 0.8));
-    chipsContainer.innerHTML = `
-      <span class="text-[10px] text-slate-400 font-bold uppercase mr-1">Quick:</span>
-      <button type="button" onclick="setOfferPrice(${offer90})" class="px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-[10px] border border-orange-200 transition">৳${offer90} (-10%)</button>
-      <button type="button" onclick="setOfferPrice(${offer85})" class="px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-[10px] border border-orange-200 transition">৳${offer85} (-15%)</button>
-      <button type="button" onclick="setOfferPrice(${offer80})" class="px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-[10px] border border-orange-200 transition">৳${offer80} (-20%)</button>
-    `;
-  }
+  // 4. Render Message Stream (Initial greeting if empty)
+  renderChatMessages(item);
 
-  closeDetailsModal();
+  // 5. Reset typing indicator and input
+  const typingIndicator = document.getElementById('chatTypingIndicator');
+  if (typingIndicator) typingIndicator.classList.add('hidden');
+  const input = document.getElementById('peerChatInput');
+  if (input) input.value = '';
+
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
+
+  setTimeout(() => {
+    input?.focus();
+  }, 100);
 }
 
-function setOfferPrice(val) {
-  const priceInput = document.getElementById('offerPriceInput');
-  if (priceInput) priceInput.value = val;
+function renderChatMessages(item) {
+  const container = document.getElementById('chatMessagesStream');
+  if (!container || !item) return;
+
+  let messages = loadChatMessages(item.id);
+  if (!messages || messages.length === 0) {
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    messages = [
+      {
+        sender: 'system',
+        text: `Verified student chat started. Meet at designated campus zones (Library or Cafeteria) for safe handover.`,
+        time: nowTime
+      },
+      {
+        sender: 'seller',
+        senderName: item.seller.name,
+        senderAvatar: item.seller.avatar,
+        text: `Hi! Thanks for checking out my ${item.title}. Feel free to make an offer or propose a pickup time on campus!`,
+        time: nowTime
+      }
+    ];
+    saveChatMessages(item.id, messages);
+  }
+
+  container.innerHTML = messages.map(msg => {
+    if (msg.sender === 'system') {
+      return `
+        <div class="text-center my-2">
+          <span class="inline-block px-3 py-1 bg-slate-200/80 text-slate-600 rounded-full text-[10px] font-medium max-w-sm">
+            <i class="fa-solid fa-shield-halved text-indigo-500 mr-1"></i>${msg.text}
+          </span>
+        </div>
+      `;
+    }
+
+    if (msg.sender === 'me') {
+      return `
+        <div class="flex flex-col items-end space-y-1">
+          <div class="chat-bubble-me max-w-[80%] px-3.5 py-2.5 text-xs text-white">
+            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
+          </div>
+          <div class="flex items-center gap-1 text-[10px] text-slate-400 pr-1">
+            <span>${msg.time || 'Just now'}</span>
+            <i class="fa-solid fa-check-double text-emerald-500 text-[9px]" title="Delivered"></i>
+          </div>
+        </div>
+      `;
+    }
+
+    const avatarSrc = safeAvatarUrl(msg.senderAvatar || item.seller.avatar, msg.senderName || item.seller.name);
+    const sellerFallback = getStudentAvatarFallback(msg.senderName || item.seller.name || 'Student');
+    return `
+      <div class="flex items-start space-x-2 max-w-[85%]">
+        <div class="w-7 h-7 rounded-full shrink-0 overflow-hidden ring-1 ring-slate-200 mt-0.5">
+          <img src="${avatarSrc}" alt="${msg.senderName || item.seller.name}" class="w-full h-full object-cover rounded-full" onerror="this.onerror=null; this.src='${sellerFallback}';" />
+        </div>
+        <div class="flex flex-col space-y-1">
+          <div class="chat-bubble-seller px-3.5 py-2.5 text-xs text-slate-800">
+            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
+          </div>
+          <span class="text-[10px] text-slate-400 pl-1">${msg.time || 'Just now'}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.scrollTop = container.scrollHeight;
 }
 
-function closeMakeOfferModal() {
-  const modal = document.getElementById('makeOfferModal');
+function sendChatMessage(text) {
+  if (!text || !text.trim() || !currentChatActiveItemId) return;
+  const item = items.find(i => i.id === currentChatActiveItemId);
+  if (!item) return;
+
+  const msgText = text.trim();
+  const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  let messages = loadChatMessages(item.id) || [];
+  messages.push({
+    sender: 'me',
+    senderName: currentUser ? currentUser.name : 'Student',
+    text: msgText,
+    time: nowTime
+  });
+  saveChatMessages(item.id, messages);
+
+  const input = document.getElementById('peerChatInput');
+  if (input) input.value = '';
+
+  renderChatMessages(item);
+
+  // Trigger subtle green toast notification
+  showToast({
+    title: 'Offer sent to seller!',
+    message: `Message sent to ${item.seller.name}!`,
+    type: 'success',
+    icon: 'fa-solid fa-circle-check'
+  });
+
+  // Typing indicator
+  const typingIndicator = document.getElementById('chatTypingIndicator');
+  const typingText = document.getElementById('chatTypingText');
+  if (typingIndicator) {
+    if (typingText) typingText.textContent = `${(item.seller.name || 'Seller').split(' ')[0]} is typing...`;
+    typingIndicator.classList.remove('hidden');
+    const container = document.getElementById('chatMessagesStream');
+    if (container) container.scrollTop = container.scrollHeight;
+  }
+
+  // Simulated auto-reply from seller
+  setTimeout(() => {
+    if (typingIndicator) typingIndicator.classList.add('hidden');
+
+    let replyText = `Sure! Meet me at NUB Library 2nd Floor around 2 PM.`;
+    const lower = msgText.toLowerCase();
+    if (lower.includes('exchange') || lower.includes('trade')) {
+      replyText = `Sounds great! What course books or lab kits do you have for exchange? Meet me at NUB Library 2nd Floor around 2 PM.`;
+    } else if (lower.includes('available')) {
+      replyText = `Yes, it's still available! Meet me at NUB Library 2nd Floor around 2 PM if you want to inspect it.`;
+    } else if (lower.includes('10%') || lower.includes('discount') || lower.includes('accept') || lower.includes('less') || lower.includes('৳')) {
+      replyText = `Sure! Meet me at NUB Library 2nd Floor around 2 PM.`;
+    }
+
+    const replyTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    let updatedMsgs = loadChatMessages(item.id) || [];
+    updatedMsgs.push({
+      sender: 'seller',
+      senderName: item.seller.name,
+      senderAvatar: item.seller.avatar,
+      text: replyText,
+      time: replyTime
+    });
+    saveChatMessages(item.id, updatedMsgs);
+
+    renderChatMessages(item);
+  }, 650);
+}
+
+function handleSendChatMessage() {
+  const input = document.getElementById('peerChatInput');
+  const val = input ? input.value.trim() : '';
+  if (val) {
+    sendChatMessage(val);
+  }
+}
+
+function closeChatModal() {
+  const modal = document.getElementById('peerChatModal');
   if (modal) {
     modal.classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
   }
 }
 
+function openMakeOfferModal(itemId) {
+  openChatModal(itemId);
+}
+
+function closeMakeOfferModal() {
+  closeChatModal();
+}
+
 function handleMakeOfferFormSubmit(e) {
   e.preventDefault();
-  const itemId = document.getElementById('offerItemId')?.value;
-  const item = items.find(i => i.id === itemId);
-  if (!item || !currentUser) return;
-
-  const rawOffer = document.getElementById('offerPriceInput')?.value;
-  const offeredPrice = parseFloat(rawOffer) || 0;
-  const note = document.getElementById('offerNoteInput')?.value.trim();
-
-  item.offers = item.offers || [];
-  item.offers.push({
-    buyerId: currentUser.studentId,
-    buyerName: currentUser.name,
-    buyerEmail: currentUser.email,
-    offeredPrice: offeredPrice,
-    note: note,
-    date: new Date().toISOString()
-  });
-
-  saveItemsToStorage();
-  closeMakeOfferModal();
-
-  showToast({
-    title: 'Offer submitted to seller! 💬',
-    message: `Price offer of ৳${offeredPrice} submitted to ${item.seller.name} for "${item.title}"!`,
-    type: 'success',
-    actionType: 'offer_made',
-    icon: 'fa-solid fa-comment-dollar'
-  });
+  handleSendChatMessage();
 }
 
 /**
@@ -1604,6 +2583,17 @@ function openDashboard(defaultTab = 'listings') {
     verificationBadgesEl.innerHTML = pills.join('');
     verificationBadgesEl.classList.toggle('hidden', pills.length === 0);
   }
+  if (userAvatar) {
+    const rawAvatar = currentUser.avatar || currentUser.avatar_url;
+    userAvatar.src = rawAvatar ? (rawAvatar.startsWith('data:') ? rawAvatar : encodeURI(rawAvatar)) : getStudentAvatarFallback(currentUser.name || 'Student');
+    userAvatar.onerror = function() {
+      this.onerror = null;
+      this.src = getStudentAvatarFallback(currentUser.name || 'Student');
+    };
+  }
+  if (userName) userName.textContent = currentUser.name;
+  if (userDept) userDept.textContent = currentUser.department || 'Computer Science & Engineering (CSE)';
+  if (userIdBadge) userIdBadge.textContent = `ID: ${currentUser.studentId}`;
 
   // Switch to the requested tab
   if (defaultTab === 'requests') {
@@ -2019,19 +3009,23 @@ function openEditItemModal(itemId) {
     catSelect.innerHTML = selectableCats.map(cat => `<option value="${cat}">${cat}</option>`).join('');
   }
 
-  // Populate Values
-  document.getElementById('editItemId').value = item.id;
-  document.getElementById('editTitleInput').value = item.title || '';
+  // Populate Values safely with element guards
+  const setInputValue = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+  setInputValue('editItemId', item.id);
+  setInputValue('editTitleInput', item.title || '');
   if (catSelect) catSelect.value = item.category || 'Textbooks';
-  document.getElementById('editCourseInput').value = item.courseCode || '';
-  document.getElementById('editConditionSelect').value = item.condition || 'Like New';
-  document.getElementById('editTransactionSelect').value = item.transaction || 'Sell';
-  document.getElementById('editPriceInput').value = item.price || 0;
-  document.getElementById('editBorrowRateInput').value = item.borrowRate || '৳20 / week';
-  document.getElementById('editBorrowTermsInput').value = item.borrowTerms || '';
-  document.getElementById('editExchangeForInput').value = item.exchangeFor || '';
-  document.getElementById('editLocationInput').value = item.location || 'NUB Central Library';
-  document.getElementById('editDescriptionInput').value = item.description || '';
+  setInputValue('editCourseInput', item.courseCode || '');
+  setInputValue('editConditionSelect', item.condition || 'Like New');
+  setInputValue('editTransactionSelect', item.transaction || 'Sell');
+  setInputValue('editPriceInput', item.price || 0);
+  setInputValue('editBorrowRateInput', item.borrowRate || '৳20 / week');
+  setInputValue('editBorrowTermsInput', item.borrowTerms || '');
+  setInputValue('editExchangeForInput', item.exchangeFor || '');
+  setInputValue('editLocationInput', item.location || 'NUB Central Library');
+  setInputValue('editDescriptionInput', item.description || '');
   
   const imgInput = document.getElementById('editImageUrlInput');
   const imgPreview = document.getElementById('editImagePreview');
@@ -2327,8 +3321,13 @@ function renderDashboardBorrowedPanel() {
 
               <!-- Lender Profile Info -->
               <div class="flex items-center gap-2 text-xs text-slate-600 flex-wrap pt-0.5">
-                <span class="flex items-center gap-1">
-                  <img src="${it.seller.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'}" class="w-4 h-4 rounded-full object-cover" alt="${it.seller.name}" />
+                <span class="flex items-center gap-1.5">
+                  <div class="w-5 h-5 rounded-full overflow-hidden shrink-0 inline-block">
+                    <img src="${safeAvatarUrl(it.seller.avatar, it.seller.name)}" 
+                         alt="${it.seller.name}" 
+                         class="w-full h-full object-cover rounded-full" 
+                         onerror="this.onerror=null; this.src=getStudentAvatarFallback('${it.seller && it.seller.name ? it.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+                  </div>
                   Lender: <strong>${it.seller.name}</strong>
                 </span>
                 <span class="text-slate-300">&bull;</span>
@@ -2457,10 +3456,12 @@ function renderDashboardReviewsPanel() {
           
           <!-- Reviewer Info -->
           <div class="flex items-center space-x-3">
-            <img src="${r.reviewerAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}" 
-                 alt="${r.reviewerName}" 
-                 class="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500/30" 
-                 onerror="this.src='https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'" />
+            <div class="w-10 h-10 rounded-full shrink-0 overflow-hidden ring-2 ring-indigo-500/30">
+              <img src="${safeAvatarUrl(r.reviewerAvatar, r.reviewerName)}" 
+                   alt="${r.reviewerName}" 
+                   class="w-full h-full object-cover rounded-full" 
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${r.reviewerName ? r.reviewerName.replace(/'/g, "\\'") : 'Student'}');" />
+            </div>
             <div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h5 class="text-xs sm:text-sm font-bold text-slate-900">${r.reviewerName}</h5>
@@ -2785,6 +3786,35 @@ function loadData() {
     items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
     saveItemsToStorage();
   } else {
+    // Synchronize seller avatars, names, and image_url from INITIAL_ITEMS
+    if (typeof INITIAL_ITEMS !== 'undefined' && Array.isArray(INITIAL_ITEMS)) {
+      INITIAL_ITEMS.forEach(initItem => {
+        const match = items.find(it => it.id === initItem.id || (it.title || '').toLowerCase().trim() === (initItem.title || '').toLowerCase().trim());
+        if (match) {
+          if (initItem.seller) {
+            match.seller = match.seller || {};
+            if (initItem.seller.avatar) match.seller.avatar = initItem.seller.avatar;
+            if (initItem.seller.name) match.seller.name = initItem.seller.name;
+            if (initItem.seller.studentId) match.seller.studentId = initItem.seller.studentId;
+            if (initItem.seller.email) match.seller.email = initItem.seller.email;
+          }
+          if (initItem.image_url) {
+            match.image_url = initItem.image_url;
+          }
+          if (initItem.image && !match.image) {
+            match.image = initItem.image;
+          }
+        }
+      });
+    }
+
+    // Normalize any legacy cached items to lowercase assets/
+    items.forEach(it => {
+      if (it.seller && it.seller.avatar && it.seller.avatar.startsWith('Assets/')) {
+        it.seller.avatar = 'assets/' + it.seller.avatar.slice(7);
+      }
+    });
+
     // If any core demo items are missing from previous test data, seamlessly restore them
     const existingTitles = new Set(items.map(it => (it.title || '').toLowerCase().trim()));
     let itemsAdded = false;
@@ -2796,9 +3826,7 @@ function loadData() {
         itemsAdded = true;
       }
     });
-    if (itemsAdded) {
-      saveItemsToStorage();
-    }
+    saveItemsToStorage();
   }
 
   try {
@@ -2810,6 +3838,17 @@ function loadData() {
     const savedReviews = localStorage.getItem(STORAGE_REVIEWS_KEY);
     if (savedReviews) {
       reviews = JSON.parse(savedReviews);
+      // Synchronize reviewer avatars from INITIAL_REVIEWS
+      if (typeof INITIAL_REVIEWS !== 'undefined' && Array.isArray(INITIAL_REVIEWS)) {
+        INITIAL_REVIEWS.forEach(initRev => {
+          const matchRev = reviews.find(r => r.id === initRev.id);
+          if (matchRev && initRev.reviewerAvatar) {
+            matchRev.reviewerAvatar = initRev.reviewerAvatar;
+            matchRev.reviewerName = initRev.reviewerName;
+          }
+        });
+        saveReviewsToStorage();
+      }
     } else {
       reviews = typeof INITIAL_REVIEWS !== 'undefined' ? [...INITIAL_REVIEWS] : [];
       saveReviewsToStorage();
@@ -2925,13 +3964,13 @@ function populateDropdowns() {
   }
 
   if (quickCourseChips) {
-    const popularCourses = ['All Courses', 'CSE 111', 'MATH 201', 'CS 101', 'CHEM 121', 'EEE 101', 'BBA 202'];
+    const popularCourses = ['All Courses', 'CSE 111', 'MATH 201', 'EEE 101', 'CSE 3373', 'CSE 123', 'CSE 412', 'ENG 101'];
     quickCourseChips.innerHTML = popularCourses.map(course => {
       const isActive = activeFilters.courseCode === course;
       return `
         <button type="button" 
                 data-course="${course}" 
-                class="quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border ${
+                class="quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border cursor-pointer ${
                   isActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50'
                 }">
           ${course === 'All Courses' ? '<i class="fa-solid fa-layer-group mr-1"></i>All Courses' : `<i class="fa-solid fa-graduation-cap mr-1 text-indigo-400"></i>${course}`}
@@ -2942,8 +3981,12 @@ function populateDropdowns() {
     quickCourseChips.querySelectorAll('.quick-course-chip').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const selected = e.currentTarget.getAttribute('data-course');
-        activeFilters.courseCode = selected;
-        if (courseFilter) courseFilter.value = selected;
+        if (selected === 'All Courses' || activeFilters.courseCode === selected) {
+          activeFilters.courseCode = 'All Courses';
+        } else {
+          activeFilters.courseCode = selected;
+        }
+        if (courseFilter) courseFilter.value = activeFilters.courseCode;
         updateQuickCourseChipsUI();
         renderItems();
       });
@@ -2956,11 +3999,32 @@ function updateQuickCourseChipsUI() {
   chips.forEach(chip => {
     const c = chip.getAttribute('data-course');
     if (c === activeFilters.courseCode) {
-      chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-indigo-600 text-white border-indigo-600 shadow-sm';
+      chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-indigo-600 text-white border-indigo-600 shadow-sm cursor-pointer';
     } else {
-      chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50';
+      chip.className = 'quick-course-chip px-3 py-1 text-xs font-medium rounded-full transition-all border bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 cursor-pointer';
     }
   });
+}
+
+function filterByCourseTag(courseCode) {
+  if (!courseCode) return;
+  const targetCode = courseCode.trim();
+  if (activeFilters.courseCode === targetCode) {
+    activeFilters.courseCode = 'All Courses';
+  } else {
+    activeFilters.courseCode = targetCode;
+  }
+  const courseFilter = document.getElementById('filterCourse');
+  if (courseFilter) courseFilter.value = activeFilters.courseCode;
+  updateQuickCourseChipsUI();
+  renderItems();
+  const marketplace = document.getElementById('marketplace');
+  if (marketplace) {
+    marketplace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+if (typeof window !== 'undefined') {
+  window.filterByCourseTag = filterByCourseTag;
 }
 
 function initUI() {
@@ -3812,28 +4876,25 @@ function bindEvents() {
   const cancelPostModalBtn = document.getElementById('cancelPostModal');
 
   openPostModalBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (!currentUser) {
-        pendingAuthAction = () => {
-          if (postModal) {
-            postModal.classList.remove('hidden');
-            document.body.classList.add('overflow-hidden');
-          }
-        };
-        openAuthModal('login', 'Please sign in with your official @nub.ac.bd account to post an item.');
-        return;
-      }
-
-      if (postModal) {
-        updateAuthUI();
-        postModal.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
-      }
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      openPostModal();
     });
   });
 
-  if (closePostModalBtn) closePostModalBtn.addEventListener('click', closePostModal);
-  if (cancelPostModalBtn) cancelPostModalBtn.addEventListener('click', closePostModal);
+  if (closePostModalBtn) {
+    closePostModalBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      closePostModal();
+    });
+  }
+
+  if (cancelPostModalBtn) {
+    cancelPostModalBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      closePostModal();
+    });
+  }
 
   const postTransactionInputs = document.querySelectorAll('input[name="postTransaction"]');
   postTransactionInputs.forEach(radio => {
@@ -3849,29 +4910,63 @@ function bindEvents() {
 
   document.getElementById('postItemForm')?.addEventListener('submit', handleNewListingSubmit);
 
+  // Global Escape key listener to close all active modals & menus cleanly
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' || e.keyCode === 27) {
       closePostModal();
       closeDetailsModal();
+      closeChatModal();
       closeAuthModal();
       closeDashboardModal();
       closeEditListingModal();
       closeRequestModal();
+      closeMakeOfferModal();
       closeApprovalModal();
       closeReviewModal();
+      document.getElementById('userDropdownMenu')?.classList.add('hidden');
     }
   });
 
   document.getElementById('closeDetailsModal')?.addEventListener('click', closeDetailsModal);
+  document.getElementById('closeChatModalBtn')?.addEventListener('click', closeChatModal);
+  document.getElementById('peerChatForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleSendChatMessage();
+  });
 
-  const detailsModal = document.getElementById('itemDetailsModal');
-  [postModal, detailsModal].forEach(modal => {
-    if (modal) {
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-          closePostModal();
-          closeDetailsModal();
-        }
+  // Universal modal backdrop click handler and click isolation for all modal overlays
+  const modalConfigs = [
+    { id: 'postItemModal', closeFn: closePostModal },
+    { id: 'itemDetailModal', closeFn: closeDetailsModal },
+    { id: 'itemDetailsModal', closeFn: closeDetailsModal },
+    { id: 'peerChatModal', closeFn: closeChatModal },
+    { id: 'authModal', closeFn: closeAuthModal },
+    { id: 'dashboardModal', closeFn: closeDashboardModal },
+    { id: 'editListingModal', closeFn: closeEditListingModal },
+    { id: 'requestModal', closeFn: closeRequestModal },
+    { id: 'makeOfferModal', closeFn: closeMakeOfferModal },
+    { id: 'approvalModal', closeFn: closeApprovalModal },
+    { id: 'reviewModal', closeFn: closeReviewModal }
+  ];
+
+  modalConfigs.forEach(({ id, closeFn }) => {
+    const modalEl = document.getElementById(id);
+    if (!modalEl) return;
+
+    // Clicking directly on the backdrop (outside dialog card) closes the modal smoothly
+    modalEl.addEventListener('click', (e) => {
+      if (e.target === modalEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeFn();
+      }
+    });
+
+    // Prevent clicks inside modal dialog content from bubbling to backdrop or underlying page
+    const dialogCard = modalEl.firstElementChild;
+    if (dialogCard) {
+      dialogCard.addEventListener('click', (e) => {
+        e.stopPropagation();
       });
     }
   });
@@ -3952,10 +5047,10 @@ function resetFilters() {
   const transactionTabs = document.querySelectorAll('.transaction-tab');
   transactionTabs.forEach(tab => {
     if (tab.getAttribute('data-transaction') === 'All') {
-      tab.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+      tab.classList.add('bg-orange-500', 'text-white', 'shadow-sm');
       tab.classList.remove('bg-white', 'text-slate-700', 'hover:bg-slate-100');
     } else {
-      tab.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+      tab.classList.remove('bg-orange-500', 'bg-indigo-600', 'text-white', 'shadow-sm');
       tab.classList.add('bg-white', 'text-slate-700', 'hover:bg-slate-100');
     }
   });
@@ -3964,7 +5059,154 @@ function resetFilters() {
   updateQuickCourseChipsUI();
   updateWishlistNavIndicator();
   renderItems();
-  showToast('Filters cleared', 'info');
+  showToast('Filters reset to all items', 'info');
+}
+
+if (typeof window !== 'undefined') {
+  window.resetFilters = resetFilters;
+}
+
+/**
+ * Flexible Category Matching for E-Commerce Storefront
+ */
+function isCategoryMatch(filterCat, itemCat) {
+  if (!filterCat || filterCat === 'All' || filterCat === 'All Categories') return true;
+  if (!itemCat) return false;
+  const f = filterCat.trim().toLowerCase();
+  const it = itemCat.trim().toLowerCase();
+  if (f === it) return true;
+
+  const map = {
+    'academic books': ['academic books', 'textbooks', 'books', 'notes & study kits'],
+    'textbooks': ['academic books', 'textbooks', 'books'],
+    'electronics & iot': ['electronics & iot', 'tech & electronics', 'electronics', 'tech', 'computing & peripherals', 'computing'],
+    'tech & electronics': ['electronics & iot', 'tech & electronics', 'electronics', 'tech'],
+    'lab equipment & kits': ['lab equipment & kits', 'lab & engineering', 'lab gear', 'lab kits'],
+    'lab & engineering': ['lab equipment & kits', 'lab & engineering', 'lab gear', 'lab kits'],
+    'computing & peripherals': ['computing & peripherals', 'computing', 'peripherals', 'electronics & iot', 'tech & electronics'],
+    'drawing & stationary': ['drawing & stationary', 'notes & study kits', 'stationary', 'drawing', 'notes'],
+    'notes & study kits': ['drawing & stationary', 'notes & study kits', 'study kits', 'notes'],
+    'campus essentials': ['campus essentials', 'dorm & living', 'dorm', 'essentials', 'living'],
+    'dorm & living': ['campus essentials', 'dorm & living', 'dorm', 'essentials', 'living']
+  };
+
+  const synonyms = map[f] || [f];
+  return synonyms.includes(it);
+}
+
+/**
+ * Filter product catalog by category from Circular Bar or Drawer
+ */
+function filterByCategoryNav(cat) {
+  activeFilters.category = cat;
+  const select = document.getElementById('filterCategory');
+  if (select) {
+    let optionFound = false;
+    for (let opt of select.options) {
+      if (opt.value === cat || isCategoryMatch(cat, opt.value)) {
+        select.value = opt.value;
+        optionFound = true;
+        break;
+      }
+    }
+    if (!optionFound && select.options.length > 0) {
+      select.value = select.options[0].value;
+    }
+  }
+
+  // Update UI active state on circular category badges
+  document.querySelectorAll('.category-circle-btn').forEach(btn => {
+    const btnCat = btn.getAttribute('data-category');
+    const ring = btn.querySelector('div');
+    if (btnCat === cat || (cat === 'All Categories' && btnCat === 'All Categories')) {
+      btn.classList.add('active');
+      if (ring) {
+        ring.classList.add('ring-4', 'ring-indigo-500/30', 'border-indigo-600', 'bg-indigo-50');
+      }
+    } else {
+      btn.classList.remove('active');
+      if (ring) {
+        ring.classList.remove('ring-4', 'ring-indigo-500/30', 'border-indigo-600', 'bg-indigo-50');
+      }
+    }
+  });
+
+  // Update legacy category pills if present
+  document.querySelectorAll('.category-pill').forEach(pill => {
+    const pCat = pill.getAttribute('data-category');
+    if (pCat === cat) {
+      pill.classList.add('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
+      pill.classList.remove('bg-white/90', 'text-slate-700');
+    } else {
+      pill.classList.remove('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
+      pill.classList.add('bg-white/90', 'text-slate-700');
+    }
+  });
+
+  renderItems();
+
+  const marketplaceSection = document.getElementById('marketplace');
+  if (marketplaceSection) {
+    marketplaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+/**
+ * Slide-over Category & Department Drawer Controls
+ */
+function toggleCategoryDrawer() {
+  const drawer = document.getElementById('categoryDrawer');
+  if (!drawer) return;
+  const isClosed = drawer.classList.contains('-translate-x-full');
+  if (isClosed) {
+    openCategoryDrawer();
+  } else {
+    closeCategoryDrawer();
+  }
+}
+
+function openCategoryDrawer() {
+  const drawer = document.getElementById('categoryDrawer');
+  const overlay = document.getElementById('categoryDrawerOverlay');
+  if (drawer) drawer.classList.remove('-translate-x-full');
+  if (overlay) overlay.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeCategoryDrawer() {
+  const drawer = document.getElementById('categoryDrawer');
+  const overlay = document.getElementById('categoryDrawerOverlay');
+  if (drawer) drawer.classList.add('-translate-x-full');
+  if (overlay) overlay.classList.add('hidden');
+  document.body.classList.remove('overflow-hidden');
+}
+
+function selectDrawerCategory(cat) {
+  closeCategoryDrawer();
+  filterByCategoryNav(cat);
+}
+
+function filterByDepartment(dept) {
+  closeCategoryDrawer();
+  activeFilters.searchQuery = dept;
+  const input = document.getElementById('headerSearchInput');
+  if (input) input.value = dept;
+  renderItems();
+  const marketplaceSection = document.getElementById('marketplace');
+  if (marketplaceSection) {
+    marketplaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  showToast(`Filtering items for ${dept} department`, 'info');
+}
+
+if (typeof window !== 'undefined') {
+  window.isCategoryMatch = isCategoryMatch;
+  window.filterByCategoryNav = filterByCategoryNav;
+  window.toggleCategoryDrawer = toggleCategoryDrawer;
+  window.openCategoryDrawer = openCategoryDrawer;
+  window.closeCategoryDrawer = closeCategoryDrawer;
+  window.selectDrawerCategory = selectDrawerCategory;
+  window.filterByDepartment = filterByDepartment;
 }
 
 function matchesCategoryFilter(item, selectedCategory) {
@@ -4025,6 +5267,7 @@ function getFilteredItems() {
 
     if (activeFilters.category !== 'All Categories') {
       if (!matchesCategoryFilter(item, activeFilters.category)) {
+      if (!isCategoryMatch(activeFilters.category, item.category)) {
         return false;
       }
     }
@@ -4141,12 +5384,7 @@ function renderItems() {
 
     container.querySelectorAll('.open-post-modal-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        if (!currentUser) {
-          openAuthModal('login', 'Please sign in with your official @nub.ac.bd account to post an item.');
-          return;
-        }
-        const postModal = document.getElementById('postItemModal');
-        if (postModal) postModal.classList.remove('hidden');
+        openPostModal();
       });
     });
     return;
@@ -4209,30 +5447,36 @@ function generateCardHtml(item) {
   let transactionClass = 'transaction-sell';
   let transactionIcon = 'fa-tag';
   let transactionBadgeLabel = 'FOR SALE';
-  let priceSnippet = `<span class="text-xl font-bold text-slate-900">${item.priceLabel}</span>`;
-
-  if (item.transaction === 'Borrow') {
+  
+  // Format Price in BDT or Free Exchange
+  let priceSnippet = '';
+  if (item.price === 0 || item.transaction === 'Exchange' || (item.priceLabel && item.priceLabel.toLowerCase().includes('exchange'))) {
+    priceSnippet = `
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
+        <i class="fa-solid fa-arrows-rotate text-[10px]"></i> Free Exchange
+      </span>
+    `;
+  } else if (item.transaction === 'Borrow') {
     transactionClass = 'transaction-borrow';
     transactionIcon = 'fa-clock';
     transactionBadgeLabel = 'BORROW';
+    const borrowFee = (item.price !== undefined && item.price !== null) ? item.price : (item.priceLabel ? item.priceLabel.replace(/\D/g, '') : '30');
     priceSnippet = `
       <div class="flex flex-col">
-        <span class="text-lg font-bold text-purple-700">${item.priceLabel}</span>
-        <span class="text-[11px] text-purple-600/80 font-medium">Lending terms apply</span>
+        <div class="flex items-baseline gap-1">
+          <span class="text-xs font-bold text-purple-600">BDT</span>
+          <span class="text-lg sm:text-xl font-black text-purple-800">${borrowFee}</span>
+          <span class="text-[10px] text-slate-500 font-medium">/ week</span>
+        </div>
+        <span class="text-[10px] text-purple-600 font-medium">Borrow Fee</span>
       </div>
     `;
-  } else if (item.transaction === 'Exchange') {
-    transactionClass = 'transaction-exchange';
-    transactionIcon = 'fa-right-left';
-    transactionBadgeLabel = 'EXCHANGE';
+  } else {
+    const salePrice = (item.price !== undefined && item.price !== null) ? item.price : (item.priceLabel ? item.priceLabel.replace(/\D/g, '') : '0');
     priceSnippet = `
-      <div class="flex flex-col">
-        <span class="text-sm font-bold text-sky-700 flex items-center gap-1">
-          <i class="fa-solid fa-arrows-rotate text-xs"></i> Trade Item
-        </span>
-        <span class="text-[11px] text-slate-500 truncate max-w-[170px]" title="${item.exchangeFor || 'Campus swap'}">
-          ${item.exchangeFor || 'Open to offers'}
-        </span>
+      <div class="flex items-baseline gap-1">
+        <span class="text-xs font-bold text-indigo-600">BDT</span>
+        <span class="text-lg sm:text-xl font-black text-slate-900">${salePrice}</span>
       </div>
     `;
   }
@@ -4345,10 +5589,10 @@ function generateCardHtml(item) {
   }
 
   return `
-    <article class="item-card bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between group hover:border-indigo-300">
+    <article class="item-card bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-indigo-400 transition-all duration-300 overflow-hidden flex flex-col justify-between group cursor-pointer" onclick="openItemDetail('${item.id}')">
       <div>
         <!-- Card Top: Media + Absolute Badges -->
-        <div class="relative w-full h-48 bg-slate-100 overflow-hidden cursor-pointer" onclick="openDetailsModal('${item.id}')">
+        <div class="relative w-full h-48 bg-slate-100 overflow-hidden cursor-pointer" onclick="openItemDetail('${item.id}')">
           <img src="${item.image}" 
                alt="${item.title}" 
                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
@@ -4384,7 +5628,7 @@ function generateCardHtml(item) {
             </span>
 
             <!-- Course Code Tag -->
-            <span class="course-badge px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide bg-white/95 text-slate-800 shadow-xs">
+            <span class="course-badge px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide bg-white/95 text-slate-800 shadow-xs cursor-pointer hover:bg-indigo-50 hover:text-indigo-600 transition" onclick="event.stopPropagation(); filterByCourseTag('${item.courseCode}');" title="Click to filter by ${item.courseCode}">
               <i class="fa-solid fa-book-open text-indigo-600 mr-1 text-[10px]"></i>${item.courseCode}
             </span>
           </div>
@@ -4392,14 +5636,14 @@ function generateCardHtml(item) {
 
         <!-- Card Body Content -->
         <div class="p-4">
-          <!-- Category & Posted Date -->
+          <!-- Category Chip & Posted Date -->
           <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5 font-medium">
-            <span>${item.category}</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">${item.category}</span>
             <span><i class="fa-regular fa-clock mr-1"></i>${item.postedAt || item.datePosted || 'Just now'}</span>
           </div>
 
           <!-- Title -->
-          <h3 class="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors mb-2 cursor-pointer" onclick="openDetailsModal('${item.id}')" title="${item.title}">
+          <h3 class="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors mb-2 cursor-pointer" onclick="openItemDetail('${item.id}')" title="${item.title}">
             ${item.title}
           </h3>
 
@@ -4421,10 +5665,12 @@ function generateCardHtml(item) {
       <!-- Card Footer: Seller info + Action Button -->
       <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-100 rounded-b-2xl flex items-center justify-between gap-2">
         <div class="flex items-center space-x-2.5 min-w-0">
-          <img src="${item.seller.avatar}" 
-               alt="${item.seller.name}" 
-               class="w-8 h-8 rounded-full object-cover ring-2 ring-white shrink-0" 
-               onerror="this.src='https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'" />
+          <div class="w-8 h-8 rounded-full shrink-0 overflow-hidden ring-2 ring-white">
+            <img src="${safeAvatarUrl(item.seller.avatar, item.seller.name)}" 
+                 alt="${item.seller.name}" 
+                 class="w-full h-full object-cover rounded-full" 
+                 onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+          </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1">
               <p class="text-xs font-bold text-slate-800 truncate">${item.seller.name}</p>
@@ -4441,7 +5687,7 @@ function generateCardHtml(item) {
           </div>
         </div>
 
-        <div>
+        <div onclick="event.stopPropagation();">
           ${actionButtonHtml}
         </div>
       </div>
@@ -4524,6 +5770,23 @@ function renderStarRating(rating = 5.0) {
  */
 function handleDetailsChatOfferAction(itemId) {
   const item = items.find(i => i.id === itemId);
+  let item = items.find(i => i.id === itemId);
+  if (!item) {
+    if (itemId === 'ck-101' || itemId === 'item-1') {
+      item = items.find(i => i.id === 'item-1' || (i.title || '').toLowerCase().includes('casio'));
+    } else if (itemId === 'ck-102' || itemId === 'item-2') {
+      item = items.find(i => i.id === 'item-2' || (i.title || '').toLowerCase().includes('discrete'));
+    } else if (itemId === 'ck-103' || itemId === 'item-3') {
+      item = items.find(i => i.id === 'item-3' || (i.title || '').toLowerCase().includes('breadboard') || (i.title || '').toLowerCase().includes('logic design'));
+    } else if (itemId === 'item-4') {
+      item = items.find(i => i.id === 'item-4' || (i.title || '').toLowerCase().includes('operating systems') || (i.title || '').toLowerCase().includes('3373'));
+    } else if (itemId === 'item-5') {
+      item = items.find(i => i.id === 'item-5' || (i.title || '').toLowerCase().includes('drafting') || (i.title || '').toLowerCase().includes('t-scale'));
+    }
+  }
+  if (!item && items.length > 0) {
+    item = items[0];
+  }
   if (!item) return;
 
   if (!currentUser) {
@@ -4541,24 +5804,8 @@ function handleDetailsChatOfferAction(itemId) {
     return;
   }
 
-  if (item.transaction === 'Sell') {
-    closeDetailsModal();
-    openMakeOfferModal(itemId);
-  } else {
-    // Focus the direct in-modal chat input
-    const chatInput = document.getElementById('studentChatInput');
-    if (chatInput) {
-      chatInput.focus();
-      chatInput.classList.add('ring-2', 'ring-amber-400');
-      setTimeout(() => chatInput.classList.remove('ring-2', 'ring-amber-400'), 1500);
-      showToast({
-        title: 'Direct Chat Ready',
-        message: `Type your message below to negotiate or arrange pickup with ${item.seller.name}!`,
-        type: 'info',
-        icon: 'fa-solid fa-comments'
-      });
-    }
-  }
+  // Opens the peer messaging and negotiation modal
+  openChatModal(item.id);
 }
 
 /**
@@ -4607,7 +5854,7 @@ function openDetailsModal(itemId) {
   if (!item) item = items[0];
   if (!item) return;
 
-  const modal = document.getElementById('itemDetailsModal');
+  const modal = document.getElementById('itemDetailModal') || document.getElementById('itemDetailsModal');
   const content = document.getElementById('itemDetailsContent');
   if (!modal || !content) return;
 
@@ -4680,13 +5927,13 @@ function openDetailsModal(itemId) {
   } else {
     actionButtonsHtml = `
       <div class="flex flex-col sm:flex-row gap-2.5 w-full details-action-group">
-        <!-- Primary Button: Chat / Make Offer -->
+        <!-- Primary Button: Contact Seller / Make Offer -->
         <button type="button" 
                 id="modalPrimaryOfferBtn" 
                 onclick="handleDetailsChatOfferAction('${item.id}')" 
                 class="flex-1 py-3 px-4 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 active:scale-95">
           <i class="fa-solid fa-comments"></i>
-          <span>Chat / Make Offer</span>
+          <span>Contact Seller / Make Offer</span>
         </button>
 
         <!-- Secondary Button: Request to Borrow -->
@@ -4706,12 +5953,12 @@ function openDetailsModal(itemId) {
 
   content.innerHTML = `
     <div class="space-y-5">
-      <!-- 1. FULL-WIDTH ITEM IMAGE WITH CLEAN ROUNDED CORNERS -->
-      <div class="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-900 border border-slate-200/90 shadow-md group item-details-image-container">
-        <div class="relative w-full h-56 sm:h-72 md:h-84 overflow-hidden bg-slate-950">
+      <!-- 1. FULL-WIDTH ITEM IMAGE WITH ZOOM -->
+      <div class="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-900 border border-slate-200/90 shadow-md group item-details-image-container cursor-zoom-in" onclick="this.querySelector('img').classList.toggle('scale-125')">
+        <div class="relative w-full h-56 sm:h-72 md:h-84 overflow-hidden bg-slate-950 flex items-center justify-center">
           <img src="${item.image}" 
                alt="${item.title}" 
-               class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
+               class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
                onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80'" />
           
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-black/25 pointer-events-none"></div>
@@ -4748,10 +5995,13 @@ function openDetailsModal(itemId) {
               </span>
 
               <!-- Course Code Badge -->
-              <span class="course-badge px-2.5 sm:px-3 py-1 rounded-xl text-xs font-black bg-white/95 text-slate-900 shadow-md flex items-center gap-1">
+              <button type="button" 
+                      onclick="closeDetailsModal(); filterByCourseTag('${item.courseCode}');" 
+                      class="course-badge px-2.5 sm:px-3 py-1 rounded-xl text-xs font-black bg-white/95 text-slate-900 hover:text-indigo-600 hover:bg-white shadow-md flex items-center gap-1 transition cursor-pointer" 
+                      title="Filter listings by ${item.courseCode}">
                 <i class="fa-solid fa-book-open text-indigo-600 text-[10px]"></i>
                 ${item.courseCode}
-              </span>
+              </button>
             </div>
 
             <div class="text-[11px] text-white/90 font-medium bg-black/50 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 shadow-xs">
@@ -4776,9 +6026,9 @@ function openDetailsModal(itemId) {
 
         <!-- Pricing Tag -->
         <div class="p-3 sm:p-4 rounded-2xl bg-indigo-50/90 border border-indigo-100 shrink-0 self-start md:self-auto text-left md:text-right min-w-[150px]">
-          <span class="text-[10px] text-indigo-500 font-extrabold uppercase tracking-wider block">Price / Borrow Fee</span>
+          <span class="text-[10px] text-indigo-500 font-extrabold uppercase tracking-wider block">Price / Terms</span>
           <div class="flex items-baseline gap-2 mt-0.5">
-            <span class="text-2xl sm:text-3xl font-black text-indigo-700">${item.priceLabel}</span>
+            <span class="text-2xl sm:text-3xl font-black text-indigo-700">${(item.price === 0 || item.transaction === 'Exchange') ? 'Free Exchange' : (item.priceLabel || `BDT ${item.price}`)}</span>
             ${item.originalPrice ? `<span class="text-xs text-slate-400 line-through">${item.originalPrice}</span>` : ''}
           </div>
           ${item.borrowRate ? `<span class="text-[11px] text-purple-700 font-semibold block mt-0.5"><i class="fa-solid fa-clock mr-1"></i>${item.borrowRate}</span>` : ''}
@@ -4866,10 +6116,12 @@ function openDetailsModal(itemId) {
             </div>
 
             <div class="flex items-center space-x-3.5">
-              <img src="${item.seller.avatar}" 
-                   alt="${item.seller.name}" 
-                   class="w-12 h-12 rounded-full object-cover ring-2 ring-indigo-300 shrink-0 shadow-xs" 
-                   onerror="this.src='https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'" />
+              <div class="w-12 h-12 rounded-full shrink-0 overflow-hidden ring-2 ring-indigo-300 shadow-xs">
+                <img src="${safeAvatarUrl(item.seller.avatar, item.seller.name)}" 
+                     alt="${item.seller.name}" 
+                     class="w-full h-full object-cover rounded-full" 
+                     onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+              </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
@@ -4886,6 +6138,11 @@ function openDetailsModal(itemId) {
                 <!-- Department -->
                 <p class="text-[11px] text-slate-600 font-medium truncate mt-0.5">
                   <i class="fa-solid fa-graduation-cap text-indigo-500 mr-1 text-[10px]"></i>${item.seller.department || item.seller.major || 'Computer Science & Engineering (CSE)'}
+                </p>
+
+                <!-- Semester -->
+                <p class="text-[11px] text-slate-600 font-medium truncate mt-0.5">
+                  <i class="fa-solid fa-user-graduate text-indigo-500 mr-1 text-[10px]"></i>Semester: ${item.seller.semester || item.seller.semesterEnrolled || '6th Semester'}
                 </p>
               </div>
             </div>
@@ -4941,6 +6198,30 @@ function openDetailsModal(itemId) {
 
         </div>
       </div>
+
+      <!-- 4. RELATED ITEMS YOU MAY LIKE -->
+      <div class="pt-6 border-t border-slate-200 mt-6">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+              <i class="fa-solid fa-layer-group text-sm"></i>
+            </div>
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Related Items You May Like</h3>
+              <p class="text-[11px] text-slate-500">More recommended items from ${item.category}</p>
+            </div>
+          </div>
+          <button type="button" 
+                  onclick="closeDetailsModal(); filterByCategoryNav('${item.category}');" 
+                  class="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 hover:underline">
+            <span>View All</span>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </button>
+        </div>
+        <div id="relatedItemsContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <!-- Populated by loadRelatedItems() -->
+        </div>
+      </div>
     </div>
   `;
 
@@ -4959,26 +6240,81 @@ function openDetailsModal(itemId) {
       return;
     }
 
-    showToast({
-      title: 'Message Sent Successfully',
-      message: `Message sent from ${currentUser.email} to ${item.seller.name}!`,
-      type: 'success',
-      icon: 'fa-solid fa-paper-plane'
-    });
-    setTimeout(closeDetailsModal, 1200);
+    closeDetailsModal();
+    openChatModal(item.id);
+    setTimeout(() => {
+      sendChatMessage(val);
+    }, 150);
   });
+
+  // Trigger async loading of related items
+  loadRelatedItems(item.category, item.id);
 
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 }
 
+/**
+ * Load Related Items for Product Details Modal
+ */
+async function loadRelatedItems(currentCategory, currentItemId) {
+  const container = document.getElementById('relatedItemsContainer');
+  if (!container) return;
+  container.innerHTML = '<div class="col-span-full py-4 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-indigo-500"></i> Finding related items...</div>';
+
+  let related = [];
+  const client = (typeof getSupabaseClient === 'function' ? getSupabaseClient() : null) || window.supabaseClient;
+  if (client) {
+    try {
+      const { data, error } = await client
+        .from('items')
+        .select('*')
+        .eq('category', currentCategory)
+        .neq('id', currentItemId)
+        .eq('status', 'Available')
+        .limit(4);
+      if (!error && data && data.length > 0) {
+        related = data;
+      }
+    } catch (e) {
+      console.warn("Supabase loadRelatedItems query failed:", e);
+    }
+  }
+
+  if (!related || related.length === 0) {
+    related = (items || []).filter(item => item.id !== currentItemId && isCategoryMatch(currentCategory, item.category)).slice(0, 4);
+  }
+
+  if (!related || related.length === 0) {
+    container.innerHTML = '<p class="col-span-full text-xs text-slate-400 py-3 text-center">No other items in this category right now.</p>';
+    return;
+  }
+
+  container.innerHTML = related.map(item => `
+    <div class="cursor-pointer p-2.5 rounded-xl border border-slate-200/90 hover:border-indigo-400 hover:shadow-md transition bg-white group flex flex-col justify-between" onclick="openItemDetail('${item.id}')">
+      <div>
+        <div class="h-24 w-full overflow-hidden rounded-lg mb-2 bg-slate-100">
+          <img src="${(item.images && item.images[0]) || item.image || 'assets/default-item.png'}" 
+               alt="${item.title}"
+               class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" 
+               onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80'" />
+        </div>
+        <div class="text-xs font-semibold text-slate-800 truncate group-hover:text-indigo-600 transition" title="${item.title}">${item.title}</div>
+      </div>
+      <div class="text-xs text-indigo-600 font-bold mt-1.5">${(item.price === 0 || item.transaction === 'Exchange') ? 'Free Exchange' : (item.priceLabel || `BDT ${item.price}`)}</div>
+    </div>
+  `).join('');
+}
+
 function closeDetailsModal() {
-  const modal = document.getElementById('itemDetailsModal');
+  const modal = document.getElementById('itemDetailModal') || document.getElementById('itemDetailsModal');
   if (modal) {
     modal.classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
   }
 }
+
+const openItemDetail = openDetailsModal;
 
 /**
  * Post Item Form
@@ -5038,14 +6374,14 @@ function handleNewListingSubmit(e) {
     return;
   }
 
-  const title = document.getElementById('postTitle').value.trim();
-  const category = document.getElementById('postCategory').value;
-  const courseCode = document.getElementById('postCourse').value.trim() || 'General';
+  const title = document.getElementById('postTitle')?.value?.trim() || '';
+  const category = document.getElementById('postCategory')?.value || '';
+  const courseCode = document.getElementById('postCourse')?.value?.trim() || 'General';
   const condition = document.querySelector('input[name="postCondition"]:checked')?.value || 'Good';
   const transaction = document.querySelector('input[name="postTransaction"]:checked')?.value || 'Sell';
-  const location = document.getElementById('postLocation').value.trim() || 'NUB Central Library (Ashkona)';
-  const description = document.getElementById('postDescription').value.trim();
-  const imageUrl = currentUploadedImageDataUrl || document.getElementById('postImageUrl')?.value.trim() || PRESET_IMAGES[0].url;
+  const location = document.getElementById('postLocation')?.value?.trim() || 'NUB Central Library (Ashkona)';
+  const description = document.getElementById('postDescription')?.value?.trim() || '';
+  const imageUrl = currentUploadedImageDataUrl || document.getElementById('postImageUrl')?.value?.trim() || PRESET_IMAGES[0].url;
 
   if (!title || !category || !description) {
     showToast({
@@ -5090,12 +6426,13 @@ function handleNewListingSubmit(e) {
     exchangeFor,
     borrowTerms,
     image: imageUrl,
+    image_url: imageUrl,
     description,
     location,
     seller: {
       name: currentUser.name,
       studentId: currentUser.studentId,
-      avatar: currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+      avatar: currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student'),
       major: `${currentUser.department || 'NUB'} '26`,
       badge: 'NUB Verified Student',
       rating: 5.0,
@@ -5127,6 +6464,25 @@ function handleNewListingSubmit(e) {
   activeFilters.condition = 'All';
   activeFilters.showWishlistOnly = false;
 
+  const headerSearchInput = document.getElementById('headerSearchInput');
+  const searchInput = document.getElementById('searchInput');
+  const mobileStickySearchInput = document.getElementById('mobileStickySearchInput');
+  const headerClearSearchBtn = document.getElementById('headerClearSearchBtn');
+  const mobileClearSearchBtn = document.getElementById('mobileClearSearchBtn');
+
+  if (headerSearchInput) headerSearchInput.value = '';
+  if (searchInput) searchInput.value = '';
+  if (mobileStickySearchInput) mobileStickySearchInput.value = '';
+  if (headerClearSearchBtn) headerClearSearchBtn.classList.add('hidden');
+  if (mobileClearSearchBtn) mobileClearSearchBtn.classList.add('hidden');
+
+  const filterCourse = document.getElementById('filterCourse');
+  const filterCategory = document.getElementById('filterCategory');
+  const filterCondition = document.getElementById('filterCondition');
+  if (filterCourse) filterCourse.value = 'All Courses';
+  if (filterCategory) filterCategory.value = 'All Categories';
+  if (filterCondition) filterCondition.value = 'All';
+
   populateDropdowns();
   updateCategoryPillsUI();
   updateQuickCourseChipsUI();
@@ -5134,8 +6490,8 @@ function handleNewListingSubmit(e) {
   updateNotificationBadges();
 
   showToast({
-    title: 'Listing published successfully! 🎉',
-    message: `"${newItem.title}" (${newItem.courseCode}) is now live on CampusKart NUB!`,
+    title: 'Item posted successfully! 🎉',
+    message: `"${newItem.title}" (${newItem.courseCode}) is now live on CampusKart!`,
     type: 'success',
     actionType: 'item_posted',
     icon: 'fa-solid fa-cloud-arrow-up'
@@ -5304,8 +6660,53 @@ function showToast(msgOrConfig, type = 'info', title = null, actionType = null) 
   setTimeout(dismiss, duration);
 }
 
-// Replace native browser alert() popups with sleek animated toast notifications
+// Global exports for accessibility from inline handlers & window scope
 if (typeof window !== 'undefined') {
+  window.openPostModal = openPostModal;
+  window.closePostModal = closePostModal;
+  window.openDetailsModal = openDetailsModal;
+  window.openItemDetail = openDetailsModal;
+  window.closeDetailsModal = closeDetailsModal;
+  window.loadRelatedItems = loadRelatedItems;
+  window.toggleCategoryDrawer = toggleCategoryDrawer;
+  window.openCategoryDrawer = openCategoryDrawer;
+  window.closeCategoryDrawer = closeCategoryDrawer;
+  window.selectDrawerCategory = selectDrawerCategory;
+  window.filterByDepartment = filterByDepartment;
+  window.filterByCategoryNav = filterByCategoryNav;
+  window.isCategoryMatch = isCategoryMatch;
+  window.openChatModal = openChatModal;
+  window.closeChatModal = closeChatModal;
+  window.handleDetailsChatOfferAction = handleDetailsChatOfferAction;
+  window.handleSendChatMessage = handleSendChatMessage;
+  window.sendChatMessage = sendChatMessage;
+  window.openMakeOfferModal = openChatModal;
+  window.closeMakeOfferModal = closeChatModal;
+  window.openAuthModal = openAuthModal;
+  window.closeAuthModal = closeAuthModal;
+  window.handleIdCardUpload = handleIdCardUpload;
+  window.sendEmailOtp = sendEmailOtp;
+  window.verifyEmailOtp = verifyEmailOtp;
+  window.sendPhoneOtp = sendPhoneOtp;
+  window.verifyPhoneOtp = verifyPhoneOtp;
+  window.openPasswordSetupCard = openPasswordSetupCard;
+  window.handlePasswordSetupSubmit = handlePasswordSetupSubmit;
+  window.completeVerifiedRegistration = completeVerifiedRegistration;
+  window.handleRegisterSubmit = handleRegisterSubmit;
+  window.handleLogout = handleLogout;
+  window.openDashboard = openDashboard;
+  window.closeDashboardModal = closeDashboardModal;
+  window.closeRequestModal = closeRequestModal;
+  window.closeMakeOfferModal = closeMakeOfferModal;
+  window.closeApprovalModal = closeApprovalModal;
+  window.closeReviewModal = closeReviewModal;
+  window.closeEditListingModal = closeEditListingModal;
+  window.filterByCourseTag = filterByCourseTag;
+  window.resetFilters = resetFilters;
+  window.clearSearch = clearSearch;
+  window.handleHeaderSearch = handleHeaderSearch;
+  window.showToast = showToast;
+  window.resetDemoData = resetDemoData;
   window.alert = function(msg) {
     showToast({
       title: 'Campus Notice',
