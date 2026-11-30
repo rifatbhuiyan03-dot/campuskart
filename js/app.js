@@ -846,18 +846,18 @@ function switchAuthTab(mode) {
   if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
 
   if (mode === 'login') {
-    tabLogin?.classList.add('active', 'text-indigo-600');
-    tabLogin?.classList.remove('text-slate-500');
-    tabRegister?.classList.remove('active', 'text-indigo-600');
-    tabRegister?.classList.add('text-slate-500');
+    tabLogin?.classList.add('active', 'bg-white', 'text-indigo-600', 'shadow-xs');
+    tabLogin?.classList.remove('text-slate-500', 'hover:text-slate-700');
+    tabRegister?.classList.remove('active', 'bg-white', 'text-indigo-600', 'shadow-xs');
+    tabRegister?.classList.add('text-slate-500', 'hover:text-slate-700');
 
     formLogin?.classList.remove('hidden');
     formRegister?.classList.add('hidden');
   } else {
-    tabRegister?.classList.add('active', 'text-indigo-600');
-    tabRegister?.classList.remove('text-slate-500');
-    tabLogin?.classList.remove('active', 'text-indigo-600');
-    tabLogin?.classList.add('text-slate-500');
+    tabRegister?.classList.add('active', 'bg-white', 'text-indigo-600', 'shadow-xs');
+    tabRegister?.classList.remove('text-slate-500', 'hover:text-slate-700');
+    tabLogin?.classList.remove('active', 'bg-white', 'text-indigo-600', 'shadow-xs');
+    tabLogin?.classList.add('text-slate-500', 'hover:text-slate-700');
 
     formRegister?.classList.remove('hidden');
     formLogin?.classList.add('hidden');
@@ -4719,6 +4719,7 @@ function bindEvents() {
   // Universal modal backdrop click handler and click isolation for all modal overlays
   const modalConfigs = [
     { id: 'postItemModal', closeFn: closePostModal },
+    { id: 'itemDetailModal', closeFn: closeDetailsModal },
     { id: 'itemDetailsModal', closeFn: closeDetailsModal },
     { id: 'peerChatModal', closeFn: closeChatModal },
     { id: 'authModal', closeFn: closeAuthModal },
@@ -4840,6 +4841,149 @@ if (typeof window !== 'undefined') {
   window.resetFilters = resetFilters;
 }
 
+/**
+ * Flexible Category Matching for E-Commerce Storefront
+ */
+function isCategoryMatch(filterCat, itemCat) {
+  if (!filterCat || filterCat === 'All' || filterCat === 'All Categories') return true;
+  if (!itemCat) return false;
+  const f = filterCat.trim().toLowerCase();
+  const it = itemCat.trim().toLowerCase();
+  if (f === it) return true;
+
+  const map = {
+    'academic books': ['academic books', 'textbooks', 'books', 'notes & study kits'],
+    'textbooks': ['academic books', 'textbooks', 'books'],
+    'electronics & iot': ['electronics & iot', 'tech & electronics', 'electronics', 'tech', 'computing & peripherals', 'computing'],
+    'tech & electronics': ['electronics & iot', 'tech & electronics', 'electronics', 'tech'],
+    'lab equipment & kits': ['lab equipment & kits', 'lab & engineering', 'lab gear', 'lab kits'],
+    'lab & engineering': ['lab equipment & kits', 'lab & engineering', 'lab gear', 'lab kits'],
+    'computing & peripherals': ['computing & peripherals', 'computing', 'peripherals', 'electronics & iot', 'tech & electronics'],
+    'drawing & stationary': ['drawing & stationary', 'notes & study kits', 'stationary', 'drawing', 'notes'],
+    'notes & study kits': ['drawing & stationary', 'notes & study kits', 'study kits', 'notes'],
+    'campus essentials': ['campus essentials', 'dorm & living', 'dorm', 'essentials', 'living'],
+    'dorm & living': ['campus essentials', 'dorm & living', 'dorm', 'essentials', 'living']
+  };
+
+  const synonyms = map[f] || [f];
+  return synonyms.includes(it);
+}
+
+/**
+ * Filter product catalog by category from Circular Bar or Drawer
+ */
+function filterByCategoryNav(cat) {
+  activeFilters.category = cat;
+  const select = document.getElementById('filterCategory');
+  if (select) {
+    let optionFound = false;
+    for (let opt of select.options) {
+      if (opt.value === cat || isCategoryMatch(cat, opt.value)) {
+        select.value = opt.value;
+        optionFound = true;
+        break;
+      }
+    }
+    if (!optionFound && select.options.length > 0) {
+      select.value = select.options[0].value;
+    }
+  }
+
+  // Update UI active state on circular category badges
+  document.querySelectorAll('.category-circle-btn').forEach(btn => {
+    const btnCat = btn.getAttribute('data-category');
+    const ring = btn.querySelector('div');
+    if (btnCat === cat || (cat === 'All Categories' && btnCat === 'All Categories')) {
+      btn.classList.add('active');
+      if (ring) {
+        ring.classList.add('ring-4', 'ring-indigo-500/30', 'border-indigo-600', 'bg-indigo-50');
+      }
+    } else {
+      btn.classList.remove('active');
+      if (ring) {
+        ring.classList.remove('ring-4', 'ring-indigo-500/30', 'border-indigo-600', 'bg-indigo-50');
+      }
+    }
+  });
+
+  // Update legacy category pills if present
+  document.querySelectorAll('.category-pill').forEach(pill => {
+    const pCat = pill.getAttribute('data-category');
+    if (pCat === cat) {
+      pill.classList.add('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
+      pill.classList.remove('bg-white/90', 'text-slate-700');
+    } else {
+      pill.classList.remove('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
+      pill.classList.add('bg-white/90', 'text-slate-700');
+    }
+  });
+
+  renderItems();
+
+  const marketplaceSection = document.getElementById('marketplace');
+  if (marketplaceSection) {
+    marketplaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+/**
+ * Slide-over Category & Department Drawer Controls
+ */
+function toggleCategoryDrawer() {
+  const drawer = document.getElementById('categoryDrawer');
+  if (!drawer) return;
+  const isClosed = drawer.classList.contains('-translate-x-full');
+  if (isClosed) {
+    openCategoryDrawer();
+  } else {
+    closeCategoryDrawer();
+  }
+}
+
+function openCategoryDrawer() {
+  const drawer = document.getElementById('categoryDrawer');
+  const overlay = document.getElementById('categoryDrawerOverlay');
+  if (drawer) drawer.classList.remove('-translate-x-full');
+  if (overlay) overlay.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeCategoryDrawer() {
+  const drawer = document.getElementById('categoryDrawer');
+  const overlay = document.getElementById('categoryDrawerOverlay');
+  if (drawer) drawer.classList.add('-translate-x-full');
+  if (overlay) overlay.classList.add('hidden');
+  document.body.classList.remove('overflow-hidden');
+}
+
+function selectDrawerCategory(cat) {
+  closeCategoryDrawer();
+  filterByCategoryNav(cat);
+}
+
+function filterByDepartment(dept) {
+  closeCategoryDrawer();
+  activeFilters.searchQuery = dept;
+  const input = document.getElementById('headerSearchInput');
+  if (input) input.value = dept;
+  renderItems();
+  const marketplaceSection = document.getElementById('marketplace');
+  if (marketplaceSection) {
+    marketplaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  showToast(`Filtering items for ${dept} department`, 'info');
+}
+
+if (typeof window !== 'undefined') {
+  window.isCategoryMatch = isCategoryMatch;
+  window.filterByCategoryNav = filterByCategoryNav;
+  window.toggleCategoryDrawer = toggleCategoryDrawer;
+  window.openCategoryDrawer = openCategoryDrawer;
+  window.closeCategoryDrawer = closeCategoryDrawer;
+  window.selectDrawerCategory = selectDrawerCategory;
+  window.filterByDepartment = filterByDepartment;
+}
+
 function getFilteredItems() {
   return items.filter(item => {
     if (activeFilters.showWishlistOnly && !wishlist.has(item.id)) {
@@ -4869,7 +5013,7 @@ function getFilteredItems() {
     }
 
     if (activeFilters.category !== 'All Categories') {
-      if (item.category !== activeFilters.category) {
+      if (!isCategoryMatch(activeFilters.category, item.category)) {
         return false;
       }
     }
@@ -5049,30 +5193,36 @@ function generateCardHtml(item) {
   let transactionClass = 'transaction-sell';
   let transactionIcon = 'fa-tag';
   let transactionBadgeLabel = 'FOR SALE';
-  let priceSnippet = `<span class="text-xl font-bold text-slate-900">${item.priceLabel}</span>`;
-
-  if (item.transaction === 'Borrow') {
+  
+  // Format Price in BDT or Free Exchange
+  let priceSnippet = '';
+  if (item.price === 0 || item.transaction === 'Exchange' || (item.priceLabel && item.priceLabel.toLowerCase().includes('exchange'))) {
+    priceSnippet = `
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200 shadow-2xs">
+        <i class="fa-solid fa-arrows-rotate text-[10px]"></i> Free Exchange
+      </span>
+    `;
+  } else if (item.transaction === 'Borrow') {
     transactionClass = 'transaction-borrow';
     transactionIcon = 'fa-clock';
     transactionBadgeLabel = 'BORROW';
+    const borrowFee = (item.price !== undefined && item.price !== null) ? item.price : (item.priceLabel ? item.priceLabel.replace(/\D/g, '') : '30');
     priceSnippet = `
       <div class="flex flex-col">
-        <span class="text-lg font-bold text-purple-700">${item.priceLabel}</span>
-        <span class="text-[11px] text-purple-600/80 font-medium">Lending terms apply</span>
+        <div class="flex items-baseline gap-1">
+          <span class="text-xs font-bold text-purple-600">BDT</span>
+          <span class="text-lg sm:text-xl font-black text-purple-800">${borrowFee}</span>
+          <span class="text-[10px] text-slate-500 font-medium">/ week</span>
+        </div>
+        <span class="text-[10px] text-purple-600 font-medium">Borrow Fee</span>
       </div>
     `;
-  } else if (item.transaction === 'Exchange') {
-    transactionClass = 'transaction-exchange';
-    transactionIcon = 'fa-right-left';
-    transactionBadgeLabel = 'EXCHANGE';
+  } else {
+    const salePrice = (item.price !== undefined && item.price !== null) ? item.price : (item.priceLabel ? item.priceLabel.replace(/\D/g, '') : '0');
     priceSnippet = `
-      <div class="flex flex-col">
-        <span class="text-sm font-bold text-sky-700 flex items-center gap-1">
-          <i class="fa-solid fa-arrows-rotate text-xs"></i> Trade Item
-        </span>
-        <span class="text-[11px] text-slate-500 truncate max-w-[170px]" title="${item.exchangeFor || 'Campus swap'}">
-          ${item.exchangeFor || 'Open to offers'}
-        </span>
+      <div class="flex items-baseline gap-1">
+        <span class="text-xs font-bold text-indigo-600">BDT</span>
+        <span class="text-lg sm:text-xl font-black text-slate-900">${salePrice}</span>
       </div>
     `;
   }
@@ -5185,10 +5335,10 @@ function generateCardHtml(item) {
   }
 
   return `
-    <article class="item-card bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between group hover:border-indigo-300">
+    <article class="item-card bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-indigo-400 transition-all duration-300 overflow-hidden flex flex-col justify-between group cursor-pointer" onclick="openItemDetail('${item.id}')">
       <div>
         <!-- Card Top: Media + Absolute Badges -->
-        <div class="relative w-full h-48 bg-slate-100 overflow-hidden cursor-pointer" onclick="openDetailsModal('${item.id}')">
+        <div class="relative w-full h-48 bg-slate-100 overflow-hidden cursor-pointer" onclick="openItemDetail('${item.id}')">
           <img src="${item.image}" 
                alt="${item.title}" 
                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
@@ -5232,14 +5382,14 @@ function generateCardHtml(item) {
 
         <!-- Card Body Content -->
         <div class="p-4">
-          <!-- Category & Posted Date -->
+          <!-- Category Chip & Posted Date -->
           <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5 font-medium">
-            <span>${item.category}</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">${item.category}</span>
             <span><i class="fa-regular fa-clock mr-1"></i>${item.postedAt || item.datePosted || 'Just now'}</span>
           </div>
 
           <!-- Title -->
-          <h3 class="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors mb-2 cursor-pointer" onclick="openDetailsModal('${item.id}')" title="${item.title}">
+          <h3 class="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors mb-2 cursor-pointer" onclick="openItemDetail('${item.id}')" title="${item.title}">
             ${item.title}
           </h3>
 
@@ -5283,7 +5433,7 @@ function generateCardHtml(item) {
           </div>
         </div>
 
-        <div>
+        <div onclick="event.stopPropagation();">
           ${actionButtonHtml}
         </div>
       </div>
@@ -5449,7 +5599,7 @@ function openDetailsModal(itemId) {
   if (!item) item = items[0];
   if (!item) return;
 
-  const modal = document.getElementById('itemDetailsModal');
+  const modal = document.getElementById('itemDetailModal') || document.getElementById('itemDetailsModal');
   const content = document.getElementById('itemDetailsContent');
   if (!modal || !content) return;
 
@@ -5522,13 +5672,13 @@ function openDetailsModal(itemId) {
   } else {
     actionButtonsHtml = `
       <div class="flex flex-col sm:flex-row gap-2.5 w-full details-action-group">
-        <!-- Primary Button: Chat / Make Offer -->
+        <!-- Primary Button: Contact Seller / Make Offer -->
         <button type="button" 
                 id="modalPrimaryOfferBtn" 
                 onclick="handleDetailsChatOfferAction('${item.id}')" 
                 class="flex-1 py-3 px-4 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 active:scale-95">
           <i class="fa-solid fa-comments"></i>
-          <span>Chat / Make Offer</span>
+          <span>Contact Seller / Make Offer</span>
         </button>
 
         <!-- Secondary Button: Request to Borrow -->
@@ -5548,12 +5698,12 @@ function openDetailsModal(itemId) {
 
   content.innerHTML = `
     <div class="space-y-5">
-      <!-- 1. FULL-WIDTH ITEM IMAGE WITH CLEAN ROUNDED CORNERS -->
-      <div class="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-900 border border-slate-200/90 shadow-md group item-details-image-container">
-        <div class="relative w-full h-56 sm:h-72 md:h-84 overflow-hidden bg-slate-950">
+      <!-- 1. FULL-WIDTH ITEM IMAGE WITH ZOOM -->
+      <div class="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-900 border border-slate-200/90 shadow-md group item-details-image-container cursor-zoom-in" onclick="this.querySelector('img').classList.toggle('scale-125')">
+        <div class="relative w-full h-56 sm:h-72 md:h-84 overflow-hidden bg-slate-950 flex items-center justify-center">
           <img src="${item.image}" 
                alt="${item.title}" 
-               class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
+               class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
                onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80'" />
           
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-black/25 pointer-events-none"></div>
@@ -5621,9 +5771,9 @@ function openDetailsModal(itemId) {
 
         <!-- Pricing Tag -->
         <div class="p-3 sm:p-4 rounded-2xl bg-indigo-50/90 border border-indigo-100 shrink-0 self-start md:self-auto text-left md:text-right min-w-[150px]">
-          <span class="text-[10px] text-indigo-500 font-extrabold uppercase tracking-wider block">Price / Borrow Fee</span>
+          <span class="text-[10px] text-indigo-500 font-extrabold uppercase tracking-wider block">Price / Terms</span>
           <div class="flex items-baseline gap-2 mt-0.5">
-            <span class="text-2xl sm:text-3xl font-black text-indigo-700">${item.priceLabel}</span>
+            <span class="text-2xl sm:text-3xl font-black text-indigo-700">${(item.price === 0 || item.transaction === 'Exchange') ? 'Free Exchange' : (item.priceLabel || `BDT ${item.price}`)}</span>
             ${item.originalPrice ? `<span class="text-xs text-slate-400 line-through">${item.originalPrice}</span>` : ''}
           </div>
           ${item.borrowRate ? `<span class="text-[11px] text-purple-700 font-semibold block mt-0.5"><i class="fa-solid fa-clock mr-1"></i>${item.borrowRate}</span>` : ''}
@@ -5734,6 +5884,11 @@ function openDetailsModal(itemId) {
                 <p class="text-[11px] text-slate-600 font-medium truncate mt-0.5">
                   <i class="fa-solid fa-graduation-cap text-indigo-500 mr-1 text-[10px]"></i>${item.seller.department || item.seller.major || 'Computer Science & Engineering (CSE)'}
                 </p>
+
+                <!-- Semester -->
+                <p class="text-[11px] text-slate-600 font-medium truncate mt-0.5">
+                  <i class="fa-solid fa-user-graduate text-indigo-500 mr-1 text-[10px]"></i>Semester: ${item.seller.semester || item.seller.semesterEnrolled || '6th Semester'}
+                </p>
               </div>
             </div>
 
@@ -5788,6 +5943,30 @@ function openDetailsModal(itemId) {
 
         </div>
       </div>
+
+      <!-- 4. RELATED ITEMS YOU MAY LIKE -->
+      <div class="pt-6 border-t border-slate-200 mt-6">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+              <i class="fa-solid fa-layer-group text-sm"></i>
+            </div>
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Related Items You May Like</h3>
+              <p class="text-[11px] text-slate-500">More recommended items from ${item.category}</p>
+            </div>
+          </div>
+          <button type="button" 
+                  onclick="closeDetailsModal(); filterByCategoryNav('${item.category}');" 
+                  class="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 hover:underline">
+            <span>View All</span>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </button>
+        </div>
+        <div id="relatedItemsContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <!-- Populated by loadRelatedItems() -->
+        </div>
+      </div>
     </div>
   `;
 
@@ -5813,17 +5992,74 @@ function openDetailsModal(itemId) {
     }, 150);
   });
 
+  // Trigger async loading of related items
+  loadRelatedItems(item.category, item.id);
+
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 }
 
+/**
+ * Load Related Items for Product Details Modal
+ */
+async function loadRelatedItems(currentCategory, currentItemId) {
+  const container = document.getElementById('relatedItemsContainer');
+  if (!container) return;
+  container.innerHTML = '<div class="col-span-full py-4 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-indigo-500"></i> Finding related items...</div>';
+
+  let related = [];
+  const client = (typeof getSupabaseClient === 'function' ? getSupabaseClient() : null) || window.supabaseClient;
+  if (client) {
+    try {
+      const { data, error } = await client
+        .from('items')
+        .select('*')
+        .eq('category', currentCategory)
+        .neq('id', currentItemId)
+        .eq('status', 'Available')
+        .limit(4);
+      if (!error && data && data.length > 0) {
+        related = data;
+      }
+    } catch (e) {
+      console.warn("Supabase loadRelatedItems query failed:", e);
+    }
+  }
+
+  if (!related || related.length === 0) {
+    related = (items || []).filter(item => item.id !== currentItemId && isCategoryMatch(currentCategory, item.category)).slice(0, 4);
+  }
+
+  if (!related || related.length === 0) {
+    container.innerHTML = '<p class="col-span-full text-xs text-slate-400 py-3 text-center">No other items in this category right now.</p>';
+    return;
+  }
+
+  container.innerHTML = related.map(item => `
+    <div class="cursor-pointer p-2.5 rounded-xl border border-slate-200/90 hover:border-indigo-400 hover:shadow-md transition bg-white group flex flex-col justify-between" onclick="openItemDetail('${item.id}')">
+      <div>
+        <div class="h-24 w-full overflow-hidden rounded-lg mb-2 bg-slate-100">
+          <img src="${(item.images && item.images[0]) || item.image || 'assets/default-item.png'}" 
+               alt="${item.title}"
+               class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" 
+               onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80'" />
+        </div>
+        <div class="text-xs font-semibold text-slate-800 truncate group-hover:text-indigo-600 transition" title="${item.title}">${item.title}</div>
+      </div>
+      <div class="text-xs text-indigo-600 font-bold mt-1.5">${(item.price === 0 || item.transaction === 'Exchange') ? 'Free Exchange' : (item.priceLabel || `BDT ${item.price}`)}</div>
+    </div>
+  `).join('');
+}
+
 function closeDetailsModal() {
-  const modal = document.getElementById('itemDetailsModal');
+  const modal = document.getElementById('itemDetailModal') || document.getElementById('itemDetailsModal');
   if (modal) {
     modal.classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
   }
 }
+
+const openItemDetail = openDetailsModal;
 
 /**
  * Post Item Form
@@ -6174,7 +6410,16 @@ if (typeof window !== 'undefined') {
   window.openPostModal = openPostModal;
   window.closePostModal = closePostModal;
   window.openDetailsModal = openDetailsModal;
+  window.openItemDetail = openDetailsModal;
   window.closeDetailsModal = closeDetailsModal;
+  window.loadRelatedItems = loadRelatedItems;
+  window.toggleCategoryDrawer = toggleCategoryDrawer;
+  window.openCategoryDrawer = openCategoryDrawer;
+  window.closeCategoryDrawer = closeCategoryDrawer;
+  window.selectDrawerCategory = selectDrawerCategory;
+  window.filterByDepartment = filterByDepartment;
+  window.filterByCategoryNav = filterByCategoryNav;
+  window.isCategoryMatch = isCategoryMatch;
   window.openChatModal = openChatModal;
   window.closeChatModal = closeChatModal;
   window.handleDetailsChatOfferAction = handleDetailsChatOfferAction;
