@@ -2878,6 +2878,15 @@ function saveReviewsToStorage() {
   }
 }
 
+const CIRCULAR_CATEGORY_FILTERS = [
+  'Academic Books',
+  'Electronics & IoT',
+  'Lab Equipment & Kits',
+  'Computing & Peripherals',
+  'Drawing & Stationary',
+  'Campus Essentials'
+];
+
 function populateDropdowns() {
   const courseFilter = document.getElementById('filterCourse');
   const modalCourse = document.getElementById('postCourse');
@@ -2898,11 +2907,19 @@ function populateDropdowns() {
   }
 
   if (categoryFilter) {
-    categoryFilter.innerHTML = CATEGORIES.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+    const filterCategories = Array.from(new Set([
+      'All Categories',
+      ...CIRCULAR_CATEGORY_FILTERS,
+      ...CATEGORIES
+    ]));
+    categoryFilter.innerHTML = filterCategories.map(cat => `<option value="${cat}">${cat === 'All Categories' ? 'All Items' : cat}</option>`).join('');
   }
 
   if (modalCategory) {
-    const selectableCats = CATEGORIES.filter(c => c !== 'All Categories');
+    const selectableCats = Array.from(new Set([
+      ...CATEGORIES.filter(c => c !== 'All Categories'),
+      ...CIRCULAR_CATEGORY_FILTERS
+    ]));
     modalCategory.innerHTML = `<option value="">Select category...</option>` +
       selectableCats.map(cat => `<option value="${cat}">${cat}</option>`).join('');
   }
@@ -3448,6 +3465,31 @@ let currentHeroSlide = 0;
 let heroCarouselTimer = null;
 const HERO_SLIDE_INTERVAL = 3500; // 3.5 seconds
 
+function showCampusInfoToast(topic) {
+  if (topic === 'how') {
+    showToast({
+      title: '💡 How CampusKart Works',
+      message: 'Sign in with your @nub.ac.bd ID, browse or post academic gear, and meet safely inside NUB Central Library or Cafeteria.',
+      type: 'info',
+      icon: 'fa-solid fa-lightbulb'
+    });
+  } else if (topic === 'support') {
+    showToast({
+      title: '💬 NUB Campus Support',
+      message: 'Need help with a handover or listing? Contact Student Peer Desk at Ashkona Library 2nd Floor or campuskart@nub.ac.bd.',
+      type: 'info',
+      icon: 'fa-solid fa-headset'
+    });
+  } else if (topic === 'verified') {
+    showToast({
+      title: '🛡️ NUB Student Verified',
+      message: 'Every buyer, lender & seller is verified via NUB Student ID & @nub.ac.bd campus domain.',
+      type: 'success',
+      icon: 'fa-solid fa-shield-halved'
+    });
+  }
+}
+
 function handleHeaderSearch() {
   const input = document.getElementById('headerSearchInput') || document.getElementById('searchInput');
   if (input) {
@@ -3847,12 +3889,19 @@ function updateCategoryPillsUI() {
   const pills = document.querySelectorAll('.category-pill');
   pills.forEach(p => {
     const cat = p.getAttribute('data-category');
+    const isCircleBtn = p.classList.contains('category-circle-btn');
     if (cat === activeFilters.category) {
-      p.classList.add('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
-      p.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+      p.classList.add('active');
+      if (!isCircleBtn) {
+        p.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600');
+        p.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+      }
     } else {
-      p.classList.remove('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
-      p.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+      p.classList.remove('active');
+      if (!isCircleBtn) {
+        p.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600');
+        p.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+      }
     }
   });
 }
@@ -3918,6 +3967,34 @@ function resetFilters() {
   showToast('Filters cleared', 'info');
 }
 
+function matchesCategoryFilter(item, selectedCategory) {
+  if (!selectedCategory || selectedCategory === 'All Categories' || selectedCategory === 'All Items') {
+    return true;
+  }
+  const itemCat = (item.category || '').trim();
+  if (itemCat === selectedCategory) {
+    return true;
+  }
+
+  const text = `${item.title || ''} ${item.description || ''} ${itemCat}`.toLowerCase();
+  switch (selectedCategory) {
+    case 'Academic Books':
+      return itemCat === 'Textbooks' || itemCat === 'Notes & Study Kits';
+    case 'Electronics & IoT':
+      return itemCat === 'Tech & Electronics' || /\b(breadboard|ic|vlsi|cmos|iot|arduino|circuit|sensor)\b/i.test(text);
+    case 'Lab Equipment & Kits':
+      return (itemCat === 'Lab & Engineering' && !/\b(drafting|t-scale|drawing|stationary)\b/i.test(text)) || /\b(lab|breadboard|vlsi|kit)\b/i.test(text);
+    case 'Computing & Peripherals':
+      return itemCat === 'Tech & Electronics' || /\b(calculator|laptop|keyboard|mouse|usb|microprocessor|8086)\b/i.test(text);
+    case 'Drawing & Stationary':
+      return /\b(drafting|t-scale|drawing|stationary|compass|set square|notes)\b/i.test(text);
+    case 'Campus Essentials':
+      return itemCat === 'Dorm & Living' || /\b(lamp|dorm|bicycle|cycle|bag|essentials)\b/i.test(text);
+    default:
+      return false;
+  }
+}
+
 function getFilteredItems() {
   return items.filter(item => {
     if (activeFilters.showWishlistOnly && !wishlist.has(item.id)) {
@@ -3947,7 +4024,7 @@ function getFilteredItems() {
     }
 
     if (activeFilters.category !== 'All Categories') {
-      if (item.category !== activeFilters.category) {
+      if (!matchesCategoryFilter(item, activeFilters.category)) {
         return false;
       }
     }

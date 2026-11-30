@@ -507,33 +507,54 @@ html, body {
 }
 
 /* Hero Carousel Dots */
+.hero-dot-pattern {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
 .carousel-dot {
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background-color: rgba(255, 255, 255, 0.35);
+  background-color: rgba(255, 255, 255, 0.4);
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
 }
 
 .carousel-dot:hover {
-  background-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(255, 255, 255, 0.78);
 }
 
 .carousel-dot.active {
   width: 22px;
-  background-color: #f97316;
-  box-shadow: 0 0 8px rgba(249, 115, 22, 0.6);
+  background-color: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+}
+
+/* Circular Campus Category Icons */
+.category-circle-btn {
+  cursor: pointer;
+}
+
+.category-circle-btn.active .category-circle-icon {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #4f46e5, 0 10px 18px -6px rgba(79, 70, 229, 0.35);
+  transform: translateY(-2px);
+}
+
+.category-circle-btn.active .category-circle-label {
+  color: #312e81;
+  font-weight: 700;
 }
 
 /* Mobile responsive carousel image smoothing & clean spacing */
 @media (max-width: 640px) {
+  .carousel-slide h1,
   .carousel-slide h2 {
-    font-size: 1.25rem;
-    line-height: 1.25;
+    font-size: 1.2rem;
+    line-height: 1.22;
   }
   .carousel-slide {
-    padding: 0.875rem 0.75rem;
+    padding: 1rem 0.9rem 2.4rem;
   }
 }
 
