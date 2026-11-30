@@ -412,9 +412,11 @@ function getUserVerificationMetadata(user) {
     student_id: meta.student_id || user.studentId || '',
     department: meta.department || user.department || '',
     blood_group: meta.blood_group || user.bloodGroup || '',
-    semester_enrolled: meta.semester_enrolled || user.semesterEnrolled || '',
+    semester_enrolled: meta.semester_enrolled || meta.semester || user.semesterEnrolled || user.semester || '',
     valid_until: meta.valid_until || user.validUntil || ''
   };
+}
+
 function getStudentInitials(name) {
   if (!name || typeof name !== 'string') return 'NUB';
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -440,6 +442,7 @@ function safeAvatarUrl(src, defaultName = 'Student') {
 }
 
 if (typeof window !== 'undefined') {
+  window.getUserVerificationMetadata = getUserVerificationMetadata;
   window.getStudentInitials = getStudentInitials;
   window.getStudentAvatarFallback = getStudentAvatarFallback;
   window.safeAvatarUrl = safeAvatarUrl;
@@ -592,22 +595,17 @@ function updateAuthUI() {
 
     } else {
       // Guest state: Show Login & Sign Up buttons on both desktop and mobile
-      // Guest state: Prominently display Login and Sign Up buttons
       navContainer.innerHTML = `
         <div class="flex items-center space-x-1 sm:space-x-1.5">
           <button type="button" 
                   id="navLoginBtn" 
-                  class="px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/50 transition flex items-center gap-1 border border-slate-200 whitespace-nowrap shrink-0">
-                  onclick="openAuthModal('login')"
-                  class="px-2 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 bg-white border border-slate-200 transition flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer">
+                  class="px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 bg-white border border-slate-200 transition flex items-center gap-1 shadow-2xs active:scale-95 whitespace-nowrap shrink-0 cursor-pointer">
             <i class="fa-solid fa-arrow-right-to-bracket text-xs text-orange-500"></i>
             <span>Login</span>
           </button>
           <button type="button" 
                   id="navRegisterBtn" 
-                  class="flex px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 sm:gap-1.5 active:scale-95 shadow-xs whitespace-nowrap shrink-0">
-                  onclick="openAuthModal('signup')"
-                  class="hidden sm:inline-flex px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 active:scale-95 shadow-xs cursor-pointer">
+                  class="flex px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 sm:gap-1.5 active:scale-95 shadow-xs whitespace-nowrap shrink-0 cursor-pointer">
             <i class="fa-solid fa-user-plus text-xs text-orange-400"></i>
             <span>Sign Up</span>
           </button>
@@ -708,21 +706,9 @@ function updateCampusClock() {
     const mobileClockTime = document.getElementById('mobileClockTime');
     const mobileClockDate = document.getElementById('mobileClockDate');
 
-    // If no clock display elements exist in the DOM, safely return
-    if (
-      !campusClockDisplay &&
-      !mobileClockDisplay &&
-      !navClockText &&
-      !navClockTime &&
-      !navClockDate &&
-      !topTickerClockTime &&
-      !topTickerClockDate &&
-      !mobileClockTime &&
-      !mobileClockDate
-    ) {
-    // If no header or mobile clock element is found in the DOM, simply return or exit safely
-    if (!campusClockDisplay && !mobileClockDisplay && !navCampusClock && !navClockText && 
-        !navClockTime && !navClockDate && !topTickerClockTime && 
+    // If no header or mobile clock element is found in the DOM, exit safely
+    if (!campusClockDisplay && !mobileClockDisplay && !navCampusClock && !navClockText &&
+        !navClockTime && !navClockDate && !topTickerClockTime &&
         !topTickerClockDate && !mobileClockTime && !mobileClockDate) {
       return;
     }
@@ -747,16 +733,6 @@ function updateCampusClock() {
     const monthName = months[now.getMonth()];
     const year = now.getFullYear();
     const dateShortString = `${dayNum} ${monthName} ${year}`;
-
-    // Unified full clock string: "11:15:30 PM • 20 Nov 2026"
-    const fullClockString = `${timeString} • ${dateShortString}`;
-
-    if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;
-    if (mobileClockDisplay) mobileClockDisplay.textContent = fullClockString;
-    if (navClockText) navClockText.textContent = fullClockString;
-
-    if (navClockTime) navClockTime.textContent = timeString;
-    if (navClockDate) navClockDate.textContent = dateShortString;
     const dateFullString = `${dayName}, ${dayNum} ${monthName} ${year}`;
 
     // Unified full clock string as requested: "11:15:30 PM • 20 Nov 2026"
@@ -769,8 +745,6 @@ function updateCampusClock() {
     if (navClockTime) navClockTime.textContent = timeString;
     if (navClockDate) navClockDate.textContent = dateShortString;
     if (topTickerClockTime) topTickerClockTime.textContent = timeString;
-    if (topTickerClockDate) topTickerClockDate.textContent = dateShortString;
-
     if (topTickerClockDate) topTickerClockDate.textContent = dateFullString;
     if (mobileClockTime) mobileClockTime.textContent = timeString;
     if (mobileClockDate) mobileClockDate.textContent = dateShortString;
@@ -945,7 +919,6 @@ function bindAuthEvents() {
       if (!val) {
         regEmailInput.classList.remove('input-valid', 'input-invalid');
         if (emailMsg) {
-          emailMsg.innerHTML = `<i class="fa-solid fa-circle-info text-[10px]"></i> Auto-filled as <strong>{id}@nub.ac.bd</strong> after scan; editable for personal OTP email.`;
           emailMsg.innerHTML = '<i class="fa-solid fa-circle-info text-[10px]"></i> Enter your university <strong>@nub.ac.bd</strong> or personal email';
           emailMsg.className = 'text-[11px] mt-1 text-slate-500 flex items-center gap-1';
         }
@@ -959,7 +932,6 @@ function bindAuthEvents() {
         regEmailInput.classList.remove('input-invalid');
         const isNub = val.endsWith('@nub.ac.bd');
         if (emailMsg) {
-          emailMsg.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid Northern University Bangladesh institutional email`;
           emailMsg.innerHTML = isNub
             ? '<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid Northern University Bangladesh student email domain'
             : '<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid email for Supabase verification code';
@@ -982,7 +954,6 @@ function bindAuthEvents() {
         regEmailInput.classList.add('input-invalid');
         regEmailInput.classList.remove('input-valid');
         if (emailMsg) {
-          emailMsg.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 text-[11px]"></i> Enter a valid <strong>@nub.ac.bd</strong> or personal email address`;
           emailMsg.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-600 text-[11px]"></i> Please enter a valid email address (e.g. name@nub.ac.bd or name@gmail.com)';
           emailMsg.className = 'text-[11px] mt-1 text-rose-600 font-medium flex items-center gap-1';
         }
@@ -1082,47 +1053,6 @@ function handleLoginSubmit(e) {
   }
 }
 
-async function handleRegisterSubmit(e) {
-  e.preventDefault();
-
-  const name = (
-    document.getElementById('studentNameInput') ||
-    document.getElementById('regFullName') ||
-    document.getElementById('regName')
-  )?.value.trim();
-  const email = document.getElementById('regEmail')?.value.trim().toLowerCase();
-  const studentId = (
-    document.getElementById('studentIdInput') ||
-    document.getElementById('regStudentId')
-  )?.value.trim();
-  const department = (
-    document.getElementById('programInput') ||
-    document.getElementById('regProgram') ||
-    document.getElementById('regDepartment')
-  )?.value.trim();
-  const bloodGroup = (
-    document.getElementById('bloodGroupInput') ||
-    document.getElementById('regBloodGroup')
-  )?.value.trim().toUpperCase() || '';
-  const semesterEnrolled = document.getElementById('regSemesterEnrolled')?.value.trim() || '';
-  const validUntil = document.getElementById('regValidUntil')?.value.trim() || '';
-  const avatarPreviewEl =
-    document.getElementById('userAvatarPreview') ||
-    document.getElementById('regAvatarPreview');
-  const avatarUrl =
-    avatarPreviewEl?.getAttribute('src') ||
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
-  const password = document.getElementById('regPassword')?.value;
-  const confirmPassword = document.getElementById('regConfirmPassword')?.value;
-  const terms = document.getElementById('regTerms')?.checked;
-
-  const isGeneralEmailValid = Boolean(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
-  const hasOfficialNubId = Boolean(studentId && /^\d{11}$/.test(studentId));
-
-  if (!isGeneralEmailValid || (!isValidNubEmail(email) && !hasOfficialNubId)) {
-    showAuthAlert('Enter your @nub.ac.bd email (or a valid personal OTP email with a verified 11-digit NUB Student ID).', 'error');
-    document.getElementById('regEmail')?.focus();
-    return;
 /**
  * =========================================================================
  * SMART STUDENT ID CARD OCR & SUPABASE REAL EMAIL OTP REGISTRATION
@@ -1376,9 +1306,6 @@ async function verifyEmailOtp(e) {
     return;
   }
 
-  const existingEmail = registeredUsers.find(u => u.email.toLowerCase() === email);
-  if (existingEmail) {
-    showAuthAlert('This email is already registered. Please sign in instead.', 'error');
   const client = (typeof window !== 'undefined' && window.supabaseClient)
     ? window.supabaseClient
     : (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function'
@@ -1495,49 +1422,6 @@ async function handlePasswordSetupSubmit() {
     return;
   }
 
-  const userMetadata = {
-    full_name: name,
-    student_id: studentId,
-    department,
-    blood_group: bloodGroup,
-    semester_enrolled: semesterEnrolled,
-    valid_until: validUntil,
-    institutional_email: hasOfficialNubId ? `${studentId}@nub.ac.bd` : email,
-    nub_verified: true
-  };
-
-  // Persist extracted NUB ID attributes in Supabase Auth user_metadata when configured
-  if (typeof isSupabaseActive !== 'undefined' && isSupabaseActive && supabaseClientInstance?.auth?.signUp) {
-    try {
-      await supabaseClientInstance.auth.signUp({
-        email,
-        password,
-        options: { data: userMetadata }
-      });
-    } catch (sbErr) {
-      console.warn('Supabase auth.signUp notice (continuing with local session):', sbErr);
-    }
-  } else if (typeof window !== 'undefined' && window.SupabaseService?.signUpStudentWithMetadata) {
-    try {
-      await window.SupabaseService.signUpStudentWithMetadata(email, password, userMetadata);
-    } catch (sbErr) {
-      console.warn('SupabaseService signUp notice (continuing with local session):', sbErr);
-    }
-  }
-
-  const newUser = {
-    id: `nub-user-${Date.now().toString().slice(-5)}`,
-    name,
-    email,
-    studentId,
-    department,
-    bloodGroup,
-    semesterEnrolled,
-    validUntil,
-    password,
-    avatar: avatarUrl,
-    user_metadata: userMetadata,
-    createdAt: new Date().toISOString()
   if (saveBtn) saveBtn.disabled = true;
   if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';
 
@@ -1713,14 +1597,6 @@ async function handlePasswordSetupSubmit() {
 
   // Update UI badge to "Verified NUB Student ✓" and update top header navbar to show name and cropped profile image
   updateAuthUI();
-  e.target.reset();
-  if (typeof window !== 'undefined' && window.NubOcrScanner) {
-    window.NubOcrScanner.clearOcrFormFields?.();
-    window.NubOcrScanner.resetUploadedCardPreview?.();
-  }
-  closeAuthModal();
-
-  showToast(`🎉 Registration successful! Welcome to CampusKart, ${name} (NUB ID ${studentId} verified)`, 'success');
 
   // Reset forms and modal views
   const regForm = document.getElementById('registerForm');
@@ -1739,8 +1615,13 @@ async function handlePasswordSetupSubmit() {
   extractedAvatarDataUrl = null;
   window.isFrontCardVerified = false;
   window.currentRegistrationData = null;
-  if (window.NubOcrScanner && typeof window.NubOcrScanner.clearFileInputAndAvatarPreview === 'function') {
-    window.NubOcrScanner.clearFileInputAndAvatarPreview();
+  if (window.NubOcrScanner) {
+    if (typeof window.NubOcrScanner.clearFileInputAndAvatarPreview === 'function') {
+      window.NubOcrScanner.clearFileInputAndAvatarPreview();
+    }
+    if (typeof window.NubOcrScanner.clearOcrFormFields === 'function') {
+      window.NubOcrScanner.clearOcrFormFields();
+    }
   }
 
   closeAuthModal();
@@ -2564,7 +2445,14 @@ function openDashboard(defaultTab = 'listings') {
   const verificationBadgesEl = document.getElementById('dashVerificationBadges');
   const meta = getUserVerificationMetadata(currentUser);
 
-  if (userAvatar) userAvatar.src = currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
+  if (userAvatar) {
+    const rawAvatar = currentUser.avatar || currentUser.avatar_url;
+    userAvatar.src = rawAvatar ? (rawAvatar.startsWith('data:') ? rawAvatar : encodeURI(rawAvatar)) : getStudentAvatarFallback(meta.full_name || currentUser.name || 'Student');
+    userAvatar.onerror = function() {
+      this.onerror = null;
+      this.src = getStudentAvatarFallback(meta.full_name || currentUser.name || 'Student');
+    };
+  }
   if (userName) userName.textContent = meta.full_name || currentUser.name;
   if (userDept) userDept.textContent = meta.department || currentUser.department || 'Computer Science & Engineering (CSE)';
   if (userIdBadge) userIdBadge.textContent = `ID: ${meta.student_id || currentUser.studentId}`;
@@ -2583,17 +2471,6 @@ function openDashboard(defaultTab = 'listings') {
     verificationBadgesEl.innerHTML = pills.join('');
     verificationBadgesEl.classList.toggle('hidden', pills.length === 0);
   }
-  if (userAvatar) {
-    const rawAvatar = currentUser.avatar || currentUser.avatar_url;
-    userAvatar.src = rawAvatar ? (rawAvatar.startsWith('data:') ? rawAvatar : encodeURI(rawAvatar)) : getStudentAvatarFallback(currentUser.name || 'Student');
-    userAvatar.onerror = function() {
-      this.onerror = null;
-      this.src = getStudentAvatarFallback(currentUser.name || 'Student');
-    };
-  }
-  if (userName) userName.textContent = currentUser.name;
-  if (userDept) userDept.textContent = currentUser.department || 'Computer Science & Engineering (CSE)';
-  if (userIdBadge) userIdBadge.textContent = `ID: ${currentUser.studentId}`;
 
   // Switch to the requested tab
   if (defaultTab === 'requests') {
@@ -5131,15 +5008,22 @@ function filterByCategoryNav(cat) {
     }
   });
 
-  // Update legacy category pills if present
+  // Update legacy category pills (preserve circular icon buttons' own styling)
   document.querySelectorAll('.category-pill').forEach(pill => {
     const pCat = pill.getAttribute('data-category');
+    const isCircleBtn = pill.classList.contains('category-circle-btn');
     if (pCat === cat) {
-      pill.classList.add('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
-      pill.classList.remove('bg-white/90', 'text-slate-700');
+      pill.classList.add('active');
+      if (!isCircleBtn) {
+        pill.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600');
+        pill.classList.remove('bg-white/90', 'text-slate-700');
+      }
     } else {
-      pill.classList.remove('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
-      pill.classList.add('bg-white/90', 'text-slate-700');
+      pill.classList.remove('active');
+      if (!isCircleBtn) {
+        pill.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600');
+        pill.classList.add('bg-white/90', 'text-slate-700');
+      }
     }
   });
 
@@ -5266,8 +5150,7 @@ function getFilteredItems() {
     }
 
     if (activeFilters.category !== 'All Categories') {
-      if (!matchesCategoryFilter(item, activeFilters.category)) {
-      if (!isCategoryMatch(activeFilters.category, item.category)) {
+      if (!matchesCategoryFilter(item, activeFilters.category) && !isCategoryMatch(activeFilters.category, item.category)) {
         return false;
       }
     }
@@ -5769,7 +5652,6 @@ function renderStarRating(rating = 5.0) {
  * Handler for Primary "Chat / Make Offer" button inside Details Modal
  */
 function handleDetailsChatOfferAction(itemId) {
-  const item = items.find(i => i.id === itemId);
   let item = items.find(i => i.id === itemId);
   if (!item) {
     if (itemId === 'ck-101' || itemId === 'item-1') {

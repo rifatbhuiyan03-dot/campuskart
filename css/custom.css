@@ -866,7 +866,6 @@ html, body {
 }
 
 /* ==========================================================================
-<<<<<<< HEAD
    PEER CHAT & OFFER NEGOTIATION STYLES
    ========================================================================== */
 .chat-bubble-me {
@@ -875,7 +874,8 @@ html, body {
   border-radius: 1.25rem 1.25rem 0.25rem 1.25rem;
   box-shadow: 0 4px 6px -1px rgba(234, 88, 12, 0.2);
 }
-=======
+
+/* ==========================================================================
    STUDENT REGISTRATION MODAL (NUB THEME, MULTI-STEP CARDS & VERIFICATION UI)
    ========================================================================== */
 
@@ -1662,9 +1662,6 @@ html, body {
     border-top: 1px solid rgba(217, 119, 6, 0.25);
   }
 }
-
-
->>>>>>> origin/ruma-dev
 
 .chat-bubble-seller {
   background: #ffffff;

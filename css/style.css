@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 /**
  * ==========================================================================
  * CampusKart - Mobile UI Polish & Responsive Stylesheet (css/style.css)
@@ -96,8 +95,8 @@
   width: 100%;
 }
 
-/* Rounded-full chips with clean borders */
-.category-pill,
+/* Rounded-full chips with clean borders (excluding circular icon cards) */
+.category-pill:not(.category-circle-btn),
 .category-chip-btn {
   display: inline-flex;
   align-items: center;
@@ -119,14 +118,14 @@
   scroll-snap-align: start;
 }
 
-.category-pill:hover,
+.category-pill:not(.category-circle-btn):hover,
 .category-chip-btn:hover {
   border-color: #a5b4fc;
   color: #4f46e5;
   background-color: #f8fafc;
 }
 
-.category-pill.active,
+.category-pill:not(.category-circle-btn).active,
 .category-chip-btn.active {
   background-color: #4f46e5 !important;
   border-color: #4f46e5 !important;
@@ -208,7 +207,8 @@
 
 #passwordSetupCard input:focus {
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
-=======
+}
+
 /* ==========================================================================
    CampusKart - NUB Student ID Scanner & Registration Fields Styles
    Companion stylesheet for NUB ID OCR Scanner & Responsive Field Grid.
@@ -609,5 +609,4 @@
     width: 3.5rem;
     height: 3.5rem;
   }
->>>>>>> origin/ruma-dev
 }
