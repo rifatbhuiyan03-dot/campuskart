@@ -1050,6 +1050,10 @@
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" id="dashEditProfileBtn" onclick="openEditProfileModal()" class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-xs font-semibold rounded-full transition inline-flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-user-pen text-[11px]"></i>
+              <span>Edit Profile</span>
+            </button>
             <button type="button" id="dashResetDemoBtn" onclick="resetDemoData()" class="reset-demo-btn px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-full transition cursor-pointer">Reset Demo</button>
             <button type="button" id="dashPostShortcutBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-full transition cursor-pointer">+ Add Item</button>
           </div>
@@ -1323,6 +1327,140 @@
     </div>
   </div>
 
+  <!-- ================= EDIT PROFILE MODAL ================= -->
+  <div id="editProfileModal" onclick="if(event.target === this) closeEditProfileModal();" class="hidden fixed inset-0 z-[2050] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+    <div class="varsity-modal-card bg-white rounded-2xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-gray-100 animate-pop my-8 relative">
+      <button type="button" id="closeEditProfileBtn" onclick="closeEditProfileModal()" aria-label="Close Edit Profile modal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer">
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+
+      <div class="mb-5 pr-8">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600 text-[11px] font-semibold mb-2">
+          <i class="fa-solid fa-user-pen"></i>
+          <span>Campus Profile</span>
+        </div>
+        <h3 class="text-xl font-bold text-slate-900">Edit Profile</h3>
+        <p class="text-xs text-slate-500 mt-1">Keep your Northern University Bangladesh student details up to date.</p>
+      </div>
+
+      <div id="editProfileAlert" class="hidden varsity-alert-error px-3.5 py-2.5 text-xs font-medium mb-4 flex items-start gap-2">
+        <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+        <span id="editProfileAlertText">Unable to save profile changes.</span>
+      </div>
+
+      <form id="editProfileForm" class="space-y-4" novalidate>
+        <div>
+          <label for="editProfileFullName" class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name</label>
+          <input type="text" id="editProfileFullName" required placeholder="e.g., MD. Rifat Bhuiyan" class="varsity-input w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-slate-900 placeholder:text-slate-400" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="editProfileStudentId" class="block text-xs font-semibold text-slate-700 mb-1.5">Student ID</label>
+            <input type="text" id="editProfileStudentId" required placeholder="e.g., 42240201669" class="varsity-input w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-slate-900 placeholder:text-slate-400" />
+          </div>
+          <div>
+            <label for="editProfileDepartment" class="block text-xs font-semibold text-slate-700 mb-1.5">Department</label>
+            <select id="editProfileDepartment" required class="varsity-input w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-slate-900">
+              <option value="CSE">CSE</option>
+              <option value="ECSE">ECSE</option>
+              <option value="EEE">EEE</option>
+              <option value="BBA">BBA</option>
+              <option value="ENG">English (ENG)</option>
+              <option value="LLB">Law (LLB)</option>
+              <option value="B.Pharm">Pharmacy (B.Pharm)</option>
+              <option value="Textile">Textile Engineering</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="editProfileSemester" class="block text-xs font-semibold text-slate-700 mb-1.5">Semester</label>
+            <input type="text" id="editProfileSemester" placeholder="e.g., Summer 2024" class="varsity-input w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-slate-900 placeholder:text-slate-400" />
+          </div>
+          <div>
+            <label for="editProfileBloodGroup" class="block text-xs font-semibold text-slate-700 mb-1.5">Blood Group</label>
+            <select id="editProfileBloodGroup" class="varsity-input w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-slate-900">
+              <option value="">Select Blood Group</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+          <button type="button" onclick="closeEditProfileModal()" class="px-4 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" id="saveProfileBtn" class="varsity-btn-primary px-5 py-2.5 rounded-xl text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer">
+            <i id="saveProfileSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-xs"></i>
+            <span id="saveProfileBtnText">Save Profile</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= VERIFY EMAIL (OTP) MODAL ================= -->
+  <div id="verifyEmailOtpModal" onclick="if(event.target === this) closeVerifyEmailOtpModal();" class="hidden fixed inset-0 z-[2060] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+    <div class="varsity-modal-card bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-gray-100 animate-pop my-8 relative text-center">
+      <button type="button" id="closeVerifyOtpModalBtn" onclick="closeVerifyEmailOtpModal()" aria-label="Close Email Verification modal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer">
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl mb-4">
+        <i class="fa-solid fa-envelope-circle-check"></i>
+      </div>
+
+      <h3 class="text-xl font-bold text-slate-900">Verify Your Email</h3>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
+        Enter 6-Digit Verification Code sent to your email
+      </p>
+      <p id="verifyOtpEmailDisplay" class="mt-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50/80 inline-block px-3 py-1 rounded-full break-all"></p>
+
+      <div id="verifyOtpModalAlert" class="hidden varsity-alert-error px-3.5 py-2.5 text-xs font-medium mt-4 text-left flex items-start gap-2">
+        <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+        <span id="verifyOtpModalAlertText">Invalid or expired verification code.</span>
+      </div>
+
+      <form id="verifyOtpModalForm" class="mt-5 space-y-4" novalidate>
+        <div>
+          <label for="verifyOtpModalCode" class="sr-only">6-Digit Verification Code</label>
+          <input
+            type="text"
+            id="verifyOtpModalCode"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            placeholder="000000"
+            class="varsity-input varsity-otp-input w-full px-4 py-3.5 rounded-xl border border-gray-200 bg-slate-50/50 text-center text-2xl font-bold text-slate-900 placeholder:text-slate-300"
+          />
+        </div>
+
+        <button type="submit" id="verifyOtpModalSubmitBtn" class="varsity-btn-primary w-full py-3 px-5 rounded-xl text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer">
+          <i id="verifyOtpModalSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-xs"></i>
+          <span id="verifyOtpModalSubmitText">Verify &amp; Complete Registration</span>
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-gray-100 flex items-center justify-center gap-2 text-xs text-slate-500">
+        <span>Didn't receive the code?</span>
+        <button type="button" id="verifyOtpModalResendBtn" class="font-semibold text-indigo-600 hover:text-indigo-700 disabled:text-slate-400 disabled:cursor-not-allowed transition cursor-pointer">
+          Resend Code
+        </button>
+        <span id="verifyOtpCooldownText" class="hidden font-mono text-[11px] text-slate-400">(01:00)</span>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= TOAST CONTAINER ================= -->
   <div id="toastContainer" class="fixed top-4 right-5 z-[3000] flex flex-col items-end gap-2.5 w-[92vw] max-w-sm pointer-events-none"></div>
 
@@ -1331,6 +1469,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="js/data.js"></script>
   <script src="js/supabase-config.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/app.js"></script>
   <script src="js/ocr-scanner.js"></script>
 </body>

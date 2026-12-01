@@ -266,3 +266,74 @@ html.dark textarea {
   color: #f8fafc;
   border-color: #334155;
 }
+
+/* 9. Edit Profile & Email OTP Verification Modals (Varsity Market Minimalist System) */
+.varsity-modal-card {
+  background-color: #ffffff;
+  border-radius: 1rem;
+  border: 1px solid #f3f4f6;
+  box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.14), 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+}
+
+.varsity-input {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.varsity-input:focus {
+  outline: none;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+}
+
+.varsity-btn-primary {
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+  box-shadow: 0 8px 18px -6px rgba(79, 70, 229, 0.5);
+  transition: transform 0.16s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+
+.varsity-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 22px -6px rgba(79, 70, 229, 0.58);
+}
+
+.varsity-btn-primary:disabled {
+  opacity: 0.68;
+  cursor: not-allowed;
+}
+
+.varsity-otp-input {
+  letter-spacing: 0.55em;
+  text-indent: 0.55em;
+  font-variant-numeric: tabular-nums;
+}
+
+.varsity-otp-input::placeholder {
+  letter-spacing: 0.25em;
+  text-indent: 0;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.varsity-alert-error {
+  background-color: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #be123c;
+  border-radius: 0.75rem;
+}
+
+html.dark .varsity-modal-card {
+  background-color: #111827 !important;
+  border-color: #1f2937 !important;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .varsity-input:focus {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
+}
+
+html.dark .varsity-alert-error {
+  background-color: rgba(159, 18, 57, 0.2);
+  border-color: rgba(244, 63, 94, 0.35);
+  color: #fda4af;
+}

@@ -465,6 +465,36 @@ const SupabaseService = {
     }
 
     return { success: true, count: rows.length };
+  },
+
+  async updateProfile(data) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient) {
+      throw new Error('Supabase client is not initialized.');
+    }
+
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+    if (userError) throw userError;
+    if (!user) {
+      throw new Error('No active authenticated session found.');
+    }
+
+    const payload = {
+      full_name: data.fullName,
+      student_id: data.studentId,
+      department: data.department,
+      semester: data.semester,
+      blood_group: data.bloodGroup,
+      updated_at: new Date()
+    };
+
+    const { error } = await supabaseClient
+      .from('profiles')
+      .update(payload)
+      .eq('id', user.id);
+
+    if (error) throw error;
+    return { success: true, user, profile: payload };
   }
 };
 

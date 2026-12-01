@@ -468,6 +468,10 @@ function updateAuthUI() {
                 <i class="fa-regular fa-user text-indigo-500 text-xs w-4"></i>
                 <span>My Profile &amp; Listings</span>
               </button>
+              <button type="button" id="menuEditProfileBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center gap-2.5 transition cursor-pointer">
+                <i class="fa-solid fa-user-pen text-indigo-500 text-xs w-4"></i>
+                <span>Edit Profile</span>
+              </button>
               <button type="button" id="menuTransactionsBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center justify-between transition cursor-pointer">
                 <span class="flex items-center gap-2.5">
                   <i class="fa-solid fa-arrows-rotate text-indigo-500 text-xs w-4"></i>
@@ -503,6 +507,10 @@ function updateAuthUI() {
       document.getElementById('menuProfileBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
         openDashboard('listings');
+      });
+      document.getElementById('menuEditProfileBtn')?.addEventListener('click', () => {
+        menu?.classList.add('hidden');
+        if (typeof openEditProfileModal === 'function') openEditProfileModal();
       });
       document.getElementById('menuTransactionsBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
@@ -552,6 +560,10 @@ function updateAuthUI() {
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="closeSideDrawer(); if (typeof openEditProfileModal === 'function') openEditProfileModal();" class="py-1.5 px-3 rounded-full bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white cursor-pointer col-span-2 inline-flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-user-pen text-[11px]"></i>
+            <span>Edit Profile</span>
+          </button>
           <button type="button" onclick="closeSideDrawer(); openDashboard('listings');" class="py-1.5 px-3 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 cursor-pointer">
             Dashboard
           </button>
@@ -1624,8 +1636,32 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
         } else if (updateData?.user) {
           user = updateData.user;
         }
+      } else if (isDirectTwoStep && registrationData.email && typeof window.registerWithEmailOtp === 'function') {
+        // Direct Email + Password + Student ID registration -> signUp & open 6-digit Verify Email (OTP) Modal (no auto-login)
+        try {
+          await window.registerWithEmailOtp({
+            email: registrationData.email,
+            password: enteredPassword,
+            fullName: registrationData.fullName,
+            studentId: registrationData.studentId,
+            department: registrationData.department || 'ECSE',
+            bloodGroup: registrationData.bloodGroup || 'A+',
+            semester: registrationData.semester || 'Summer 2024',
+            validUntil: registrationData.validUntil || 'Spring 2028',
+            avatarUrl: registrationData.avatarUrl || null,
+            phone: registrationData.phone || null
+          });
+        } catch (regErr) {
+          const errMsg = (regErr && regErr.message) || 'Could not start registration. Please try again.';
+          showAuthAlert(errMsg, 'error');
+          showToast(errMsg, 'error');
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+          if (saveBtnText) saveBtnText.textContent = isDirectTwoStep ? 'Complete Registration' : 'Save & Complete Registration';
+        }
+        return;
       } else if (registrationData.email) {
-        // Direct Email + Password registration in Step 1 -> Step 2
+        // Fallback Email + Password registration
         const { data: signUpData, error: signUpError } = await supabaseClient.auth.signUp({
           email: registrationData.email,
           password: enteredPassword,
@@ -4963,6 +4999,8 @@ function bindEvents() {
       closeMakeOfferModal();
       closeApprovalModal();
       closeReviewModal();
+      if (typeof closeEditProfileModal === 'function') closeEditProfileModal();
+      if (typeof closeVerifyEmailOtpModal === 'function') closeVerifyEmailOtpModal();
       document.getElementById('userDropdownMenu')?.classList.add('hidden');
       document.getElementById('searchCategoryPopover')?.classList.add('hidden');
       document.querySelectorAll('.card-quick-menu').forEach(m => m.classList.add('hidden'));
@@ -4987,7 +5025,9 @@ function bindEvents() {
     { id: 'requestModal', closeFn: closeRequestModal },
     { id: 'makeOfferModal', closeFn: closeMakeOfferModal },
     { id: 'approvalModal', closeFn: closeApprovalModal },
-    { id: 'reviewModal', closeFn: closeReviewModal }
+    { id: 'reviewModal', closeFn: closeReviewModal },
+    { id: 'editProfileModal', closeFn: () => { if (typeof closeEditProfileModal === 'function') closeEditProfileModal(); } },
+    { id: 'verifyEmailOtpModal', closeFn: () => { if (typeof closeVerifyEmailOtpModal === 'function') closeVerifyEmailOtpModal(); } }
   ];
 
   modalConfigs.forEach(({ id, closeFn }) => {
