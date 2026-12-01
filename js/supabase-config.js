@@ -75,8 +75,8 @@ function initSupabaseClient() {
     try {
       supabaseClient = window.supabase.createClient(url, anonKey, {
         auth: {
-          persistSession: false,
-          autoRefreshToken: false
+          persistSession: true,
+          autoRefreshToken: true
         }
       });
       window.supabaseClient = supabaseClient;

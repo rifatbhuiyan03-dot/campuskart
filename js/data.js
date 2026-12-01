@@ -208,7 +208,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-1',
     title: 'Casio fx-991MS Scientific Calculator',
-    category: 'Tech & Electronics',
+    category: 'Electronics',
     courseCode: 'MATH 201',
     condition: 'Like New',
     transaction: 'Sell',
@@ -280,7 +280,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-3',
     title: 'Digital Logic Design Breadboard with IC 7408, 7432, 7404 Kit',
-    category: 'Lab & Engineering',
+    category: 'Electronics',
     courseCode: 'CSE 123',
     condition: 'Like New',
     transaction: 'Borrow',
@@ -316,7 +316,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-4',
     title: 'CSE 3373 Operating Systems Notes & Solved Midterm Kit',
-    category: 'Notes & Study Kits',
+    category: 'Stationery & Supplies',
     courseCode: 'CSE 3373',
     condition: 'Like New',
     transaction: 'Exchange',
@@ -352,7 +352,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-5',
     title: 'Drafting T-Scale & Engineering Drawing Set',
-    category: 'Lab & Engineering',
+    category: 'Stationery & Supplies',
     courseCode: 'ENG 101',
     condition: 'Good',
     transaction: 'Sell',
@@ -388,7 +388,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-6',
     title: 'VLSI Design & CMOS Circuit Implementation Kit',
-    category: 'Lab & Engineering',
+    category: 'Electronics',
     courseCode: 'CSE 412',
     condition: 'Brand New',
     transaction: 'Sell',
@@ -504,7 +504,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-9',
     title: 'Dorm Room Ergonomic LED Desk Lamp with USB Charging Port',
-    category: 'Dorm & Living',
+    category: 'Appliances',
     courseCode: 'General',
     condition: 'Like New',
     transaction: 'Sell',
@@ -576,7 +576,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-11',
     title: 'Microprocessor & Assembly 8086 Complete Lab Manual',
-    category: 'Lab & Engineering',
+    category: 'Stationery & Supplies',
     courseCode: 'CSE 211',
     condition: 'Like New',
     transaction: 'Borrow',
@@ -684,7 +684,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-14',
     title: 'Electrical Circuits Solved Exam Bank & Formula Sheet Bundle',
-    category: 'Notes & Study Kits',
+    category: 'Stationery & Supplies',
     courseCode: 'EEE 101',
     condition: 'Like New',
     transaction: 'Exchange',
@@ -720,7 +720,7 @@ const INITIAL_ITEMS = [
   {
     id: 'item-15',
     title: 'High-Precision Electronic Digital Vernier Caliper & Micrometer',
-    category: 'Lab & Engineering',
+    category: 'Accessories',
     courseCode: 'PHY 101',
     condition: 'Brand New',
     transaction: 'Sell',
@@ -786,6 +786,78 @@ const INITIAL_ITEMS = [
     datePosted: '5 days ago',
     views: 81,
     isFeatured: false,
+    activeRequest: null,
+    borrowDetails: null
+  },
+  {
+    id: 'item-17',
+    title: 'Aluminum Ergonomic Laptop Stand & 15.6" Padded Sleeve',
+    category: 'Accessories',
+    courseCode: 'General',
+    condition: 'Like New',
+    transaction: 'Sell',
+    transactionType: 'Sell',
+    price: 480,
+    priceLabel: '৳480',
+    currency: '৳',
+    borrowRate: null,
+    borrowTerms: null,
+    exchangeFor: null,
+    status: 'Available',
+    location: 'NUB Ashkona Cafeteria',
+    seller: {
+      name: 'Rifat Hasan',
+      studentId: '202110045',
+      role: "Student (CSE '25)",
+      avatar: 'assets/MD Nayan Ahmmed.png',
+      email: 'rifat.cse@nub.ac.bd',
+      department: 'Computer Science & Engineering (CSE)',
+      rating: 4.9,
+      reviewsCount: 5,
+      responseTime: '< 10 mins'
+    },
+    image: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=800&q=80',
+    image_url: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=800&q=80',
+    description: 'Foldable 6-angle aluminum alloy laptop riser with matching water-resistant 15.6-inch sleeve. Great for long lab coding sessions.',
+    datePosted: 'Today, 1:15 PM',
+    views: 44,
+    isFeatured: true,
+    activeRequest: null,
+    borrowDetails: null
+  },
+  {
+    id: 'item-18',
+    title: 'Compact 1.2L Hostel Electric Kettle & Study Mug Set',
+    category: 'Appliances',
+    courseCode: 'General',
+    condition: 'Good',
+    transaction: 'Sell',
+    transactionType: 'Sell',
+    price: 0,
+    priceLabel: 'FREE',
+    currency: '৳',
+    borrowRate: null,
+    borrowTerms: null,
+    exchangeFor: null,
+    status: 'Available',
+    location: 'North Campus Hall Gate',
+    seller: {
+      name: 'Ruma Akter',
+      studentId: '202220015',
+      role: "Student (CSE '26)",
+      avatar: 'assets/Afia Afrin.png',
+      email: 'ruma.cse@nub.ac.bd',
+      department: 'Computer Science & Engineering (CSE)',
+      rating: 5.0,
+      reviewsCount: 4,
+      responseTime: '< 10 mins'
+    },
+    image: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=800&q=80',
+    image_url: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=800&q=80',
+    description: 'Graduating student donation! Clean stainless steel 1.2L electric kettle with auto shut-off, ideal for dorm coffee & late-night exam prep.',
+    datePosted: 'Today, 4:00 PM',
+    views: 72,
+    isFeatured: true,
     activeRequest: null,
     borrowDetails: null
   }
@@ -887,10 +959,10 @@ const INITIAL_REVIEWS = [
 const CATEGORIES = [
   'All Categories',
   'Textbooks',
-  'Tech & Electronics',
-  'Lab & Engineering',
-  'Dorm & Living',
-  'Notes & Study Kits'
+  'Stationery & Supplies',
+  'Appliances',
+  'Accessories',
+  'Electronics'
 ];
 
 const POPULAR_COURSES = [

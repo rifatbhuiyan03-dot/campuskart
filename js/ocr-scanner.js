@@ -246,9 +246,11 @@
       if (el) {
         el.value = '';
         if (id === 'regEmail') {
-          el.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
+          el.placeholder = 'name@nub.ac.bd or personal email';
+          el.readOnly = false;
+        } else {
+          el.readOnly = true;
         }
-        el.readOnly = (id === 'regStudentId');
         el.classList.remove('is-autofilled');
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -278,6 +280,12 @@
     if (frontCardImgPreview) frontCardImgPreview.src = '';
     if (frontPreviewContainer) frontPreviewContainer.classList.add('hidden');
     if (frontDropzonePrompt) frontDropzonePrompt.classList.remove('hidden');
+
+    const dropzone = document.getElementById('idCardFrontDropzone');
+    if (dropzone) {
+      dropzone.classList.remove('border-emerald-400', 'bg-emerald-50/20');
+      dropzone.classList.add('border-indigo-200');
+    }
 
     const regAvatarPreview = document.getElementById('regAvatarPreview');
     const regAvatarBadge = document.getElementById('regAvatarBadge') || document.getElementById('regAvatarCheckBadge');
@@ -596,7 +604,19 @@
         new CustomEvent('idCardScanned', { detail: window.currentRegistrationData })
       );
 
-      showAlertOrToast(`Authentic NUB ID verified: ${fullName} (${studentId})`, 'success');
+      // Highlight verified bounding frame
+      const dropzone = document.getElementById('idCardFrontDropzone');
+      if (dropzone) {
+        dropzone.classList.remove('border-indigo-200');
+        dropzone.classList.add('border-emerald-400', 'bg-emerald-50/20');
+      }
+
+      // Sync to Supabase profiles & id_verifications if active session exists
+      if (typeof global.syncVerificationRecordsToSupabase === 'function') {
+        global.syncVerificationRecordsToSupabase(window.currentRegistrationData).catch(() => {});
+      }
+
+      showAlertOrToast(`Verified NUB Student ID: ${fullName} (${studentId})`, 'success');
 
       return window.currentRegistrationData;
     } catch (err) {

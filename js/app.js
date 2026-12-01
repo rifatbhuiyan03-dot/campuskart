@@ -111,25 +111,29 @@ let activeFilters = {
   category: 'All Categories',
   transaction: 'All',
   condition: 'All',
-  sortBy: 'featured',
-  showWishlistOnly: false
+  sortBy: 'newest',
+  showWishlistOnly: false,
+  sellerId: null,
+  itemsPerPage: 12,
+  currentPage: 1,
+  viewMode: 'grid'
 };
 
 // Preset images for easy item posting
 const PRESET_IMAGES = [
   { label: 'CSE Textbook', url: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80', type: 'Textbook' },
-  { label: 'Casio Calculator', url: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80', type: 'Scientific Calculator' },
-  { label: 'OS Lecture Notes', url: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80', type: 'Notes & Study Kit' },
-  { label: 'VLSI & Lab Kit', url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80', type: 'Lab & Engineering' },
-  { label: 'DLD Breadboard Kit', url: 'https://images.unsplash.com/photo-1517077304055-6e89abbf09b0?auto=format&fit=crop&w=800&q=80', type: 'Lab & Engineering' },
-  { label: 'Engineering Drawing', url: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80', type: 'Drawing Tools' }
+  { label: 'Casio Calculator', url: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80', type: 'Electronics' },
+  { label: 'OS Lecture Notes', url: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80', type: 'Stationery & Supplies' },
+  { label: 'VLSI & Lab Kit', url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80', type: 'Electronics' },
+  { label: 'Laptop Stand', url: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=800&q=80', type: 'Accessories' },
+  { label: 'Desk Lamp', url: 'https://images.unsplash.com/photo-1534353436294-0dbd4bdac845?auto=format&fit=crop&w=800&q=80', type: 'Appliances' }
 ];
 
-// Academic Presentation & Viva Defense Demo Items Dataset (Tailored for NUB CSE)
+// Sample Items Dataset for quick form fill
 const CSE_DEMO_ITEMS = [
   {
     title: 'Casio fx-991MS Scientific Calculator (2-Line Display)',
-    category: 'Tech & Electronics',
+    category: 'Electronics',
     courseCode: 'MATH 101',
     condition: 'Like New',
     transaction: 'Sell',
@@ -139,14 +143,14 @@ const CSE_DEMO_ITEMS = [
     borrowTerms: null,
     exchangeFor: null,
     location: 'NUB Central Library 2nd Fl (Ashkona)',
-    description: 'Original Casio fx-991MS scientific calculator in pristine condition. Features 401 functions including matrix calculation, complex numbers, standard deviation, and differential integration. Slide-on hard protective cover and fresh battery included. Perfect for MATH 101, CSE 103, and EEE 101 semester exams.',
+    description: 'Original Casio fx-991MS scientific calculator in pristine condition. Features 401 functions including matrix calculation, complex numbers, standard deviation, and differential integration.',
     image: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80',
     previewType: 'Scientific Calculator',
     badge: 'Casio fx-991MS'
   },
   {
     title: 'Digital Logic Design Breadboard with IC 7408, 7432, 7404 Kit',
-    category: 'Lab & Engineering',
+    category: 'Electronics',
     courseCode: 'CSE 123',
     condition: 'Like New',
     transaction: 'Borrow',
@@ -155,15 +159,15 @@ const CSE_DEMO_ITEMS = [
     price: 50,
     priceLabel: '৳50 / week',
     exchangeFor: null,
-    location: 'NUB Hardware Lab 304, CSE Building (Ashkona)',
-    description: 'Complete electronics kit for Digital Logic Design (CSE 123). Standard 830-point solderless breadboard with logic gates: IC 7408 (Quad 2-input AND), IC 7432 (Quad 2-input OR), IC 7404 (Hex Inverter NOT), and IC 7400 (Quad 2-input NAND). Includes 5mm red/green indicator LEDs, 330Ω resistors, and male-to-male jumper wire bundle.',
+    location: 'NUB Hardware Lab 304, CSE Building',
+    description: 'Complete electronics kit for Digital Logic Design (CSE 123). Standard 830-point solderless breadboard with logic gates and jumper wires.',
     image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80',
     previewType: 'DLD Hardware Kit',
     badge: 'CSE 123 DLD Kit'
   },
   {
     title: 'CSE 3373 Operating Systems Notes & Solved Midterm Kit',
-    category: 'Notes & Study Kits',
+    category: 'Stationery & Supplies',
     courseCode: 'CSE 3373',
     condition: 'Like New',
     transaction: 'Exchange',
@@ -172,15 +176,15 @@ const CSE_DEMO_ITEMS = [
     priceLabel: 'Trade Only',
     borrowRate: null,
     borrowTerms: null,
-    location: 'Ashkona Campus Study Zone / Library Ground Floor',
-    description: 'Comprehensive spiral-bound handwritten lecture notes for CSE 3373 Operating Systems. Covers Process Synchronization, Semaphores, Deadlock Avoidance (Banker\'s Algorithm), CPU Scheduling algorithms (SJF, Round Robin), and Virtual Memory Paging. Includes past 4 semesters of solved NUB midterm & final exams with faculty answer keys.',
+    location: 'Ashkona Campus Study Zone',
+    description: 'Comprehensive spiral-bound handwritten lecture notes for CSE 3373 Operating Systems with past solved midterms.',
     image: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80',
     previewType: 'OS Lecture Notes',
     badge: 'CSE 3373 OS Notes'
   },
   {
-    title: 'Microprocessor 8086 Manual & CSE 3rd Semester Lecture Notes',
-    category: 'Notes & Study Kits',
+    title: 'Microprocessor 8086 Manual & CSE Lecture Notes',
+    category: 'Stationery & Supplies',
     courseCode: 'CSE 221',
     condition: 'Fair',
     transaction: 'Exchange',
@@ -189,8 +193,8 @@ const CSE_DEMO_ITEMS = [
     priceLabel: 'Trade Only',
     borrowRate: null,
     borrowTerms: null,
-    location: 'NUB Ashkona Cafeteria & Student Lounge',
-    description: 'Comprehensive handwritten and typed lecture notes for CSE 221 (Microprocessors & Assembly Language). Contains complete pin diagrams of Intel 8086, memory segmentation charts, addressing modes, and working MASM/EMU8086 assembly code routines.',
+    location: 'NUB Ashkona Cafeteria',
+    description: 'Handwritten and typed lecture notes for CSE 221 (Microprocessors & Assembly Language) with 8086 pin diagrams.',
     image: 'https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=800&q=80',
     previewType: 'Assembly Manual',
     badge: 'CSE 221 Microprocessor'
@@ -202,12 +206,12 @@ const CSE_DEMO_ITEMS = [
     condition: 'Good',
     transaction: 'Borrow',
     borrowRate: '৳30 / week',
-    borrowTerms: 'Deposit ৳200 refundable upon clean return. Available for 1 to 4 weeks.',
+    borrowTerms: 'Deposit ৳200 refundable upon clean return.',
     price: 30,
     priceLabel: '৳30 / week',
     exchangeFor: null,
-    location: 'NUB Ashkona Cafeteria & Student Lounge',
-    description: 'The core textbook for CSE 103 (Discrete Mathematics). Complete international edition covering propositional logic, set theory, predicate calculus, graph theory, trees, and Boolean algebra. Very clean text with pencil annotations on important solved problem sets.',
+    location: 'NUB Ashkona Student Lounge',
+    description: 'Core textbook for CSE 103 (Discrete Mathematics). International edition covering logic, graph theory, and Boolean algebra.',
     image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80',
     previewType: 'Textbook',
     badge: 'CSE 103 Discrete Math'
@@ -244,33 +248,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 2. Immediate synchronous rendering of items grid & hero carousel
+  // 2. Immediate synchronous rendering of items grid, category chips & sellers
   try {
+    initTheme();
     populateDropdowns();
+    renderCategoryChips();
   } catch (e) {
     console.warn('populateDropdowns notice:', e);
   }
 
   try {
     renderItems();
+    renderSellersSection();
   } catch (e) {
     console.error('Critical render error:', e);
   }
 
-  try {
-    initHeroCarousel();
-  } catch (e) {
-    console.warn('initHeroCarousel notice:', e);
-  }
-
-  // 3. Safe live campus clock and countdown timers
-  try {
-    updateCampusClock();
-    setInterval(updateCampusClock, 1000);
-  } catch (e) {
-    console.warn('Safe campus clock initialization notice:', e);
-  }
-
+  // 3. Safe countdown timers
   try {
     setInterval(updateBorrowedCountdowns, 1000);
   } catch (e) {
@@ -292,9 +286,10 @@ document.addEventListener('DOMContentLoaded', () => {
     console.warn('UI setup notice:', e);
   }
 
-  // 5. Supabase non-blocking background initialization (never blocks rendering)
+  // 5. Supabase non-blocking background initialization & session profile sync
   try {
     initSupabase();
+    checkExistingSessionAndSyncProfile();
   } catch (e) {
     console.warn('Supabase init notice:', e);
   }
@@ -436,95 +431,59 @@ if (typeof window !== 'undefined') {
 
 function updateAuthUI() {
   const navContainer = document.getElementById('navAuthContainer');
-  const mobileContainer = document.getElementById('mobileAuthContainer');
+  const drawerProfileCard = document.getElementById('drawerProfileCard');
 
   if (navContainer) {
     if (currentUser) {
-      const initials = getStudentInitials(currentUser.name);
       const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student');
       navContainer.innerHTML = `
         <div class="relative">
           <button type="button" 
                   id="userDropdownBtn" 
-                  class="flex items-center space-x-1.5 sm:space-x-2 py-1 px-1.5 sm:px-2.5 rounded-xl hover:bg-slate-100 transition border border-slate-200/90 bg-white shadow-2xs group cursor-pointer"
+                  class="flex items-center gap-2 py-1 pl-1.5 pr-3 rounded-full hover:bg-indigo-50/70 transition border border-gray-200 bg-white shadow-2xs group cursor-pointer"
                   title="${currentUser.name} (${currentUser.studentId})">
-            <div class="relative w-8 h-8 rounded-full shrink-0 ring-2 ring-indigo-500 shadow-xs">
+            <div class="relative w-7 h-7 rounded-full shrink-0 ring-2 ring-indigo-500/30">
               <img src="${userAvatarUrl}" 
                    alt="${currentUser.name}" 
                    class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
-              <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
             </div>
-            <div class="text-left hidden sm:block">
-              <div class="flex items-center gap-1">
-                <span class="text-xs font-bold text-slate-800 leading-none group-hover:text-indigo-600 transition-colors">${currentUser.name}</span>
-                <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Verified NUB Student ✓"></i>
-              </div>
-              <span class="text-[10px] text-slate-500 font-mono">ID: ${currentUser.studentId}</span>
-            </div>
-            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 group-hover:text-indigo-600 transition-colors"></i>
+            <span class="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[110px] truncate group-hover:text-indigo-600 transition-colors">${currentUser.name}</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
           </button>
 
-          <!-- Dropdown Profile Menu -->
-          <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 profile-dropdown-menu">
-            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
+          <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 z-50 profile-dropdown-menu">
+            <div class="px-4 py-3 border-b border-gray-100">
               <div class="flex items-center gap-1.5">
-                <p class="text-xs font-bold text-slate-900">${currentUser.name}</p>
-                <span class="bg-blue-100 text-blue-800 text-[9px] font-bold px-1.5 py-0.2 rounded">NUB</span>
+                <p class="text-xs font-bold text-slate-900 truncate">${currentUser.name}</p>
+                <i class="fa-solid fa-circle-check text-indigo-600 text-[10px]"></i>
               </div>
-              <p class="text-[11px] text-slate-500 truncate">${currentUser.email}</p>
-              <div class="mt-1 flex items-center justify-between text-[10px] text-slate-600 font-medium">
-                <span>ID: <strong class="font-mono">${currentUser.studentId}</strong></span>
-                <span class="text-emerald-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check text-[9px]"></i> Verified NUB Student ✓</span>
-              </div>
-              <p class="text-[10px] text-indigo-700 font-semibold mt-1 truncate">${currentUser.department || 'NUB Student'}</p>
+              <p class="text-[11px] text-gray-500 truncate">${currentUser.email}</p>
+              <p class="text-[10px] text-indigo-600 font-mono font-semibold mt-1">ID: ${currentUser.studentId}</p>
             </div>
 
             <div class="py-1">
-              <!-- My Profile -->
-              <button type="button" 
-                      id="menuProfileBtn" 
-                      class="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/70 flex items-center justify-between transition group cursor-pointer">
-                <span class="flex items-center gap-2.5">
-                  <i class="fa-solid fa-id-badge text-indigo-500 text-xs group-hover:scale-110 transition-transform"></i>
-                  <span>My Profile</span>
-                </span>
-                <span class="text-[10px] text-slate-400 font-mono">${currentUser.studentId}</span>
+              <button type="button" id="menuProfileBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center gap-2.5 transition cursor-pointer">
+                <i class="fa-regular fa-user text-indigo-500 text-xs w-4"></i>
+                <span>My Profile &amp; Listings</span>
               </button>
-
-              <!-- My Transactions -->
-              <button type="button" 
-                      id="menuTransactionsBtn" 
-                      class="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/70 flex items-center justify-between transition group cursor-pointer">
+              <button type="button" id="menuTransactionsBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center justify-between transition cursor-pointer">
                 <span class="flex items-center gap-2.5">
-                  <i class="fa-solid fa-arrows-rotate text-indigo-500 text-xs group-hover:rotate-180 transition-transform"></i>
-                  <span>My Transactions</span>
+                  <i class="fa-solid fa-arrows-rotate text-indigo-500 text-xs w-4"></i>
+                  <span>Transactions</span>
                 </span>
-                <span id="menuRequestBadge" class="hidden bg-amber-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-bold">0</span>
+                <span id="menuRequestBadge" class="hidden bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">0</span>
               </button>
-
-              <!-- My Saved Items -->
-              <button type="button" 
-                      id="menuSavedItemsBtn" 
-                      class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-700 flex items-center gap-2.5 transition cursor-pointer">
-                <i class="fa-solid fa-heart text-rose-400 text-xs"></i>
-                <span>My Saved Items</span>
+              <button type="button" id="menuSavedItemsBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center gap-2.5 transition cursor-pointer">
+                <i class="fa-regular fa-heart text-indigo-500 text-xs w-4"></i>
+                <span>Wishlist</span>
               </button>
             </div>
 
-            <div class="border-t border-slate-100 pt-1">
-              <button type="button" 
-                      id="menuResetDemoBtn" 
-                      onclick="resetDemoData()" 
-                      class="reset-demo-btn w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center gap-2.5 transition cursor-pointer"
-                      title="Reset demo data to 10 factory default items">
-                <i class="fa-solid fa-arrows-rotate text-xs text-orange-500"></i>
-                <span>🔄 Reset Demo Data</span>
-              </button>
-              <button type="button" 
-                      id="menuLogoutBtn" 
-                      class="w-full text-left px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition cursor-pointer">
-                <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+            <div class="border-t border-gray-100 pt-1">
+              <button type="button" id="menuLogoutBtn" class="w-full text-left px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition cursor-pointer">
+                <i class="fa-solid fa-arrow-right-from-bracket text-xs w-4"></i>
                 <span>Sign Out</span>
               </button>
             </div>
@@ -532,7 +491,6 @@ function updateAuthUI() {
         </div>
       `;
 
-      // Bind dropdown toggle
       const btn = document.getElementById('userDropdownBtn');
       const menu = document.getElementById('userDropdownMenu');
       if (btn && menu) {
@@ -546,104 +504,75 @@ function updateAuthUI() {
         menu?.classList.add('hidden');
         openDashboard('listings');
       });
-
       document.getElementById('menuTransactionsBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
         openDashboard('borrowed');
       });
-
-      // Alias for backwards compatibility
-      document.getElementById('menuDashboardBtn')?.addEventListener('click', () => {
-        menu?.classList.add('hidden');
-        openDashboard('listings');
-      });
-
       document.getElementById('menuSavedItemsBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
         activeFilters.showWishlistOnly = true;
+        activeFilters.currentPage = 1;
         updateWishlistNavIndicator();
         renderItems();
         showToast(`Showing ${wishlist.size} saved items`, 'info');
       });
-
       document.getElementById('menuLogoutBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
         handleLogout();
       });
-
     } else {
-      // Guest state: Prominently display Login and Sign Up buttons
       navContainer.innerHTML = `
-        <div class="flex items-center space-x-1 sm:space-x-1.5">
-          <button type="button" 
-                  id="navLoginBtn" 
-                  onclick="openAuthModal('login')"
-                  class="px-2 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 bg-white border border-slate-200 transition flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer">
-            <i class="fa-solid fa-arrow-right-to-bracket text-xs text-orange-500"></i>
-            <span>Login</span>
-          </button>
-          <button type="button" 
-                  id="navRegisterBtn" 
-                  onclick="openAuthModal('signup')"
-                  class="hidden sm:inline-flex px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 active:scale-95 shadow-xs cursor-pointer">
-            <i class="fa-solid fa-user-plus text-xs text-orange-400"></i>
-            <span>Sign Up</span>
-          </button>
-        </div>
+        <button type="button"
+                id="navLoginBtn"
+                onclick="openAuthModal('login')"
+                class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-indigo-600/20 transition cursor-pointer">
+          Sign In
+        </button>
       `;
-
-      document.getElementById('navLoginBtn')?.addEventListener('click', () => openAuthModal('login'));
-      document.getElementById('navRegisterBtn')?.addEventListener('click', () => openAuthModal('signup'));
     }
   }
 
-  // Mobile Drawer Auth Container
-  if (mobileContainer) {
+  // Side Drawer Profile / Welcome Card
+  if (drawerProfileCard) {
     if (currentUser) {
-      const initials = getStudentInitials(currentUser.name);
       const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student');
-      mobileContainer.innerHTML = `
-        <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
-          <div class="flex items-center space-x-3 mb-2.5">
-            <div class="relative w-10 h-10 rounded-full shrink-0 ring-2 ring-indigo-500">
-              <img src="${userAvatarUrl}" 
-                   alt="${currentUser.name}" 
-                   class="w-full h-full object-cover rounded-full" 
-                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
+      drawerProfileCard.innerHTML = `
+        <div class="flex items-center gap-3 mb-3">
+          <img src="${userAvatarUrl}"
+               alt="${currentUser.name}"
+               class="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-500/40 shrink-0"
+               onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1">
+              <p class="text-sm font-bold text-slate-900 truncate">${currentUser.name}</p>
+              <i class="fa-solid fa-circle-check text-indigo-600 text-[11px] shrink-0"></i>
             </div>
-            <div>
-              <div class="flex items-center gap-1">
-                <p class="text-xs font-bold text-slate-900">${currentUser.name}</p>
-                <i class="fa-solid fa-shield-check text-blue-600 text-[10px]"></i>
-              </div>
-              <p class="text-[10px] text-slate-500 font-mono">ID: ${currentUser.studentId}</p>
-              <p class="text-[10px] text-indigo-600 font-medium truncate">${currentUser.department || 'NUB Student'}</p>
-            </div>
+            <p class="text-[11px] text-gray-500 font-mono truncate">ID: ${currentUser.studentId}</p>
+            <p class="text-[11px] text-indigo-600 font-medium truncate">${currentUser.department || 'NUB Student'}</p>
           </div>
-          <div class="grid grid-cols-3 gap-1.5 mb-2">
-            <button type="button" onclick="openDashboard('listings')" class="py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] font-bold text-center">
-              Profile
-            </button>
-            <button type="button" onclick="openDashboard('borrowed')" class="py-1.5 px-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-[11px] font-bold text-center">
-              Transactions
-            </button>
-            <button type="button" onclick="handleLogout()" class="py-1.5 px-2 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-[11px] font-semibold text-center">
-              Sign Out
-            </button>
-          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="closeSideDrawer(); openDashboard('listings');" class="py-1.5 px-3 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 cursor-pointer">
+            Dashboard
+          </button>
+          <button type="button" onclick="closeSideDrawer(); handleLogout();" class="py-1.5 px-3 rounded-full bg-white border border-rose-200 hover:bg-rose-50 text-xs font-semibold text-rose-600 cursor-pointer">
+            Sign Out
+          </button>
         </div>
       `;
     } else {
-      mobileContainer.innerHTML = `
-        <div class="p-3 bg-indigo-50/70 border border-indigo-100 rounded-2xl text-center">
-          <p class="text-xs font-bold text-indigo-950 mb-0.5">Northern University Bangladesh</p>
-          <p class="text-[11px] text-indigo-700 mb-2.5">Access verified marketplace with your @nub.ac.bd ID</p>
+      drawerProfileCard.innerHTML = `
+        <div class="space-y-2.5">
+          <div>
+            <p class="text-sm font-bold text-slate-900">Welcome to CampusKart</p>
+            <p class="text-xs text-gray-500 mt-0.5">Sign in with your NUB student credentials to list or trade.</p>
+          </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="openAuthModal('login')" class="py-2 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl text-xs font-bold shadow-xs">
-              Login
+            <button type="button" onclick="closeSideDrawer(); openAuthModal('login');" class="py-2 px-3 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+              Sign In
             </button>
-            <button type="button" onclick="openAuthModal('signup')" class="py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm">
-              Sign Up
+            <button type="button" onclick="closeSideDrawer(); openAuthModal('register');" class="py-2 px-3 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold cursor-pointer">
+              Register
             </button>
           </div>
         </div>
@@ -651,7 +580,7 @@ function updateAuthUI() {
     }
   }
 
-  // Pre-fill / bind current user into "Post an Item" modal
+  // Pre-fill seller field in Add Item modal
   const postSellerName = document.getElementById('postSellerName');
   const postSellerMajor = document.getElementById('postSellerMajor');
   if (postSellerName && postSellerMajor) {
@@ -659,8 +588,8 @@ function updateAuthUI() {
       postSellerName.value = `${currentUser.name} (${currentUser.studentId})`;
       postSellerMajor.value = `${currentUser.department || 'Undergrad'} (NUB)`;
     } else {
-      postSellerName.value = "Guest Student";
-      postSellerMajor.value = "NUB Student";
+      postSellerName.value = 'Guest Student';
+      postSellerMajor.value = 'NUB Student';
     }
   }
 
@@ -861,6 +790,58 @@ function switchAuthTab(mode) {
 
     formRegister?.classList.remove('hidden');
     formLogin?.classList.add('hidden');
+    goToRegStep(1, true);
+  }
+}
+
+function goToRegStep(step = 1, skipValidation = false) {
+  const step1El = document.getElementById('regStep1');
+  const step2El = document.getElementById('regStep2');
+  const ind1 = document.getElementById('regStepIndicator1');
+  const ind2 = document.getElementById('regStepIndicator2');
+  const alertBox = document.getElementById('authAlert');
+  if (alertBox) alertBox.classList.add('hidden');
+
+  if (step === 2 && !skipValidation) {
+    const email = document.getElementById('regEmail')?.value.trim().toLowerCase() || '';
+    const pwd = document.getElementById('regPassword')?.value || '';
+    const confirmPwd = document.getElementById('regConfirmPassword')?.value || '';
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showAuthAlert('Please enter a valid student email address.', 'error');
+      document.getElementById('regEmail')?.focus();
+      return;
+    }
+    if (!pwd || pwd.length < 6) {
+      showAuthAlert('Please set a password with at least 6 characters.', 'error');
+      document.getElementById('regPassword')?.focus();
+      return;
+    }
+    if (pwd !== confirmPwd) {
+      showAuthAlert('Passwords do not match. Please re-enter.', 'error');
+      document.getElementById('regConfirmPassword')?.focus();
+      return;
+    }
+  }
+
+  if (step === 2) {
+    step1El?.classList.add('hidden');
+    step2El?.classList.remove('hidden');
+    if (ind1) {
+      ind1.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-center';
+    }
+    if (ind2) {
+      ind2.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center';
+    }
+  } else {
+    step2El?.classList.add('hidden');
+    step1El?.classList.remove('hidden');
+    if (ind1) {
+      ind1.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center';
+    }
+    if (ind2) {
+      ind2.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-slate-50 text-gray-400 border border-gray-200 font-semibold text-center';
+    }
   }
 }
 
@@ -945,8 +926,6 @@ function bindAuthEvents() {
 
   document.getElementById('loginForm')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('registerForm')?.addEventListener('submit', handleRegisterSubmit);
-  document.getElementById('sendOtpBtn')?.addEventListener('click', sendEmailOtp);
-  document.getElementById('verifyOtpBtn')?.addEventListener('click', verifyEmailOtp);
 
   // Post-OTP Password Setup Handlers
   document.getElementById('togglePostOtpPassBtn')?.addEventListener('click', function() {
@@ -955,7 +934,6 @@ function bindAuthEvents() {
   document.getElementById('togglePostOtpConfirmPassBtn')?.addEventListener('click', function() {
     togglePasswordVisibility('postOtpConfirmPassword', this);
   });
-  document.getElementById('savePasswordCompleteBtn')?.addEventListener('click', handlePasswordSetupSubmit);
   document.getElementById('passwordSetupForm')?.addEventListener('submit', function(e) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
     handlePasswordSetupSubmit();
@@ -985,7 +963,7 @@ function togglePasswordVisibility(inputId, btn) {
   }
 }
 
-function handleLoginSubmit(e) {
+async function handleLoginSubmit(e) {
   e.preventDefault();
   const emailOrId = document.getElementById('loginEmail')?.value.trim();
   const password = document.getElementById('loginPassword')?.value;
@@ -996,10 +974,42 @@ function handleLoginSubmit(e) {
     return;
   }
 
-  const user = registeredUsers.find(u => 
-    (u.email.toLowerCase() === emailOrId.toLowerCase() || u.studentId.toLowerCase() === emailOrId.toLowerCase()) && 
+  let user = registeredUsers.find(u =>
+    (u.email.toLowerCase() === emailOrId.toLowerCase() || u.studentId.toLowerCase() === emailOrId.toLowerCase()) &&
     u.password === password
   );
+
+  // Attempt Supabase email/password sign-in when an email is entered
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  let sbUser = null;
+  if (client && client.auth && emailOrId.includes('@')) {
+    try {
+      const { data, error } = await client.auth.signInWithPassword({
+        email: emailOrId.toLowerCase(),
+        password
+      });
+      if (!error && data?.user) {
+        sbUser = data.user;
+        activeSupabaseSession = data.session || activeSupabaseSession;
+        if (!user) {
+          user = {
+            id: sbUser.id,
+            name: sbUser.user_metadata?.full_name || 'Verified Student',
+            email: sbUser.email,
+            studentId: sbUser.user_metadata?.student_id || '202110045',
+            department: sbUser.user_metadata?.department || 'CSE',
+            bloodGroup: sbUser.user_metadata?.blood_group || 'A+',
+            avatar: sbUser.user_metadata?.avatar_url || getStudentAvatarFallback(sbUser.user_metadata?.full_name || 'Student'),
+            password
+          };
+          registeredUsers.push(user);
+          saveUsersToStorage();
+        }
+      }
+    } catch (err) {
+      console.warn('Supabase signInWithPassword fallback:', err.message);
+    }
+  }
 
   if (!user) {
     showAuthAlert('Invalid credentials. Check your @nub.ac.bd email/Student ID and password, or register an account.', 'error');
@@ -1011,9 +1021,20 @@ function handleLoginSubmit(e) {
     saveSessionToStorage(currentUser);
   }
 
+  if (sbUser) {
+    syncVerificationRecordsToSupabase({
+      fullName: currentUser.name,
+      studentId: currentUser.studentId,
+      department: currentUser.department,
+      bloodGroup: currentUser.bloodGroup,
+      email: currentUser.email,
+      avatarUrl: currentUser.avatar
+    }, sbUser).catch(() => {});
+  }
+
   updateAuthUI();
   closeAuthModal();
-  showToast(`Welcome back, ${user.name}! Verified as ${user.studentId} 🎓`, 'success');
+  showToast(`Welcome back, ${user.name}!`, 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
@@ -1135,15 +1156,8 @@ async function sendEmailOtp(e) {
   const emailInput = document.getElementById('regEmail');
   const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
 
-  // Validate that an authentic NUB card has been scanned and currentRegistrationData exists
-  if (!window.isFrontCardVerified || !window.currentRegistrationData || !window.currentRegistrationData.studentId) {
-    showToast('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'warning');
-    showAuthAlert('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'error');
-    return;
-  }
-
-  if (!enteredEmail) {
-    showAuthAlert('Please enter your university or personal email to receive OTP.', 'error');
+  if (!enteredEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enteredEmail)) {
+    showAuthAlert('Please enter a valid student email address to receive your OTP.', 'error');
     if (emailInput) emailInput.focus();
     return;
   }
@@ -1320,9 +1334,23 @@ async function verifyEmailOtp(e) {
   if (verifyBtn) verifyBtn.disabled = false;
 
   if (isVerified) {
-    // If verified successfully:
-    // Open password setup card
-    openPasswordSetupCard(enteredEmail, verifiedSession);
+    isEmailVerified = true;
+    verifiedEmailAddress = enteredEmail;
+    activeSupabaseSession = verifiedSession;
+
+    const badge = document.getElementById('emailVerifiedBadge');
+    if (badge) badge.classList.remove('hidden');
+
+    const otpSection = document.getElementById('otpInputSection');
+    if (otpSection) otpSection.classList.add('hidden');
+
+    showToast('Email verified! Set your password and continue to Student ID scan.', 'success');
+
+    const pwd = document.getElementById('regPassword')?.value || '';
+    const confirmPwd = document.getElementById('regConfirmPassword')?.value || '';
+    if (pwd.length >= 6 && pwd === confirmPwd) {
+      goToRegStep(2);
+    }
   } else {
     const errorMsg = 'Invalid or expired verification code. Please check your email or resend.';
     showToast(errorMsg, 'error');
@@ -1368,31 +1396,168 @@ function openPasswordSetupCard(email, session) {
   if (confirmPwdInput) confirmPwdInput.value = '';
 }
 
-// Handler for "Save & Complete Registration"
-async function handlePasswordSetupSubmit() {
-  const pwdInput = document.getElementById('postOtpPassword');
-  const confirmInput = document.getElementById('postOtpConfirmPassword');
-  const saveBtn = document.getElementById('savePasswordCompleteBtn');
-  const saveBtnText = document.getElementById('savePasswordBtnText');
+/**
+ * Syncs verified student profile and ID verification record to Supabase tables:
+ * - public.profiles
+ * - public.id_verifications
+ */
+async function syncVerificationRecordsToSupabase(registrationData = {}, explicitUser = null) {
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (!client || !client.auth) return { success: false, reason: 'not_configured' };
+
+  let user = explicitUser;
+  if (!user) {
+    try {
+      const res = await client.auth.getUser();
+      user = res?.data?.user || (await client.auth.getSession())?.data?.session?.user;
+    } catch (_) {}
+  }
+  if (!user || !user.id) return { success: false, reason: 'no_user' };
+
+  const studentId = registrationData.studentId || registrationData.student_id || user.user_metadata?.student_id || currentUser?.studentId || '';
+  const fullName = registrationData.fullName || registrationData.full_name || user.user_metadata?.full_name || currentUser?.name || 'Verified Student';
+  const department = registrationData.department || user.user_metadata?.department || currentUser?.department || 'CSE';
+  const bloodGroup = registrationData.bloodGroup || registrationData.blood_group || user.user_metadata?.blood_group || 'A+';
+  const semester = registrationData.semester || registrationData.semesterEnrolled || user.user_metadata?.semester || 'Summer 2024';
+  const validUntil = registrationData.validUntil || registrationData.valid_until || user.user_metadata?.valid_until || 'Spring 2028';
+  const avatarUrl = registrationData.avatarUrl || registrationData.avatar_url || user.user_metadata?.avatar_url || null;
+  const email = registrationData.email || user.email || '';
+
+  // 1. Sync public.profiles
+  try {
+    const { error: profileError } = await client
+      .from('profiles')
+      .upsert({
+        id: user.id,
+        full_name: fullName,
+        student_id: studentId,
+        email: email,
+        department: department,
+        blood_group: bloodGroup,
+        semester: semester,
+        valid_until: validUntil,
+        avatar_url: avatarUrl,
+        phone: registrationData.phone || null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'id' });
+
+    if (profileError) {
+      console.warn('Supabase profiles upsert notice:', profileError.message);
+    }
+  } catch (err) {
+    console.warn('Supabase profiles upsert exception:', err.message);
+  }
+
+  // 2. Sync public.id_verifications
+  if (studentId) {
+    try {
+      const { error: idVerifError } = await client
+        .from('id_verifications')
+        .upsert({
+          user_id: user.id,
+          student_id: studentId,
+          full_name: fullName,
+          department: department,
+          blood_group: bloodGroup,
+          semester_enrolled: semester,
+          valid_until: validUntil,
+          status: 'verified',
+          verified_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+
+      if (idVerifError) {
+        console.warn('Supabase id_verifications sync notice:', idVerifError.message);
+      }
+    } catch (err) {
+      console.warn('Supabase id_verifications exception:', err.message);
+    }
+  }
+
+  return { success: true };
+}
+
+/**
+ * Checks existing Supabase auth session on page load and ensures public.profiles is synced
+ */
+async function checkExistingSessionAndSyncProfile() {
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (!client || !client.auth) return;
+
+  try {
+    const { data: sessionData } = await client.auth.getSession();
+    const sessionUser = sessionData?.session?.user || (await client.auth.getUser())?.data?.user;
+    if (!sessionUser) return;
+
+    const { data: existingProfile } = await client
+      .from('profiles')
+      .select('id, student_id, full_name, email, department, blood_group, avatar_url')
+      .eq('id', sessionUser.id)
+      .maybeSingle();
+
+    if (!existingProfile) {
+      await syncVerificationRecordsToSupabase({
+        fullName: sessionUser.user_metadata?.full_name || currentUser?.name || 'Verified NUB Student',
+        studentId: sessionUser.user_metadata?.student_id || currentUser?.studentId || '',
+        department: sessionUser.user_metadata?.department || currentUser?.department || 'CSE',
+        bloodGroup: sessionUser.user_metadata?.blood_group || 'A+',
+        email: sessionUser.email
+      }, sessionUser);
+    }
+
+    if (!currentUser) {
+      currentUser = {
+        id: sessionUser.id,
+        name: existingProfile?.full_name || sessionUser.user_metadata?.full_name || 'Verified Student',
+        email: sessionUser.email,
+        studentId: existingProfile?.student_id || sessionUser.user_metadata?.student_id || '202110045',
+        department: existingProfile?.department || sessionUser.user_metadata?.department || 'CSE',
+        bloodGroup: existingProfile?.blood_group || sessionUser.user_metadata?.blood_group || 'A+',
+        avatar: existingProfile?.avatar_url || sessionUser.user_metadata?.avatar_url || getStudentAvatarFallback(existingProfile?.full_name || 'Student'),
+        user_metadata: sessionUser.user_metadata || {}
+      };
+      saveSessionToStorage(currentUser);
+      updateAuthUI();
+    }
+  } catch (err) {
+    console.warn('Session profile sync check notice:', err.message);
+  }
+}
+
+// Handler for completing registration (2-step wizard or post-OTP setup)
+async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
+  const pwdInput = isDirectTwoStep
+    ? document.getElementById('regPassword')
+    : (document.getElementById('postOtpPassword') || document.getElementById('regPassword'));
+  const confirmInput = isDirectTwoStep
+    ? document.getElementById('regConfirmPassword')
+    : (document.getElementById('postOtpConfirmPassword') || document.getElementById('regConfirmPassword'));
+
+  const saveBtn = isDirectTwoStep
+    ? document.getElementById('submitRegBtn')
+    : document.getElementById('savePasswordCompleteBtn');
+  const saveBtnText = isDirectTwoStep
+    ? document.getElementById('submitRegBtnText')
+    : document.getElementById('savePasswordBtnText');
 
   const enteredPassword = pwdInput ? pwdInput.value : '';
   const confirmPassword = confirmInput ? confirmInput.value : '';
 
-  // Validate password match (minimum 6 characters)
   if (!enteredPassword || enteredPassword.length < 6) {
     showToast('Password must be at least 6 characters long.', 'warning');
+    if (isDirectTwoStep) goToRegStep(1, true);
     if (pwdInput) pwdInput.focus();
     return;
   }
 
   if (enteredPassword !== confirmPassword) {
     showToast('Passwords do not match. Please re-enter.', 'error');
+    if (isDirectTwoStep) goToRegStep(1, true);
     if (confirmInput) confirmInput.focus();
     return;
   }
 
   if (saveBtn) saveBtn.disabled = true;
-  if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';
+  if (saveBtnText) saveBtnText.textContent = 'Completing...';
 
   const rawAvatar = (window.currentRegistrationData && (window.currentRegistrationData.avatar_url || window.currentRegistrationData.avatarUrl)) || extractedAvatarDataUrl || uploadedIdFront || '';
 
@@ -1404,7 +1569,7 @@ async function handlePasswordSetupSubmit() {
     semester: document.getElementById('regSemesterEnrolled')?.value.trim() || 'Summer 2024',
     semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || 'Summer 2024',
     validUntil: document.getElementById('regValidUntil')?.value.trim() || 'Spring 2028',
-    email: verifiedEmailAddress || document.getElementById('regEmail')?.value.trim() || '',
+    email: verifiedEmailAddress || document.getElementById('regEmail')?.value.trim().toLowerCase() || '',
     avatarUrl: rawAvatar || null,
     avatar_url: rawAvatar || null,
     phone: document.getElementById('regPhone')?.value.trim() || null
@@ -1414,7 +1579,7 @@ async function handlePasswordSetupSubmit() {
     registrationData.semester = registrationData.semesterEnrolled;
   }
   if (!registrationData.email) {
-    registrationData.email = verifiedEmailAddress || document.getElementById('regEmail')?.value.trim() || '';
+    registrationData.email = verifiedEmailAddress || document.getElementById('regEmail')?.value.trim().toLowerCase() || '';
   }
   if (!registrationData.avatarUrl && rawAvatar) {
     registrationData.avatarUrl = rawAvatar;
@@ -1424,85 +1589,66 @@ async function handlePasswordSetupSubmit() {
   }
 
   const supabaseClient = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
-
   let user = (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user : null;
 
-  if (supabaseClient) {
+  if (supabaseClient && supabaseClient.auth) {
     try {
-      if (!user && supabaseClient.auth) {
+      if (!user) {
         const { data: sessionData } = await supabaseClient.auth.getSession();
-        if (sessionData && sessionData.session) {
+        if (sessionData?.session) {
           activeSupabaseSession = sessionData.session;
           user = sessionData.session.user;
         }
-        if (!user) {
-          const { data: userData } = await supabaseClient.auth.getUser();
-          if (userData && userData.user) {
-            user = userData.user;
-          }
-        }
       }
 
-      // Update auth user credentials (password & user_metadata)
-      const { data: updateData, error: updateError } = await supabaseClient.auth.updateUser({
-        password: enteredPassword,
-        data: {
-          full_name: registrationData.fullName,
-          student_id: registrationData.studentId,
-          department: registrationData.department || 'ECSE',
-          blood_group: registrationData.bloodGroup || 'A+',
-          semester: registrationData.semester || 'Summer 2024',
-          valid_until: registrationData.validUntil || 'Spring 2028',
-          avatar_url: registrationData.avatarUrl || null,
-          phone: registrationData.phone || null,
-          is_verified_nub: true
+      const authMetadata = {
+        full_name: registrationData.fullName,
+        student_id: registrationData.studentId,
+        department: registrationData.department || 'ECSE',
+        blood_group: registrationData.bloodGroup || 'A+',
+        semester: registrationData.semester || 'Summer 2024',
+        valid_until: registrationData.validUntil || 'Spring 2028',
+        avatar_url: registrationData.avatarUrl || null,
+        phone: registrationData.phone || null,
+        is_verified_nub: true
+      };
+
+      if (user) {
+        // Update user opened via OTP session
+        const { data: updateData, error: updateError } = await supabaseClient.auth.updateUser({
+          password: enteredPassword,
+          data: authMetadata
+        });
+        if (updateError) {
+          console.warn('Supabase auth.updateUser notice:', updateError.message);
+        } else if (updateData?.user) {
+          user = updateData.user;
         }
-      });
-
-      if (updateError) {
-        console.error("Supabase Save Error Details:", updateError.message, updateError.details, updateError.hint);
-        showToast(updateError.message, 'error');
-      } else if (updateData && updateData.user) {
-        user = updateData.user;
-      }
-    } catch (err) {
-      console.error("Supabase Save Error Details:", err.message, err.details, err.hint);
-      showToast(err.message || 'Error updating user credentials.', 'error');
-    }
-  }
-
-  // 1. Use Upsert Instead of Plain Insert for profiles table
-  if (supabaseClient && user && user.id) {
-    try {
-      const { data, error } = await supabaseClient
-        .from('profiles')
-        .upsert({
-          id: user.id,
-          full_name: registrationData.fullName,
-          student_id: registrationData.studentId,
+      } else if (registrationData.email) {
+        // Direct Email + Password registration in Step 1 -> Step 2
+        const { data: signUpData, error: signUpError } = await supabaseClient.auth.signUp({
           email: registrationData.email,
-          department: registrationData.department || 'ECSE',
-          blood_group: registrationData.bloodGroup || 'A+',
-          semester: registrationData.semester || 'Summer 2024',
-          valid_until: registrationData.validUntil || 'Spring 2028',
-          avatar_url: registrationData.avatarUrl || null,
-          phone: registrationData.phone || null,
-          updated_at: new Date()
-        }, { onConflict: 'id' });
-
-      if (error) {
-        // 2. Catch and Surface Exact Error
-        console.error("Supabase Save Error Details:", error.message, error.details, error.hint);
-        showToast(error.message, 'error');
+          password: enteredPassword,
+          options: { data: authMetadata }
+        });
+        if (signUpError) {
+          console.warn('Supabase auth.signUp notice:', signUpError.message);
+        } else if (signUpData?.user) {
+          user = signUpData.user;
+          activeSupabaseSession = signUpData.session || activeSupabaseSession;
+        }
       }
     } catch (err) {
-      console.error("Supabase Save Error Details:", err.message, err.details, err.hint);
-      showToast(err.message || 'Database error saving user profile.', 'error');
+      console.warn('Supabase auth registration notice:', err.message);
     }
   }
 
-  // 3. Seamless Session Finalization
-  // Automatically log the user in, store their active session, close registration modal, and update navbar
+  // Sync profiles & id_verifications tables in Supabase
+  if (supabaseClient && user && user.id) {
+    await syncVerificationRecordsToSupabase(registrationData, user);
+  }
+
+  // Finalize Local Session & UI
   const studentId = registrationData.studentId;
   const name = registrationData.fullName;
   const department = registrationData.department || 'ECSE';
@@ -1511,40 +1657,42 @@ async function handlePasswordSetupSubmit() {
   const phone = registrationData.phone || '+8801712345678';
   const userId = (user && user.id) || (activeSupabaseSession && activeSupabaseSession.user && activeSupabaseSession.user.id) || ('nub-user-' + Date.now().toString().slice(-5));
 
-  let userIndex = registeredUsers.findIndex(u => 
-    (u.studentId && studentId && u.studentId.toLowerCase() === studentId.toLowerCase()) || 
+  let userIndex = registeredUsers.findIndex(u =>
+    (u.studentId && studentId && u.studentId.toLowerCase() === studentId.toLowerCase()) ||
     (u.email && email && u.email.toLowerCase() === email.toLowerCase())
   );
 
   let newUser;
   if (userIndex >= 0) {
-    registeredUsers[userIndex].name = name;
-    registeredUsers[userIndex].department = department;
-    registeredUsers[userIndex].phone = phone;
-    registeredUsers[userIndex].avatar = avatarPath;
-    registeredUsers[userIndex].avatar_url = avatarPath;
-    registeredUsers[userIndex].password = enteredPassword;
-    registeredUsers[userIndex].isEmailVerified = true;
-    registeredUsers[userIndex].isOcrVerified = true;
-    registeredUsers[userIndex].isVerifiedNub = true;
-    registeredUsers[userIndex].bloodGroup = registrationData.bloodGroup || 'A+';
-    registeredUsers[userIndex].semesterEnrolled = registrationData.semester || 'Summer 2024';
-    registeredUsers[userIndex].semester = registrationData.semester || 'Summer 2024';
-    registeredUsers[userIndex].validUntil = registrationData.validUntil || 'Spring 2028';
-    registeredUsers[userIndex].supabaseId = userId;
-    newUser = registeredUsers[userIndex];
-  } else {
-    newUser = {
-      id: userId,
-      name: name,
-      email: email,
-      studentId: studentId,
-      department: department,
+    Object.assign(registeredUsers[userIndex], {
+      name,
+      department,
+      phone,
+      avatar: avatarPath,
+      avatar_url: avatarPath,
+      password: enteredPassword,
+      isEmailVerified: true,
+      isOcrVerified: true,
+      isVerifiedNub: true,
       bloodGroup: registrationData.bloodGroup || 'A+',
       semesterEnrolled: registrationData.semester || 'Summer 2024',
       semester: registrationData.semester || 'Summer 2024',
       validUntil: registrationData.validUntil || 'Spring 2028',
-      phone: phone,
+      supabaseId: userId
+    });
+    newUser = registeredUsers[userIndex];
+  } else {
+    newUser = {
+      id: userId,
+      name,
+      email,
+      studentId,
+      department,
+      bloodGroup: registrationData.bloodGroup || 'A+',
+      semesterEnrolled: registrationData.semester || 'Summer 2024',
+      semester: registrationData.semester || 'Summer 2024',
+      validUntil: registrationData.validUntil || 'Spring 2028',
+      phone,
       password: enteredPassword,
       avatar: avatarPath,
       avatar_url: avatarPath,
@@ -1562,12 +1710,11 @@ async function handlePasswordSetupSubmit() {
   saveSessionToStorage(currentUser);
 
   if (saveBtn) saveBtn.disabled = false;
-  if (saveBtnText) saveBtnText.textContent = 'Save & Complete Registration';
+  if (saveBtnText) saveBtnText.textContent = isDirectTwoStep ? 'Complete Registration' : 'Save & Complete Registration';
 
-  // Update UI badge to "Verified NUB Student ✓" and update top header navbar to show name and cropped profile image
   updateAuthUI();
+  if (typeof renderSellersSection === 'function') renderSellersSection();
 
-  // Reset forms and modal views
   const regForm = document.getElementById('registerForm');
   if (regForm) regForm.reset();
   const pwdForm = document.getElementById('passwordSetupForm');
@@ -1587,11 +1734,10 @@ async function handlePasswordSetupSubmit() {
   if (window.NubOcrScanner && typeof window.NubOcrScanner.clearFileInputAndAvatarPreview === 'function') {
     window.NubOcrScanner.clearFileInputAndAvatarPreview();
   }
-
+  goToRegStep(1, true);
   closeAuthModal();
 
-  // Show success toast
-  showToast(`Registration Complete! Welcome to CampusKart, ${currentUser.name} 🎓`, 'success');
+  showToast(`Welcome to CampusKart, ${currentUser.name}!`, 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
@@ -1600,25 +1746,17 @@ async function handlePasswordSetupSubmit() {
   }
 }
 
-function handleRegisterSubmit(e) {
+async function handleRegisterSubmit(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
   if (!window.isFrontCardVerified || !window.currentRegistrationData || !window.currentRegistrationData.studentId) {
-    showToast('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'warning');
-    showAuthAlert('Please upload and verify your authentic NUB Student ID card (Front Side) first.', 'error');
+    goToRegStep(2, true);
+    showToast('Please upload and scan your NUB Student ID Card (Front) to verify.', 'warning');
+    showAuthAlert('Please upload your NUB Student ID Card (Front) to complete verification.', 'error');
     return;
   }
 
-  if (!isEmailVerified) {
-    showAuthAlert('Email verification is mandatory. Please click "Send Verification Code" and verify with the code sent to your email.', 'error');
-    const sendOtpBtn = document.getElementById('sendOtpBtn');
-    if (sendOtpBtn) sendOtpBtn.focus();
-    return;
-  }
-
-  const emailInput = document.getElementById('regEmail');
-  const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : (verifiedEmailAddress || '');
-  openPasswordSetupCard(enteredEmail, activeSupabaseSession);
+  await handlePasswordSetupSubmit(true);
 }
 
 const completeVerifiedRegistration = handlePasswordSetupSubmit;
@@ -3366,15 +3504,18 @@ function renderDashboardReviewsPanel() {
 }
 
 function updateNotificationBadges() {
+  const drawerBadge = document.getElementById('drawerRequestsBadge');
+  const navBadge = document.getElementById('navRequestsBadge');
+  const menuBadge = document.getElementById('menuRequestBadge');
+
   if (!currentUser) {
-    const navBadge = document.getElementById('navRequestsBadge');
     if (navBadge) navBadge.classList.add('hidden');
+    if (drawerBadge) drawerBadge.classList.add('hidden');
+    if (menuBadge) menuBadge.classList.add('hidden');
     return;
   }
 
   const pendingRequests = items.filter(it => it.seller.studentId === currentUser.studentId && it.status === 'Requested');
-  const navBadge = document.getElementById('navRequestsBadge');
-  const menuBadge = document.getElementById('menuRequestBadge');
 
   if (navBadge) {
     if (pendingRequests.length > 0) {
@@ -3382,6 +3523,15 @@ function updateNotificationBadges() {
       navBadge.classList.remove('hidden');
     } else {
       navBadge.classList.add('hidden');
+    }
+  }
+
+  if (drawerBadge) {
+    if (pendingRequests.length > 0) {
+      drawerBadge.textContent = pendingRequests.length;
+      drawerBadge.classList.remove('hidden');
+    } else {
+      drawerBadge.classList.add('hidden');
     }
   }
 
@@ -3536,8 +3686,10 @@ function resetDemoData() {
     activeFilters.category = 'All Categories';
     activeFilters.transaction = 'All';
     activeFilters.condition = 'All';
-    activeFilters.sortBy = 'featured';
+    activeFilters.sortBy = 'newest';
     activeFilters.showWishlistOnly = false;
+    activeFilters.sellerId = null;
+    activeFilters.currentPage = 1;
 
     // Reset search inputs across all bars
     const searchInput = document.getElementById('searchInput');
@@ -3561,6 +3713,7 @@ function resetDemoData() {
     updateCategoryPillsUI();
     updateQuickCourseChipsUI();
     renderItems();
+    renderSellersSection();
     updateWishlistCount();
     updateNotificationBadges();
 
@@ -3689,15 +3842,28 @@ function loadData() {
     saveReviewsToStorage();
   }
 
-  // Data Normalization pass to ensure compatibility
+  // Data Normalization pass to ensure compatibility with minimalist categories
+  const categoryMigrationMap = {
+    'Tech & Electronics': 'Electronics',
+    'Dorm & Living': 'Appliances',
+    'Notes & Study Kits': 'Stationery & Supplies',
+    'Lab & Engineering': 'Electronics'
+  };
   if (items && items.length > 0) {
     items.forEach(it => {
+      if (it.id === 'item-5' || it.id === 'item-11') {
+        it.category = 'Stationery & Supplies';
+      } else if (it.id === 'item-15') {
+        it.category = 'Accessories';
+      } else if (categoryMigrationMap[it.category]) {
+        it.category = categoryMigrationMap[it.category];
+      }
       it.transaction = it.transaction || it.transactionType || 'Sell';
       it.transactionType = it.transaction;
       it.status = it.status || 'Available';
       if (!it.priceLabel) {
         if (it.transaction === 'Sell') {
-          it.priceLabel = it.price ? `৳${it.price}` : 'Free';
+          it.priceLabel = it.price ? `৳${it.price}` : 'FREE';
         } else if (it.transaction === 'Borrow') {
           it.priceLabel = it.borrowRate || '৳20 / week';
         } else {
@@ -4337,124 +4503,178 @@ let heroCarouselTimer = null;
 const HERO_SLIDE_INTERVAL = 3500; // 3.5 seconds
 
 function handleHeaderSearch() {
-  const input = document.getElementById('headerSearchInput') || document.getElementById('searchInput');
+  const input = document.getElementById('headerSearchInput') || document.getElementById('mobileStickySearchInput') || document.getElementById('searchInput');
   if (input) {
     activeFilters.searchQuery = input.value.trim().toLowerCase();
+    activeFilters.currentPage = 1;
     renderItems();
   }
+  document.getElementById('searchCategoryPopover')?.classList.add('hidden');
   document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
 }
 
-function initHeroCarousel() {
-  const container = document.getElementById('heroCarouselContainer');
-  const track = document.getElementById('heroCarouselTrack');
-  const prevBtn = document.getElementById('carouselPrevBtn');
-  const nextBtn = document.getElementById('carouselNextBtn');
-  const dotsContainer = document.getElementById('carouselDots');
+function selectSearchCategory(cat) {
+  activeFilters.category = cat;
+  activeFilters.currentPage = 1;
+  const sel = document.getElementById('filterCategory');
+  if (sel) sel.value = cat;
+  document.getElementById('searchCategoryPopover')?.classList.add('hidden');
+  renderCategoryChips();
+  renderItems();
+  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+}
 
-  if (!container || !track) return;
+function selectSearchCourse(course) {
+  activeFilters.courseCode = course;
+  activeFilters.currentPage = 1;
+  const sel = document.getElementById('filterCourse');
+  if (sel) sel.value = course;
+  document.getElementById('searchCategoryPopover')?.classList.add('hidden');
+  updateQuickCourseChipsUI();
+  renderItems();
+  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+}
 
-  const slides = track.querySelectorAll('.carousel-slide');
-  const totalSlides = slides.length;
-  if (totalSlides === 0) return;
+function scrollToMarketplace(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+}
 
-  // Render dots
-  if (dotsContainer) {
-    dotsContainer.innerHTML = Array.from({ length: totalSlides }).map((_, i) => `
-      <button type="button" 
-              class="carousel-dot ${i === 0 ? 'active' : ''}" 
-              data-slide="${i}" 
-              aria-label="Go to slide ${i + 1}"></button>
-    `).join('');
+function scrollToProducts(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  document.getElementById('itemsGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
-    dotsContainer.querySelectorAll('.carousel-dot').forEach(dot => {
-      dot.addEventListener('click', (e) => {
-        const idx = parseInt(e.currentTarget.getAttribute('data-slide') || '0', 10);
-        goToHeroSlide(idx);
-        startAutoPlay();
-      });
-    });
+function scrollToSellers(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  document.getElementById('sellersSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// =========================================================================
+// DARK MODE, SIDE DRAWER & UTILITY MODAL
+// =========================================================================
+
+function initTheme() {
+  const isDark = localStorage.getItem('campuskart_dark_mode') === 'true';
+  applyTheme(isDark);
+}
+
+function applyTheme(isDark) {
+  if (isDark) {
+    document.documentElement.classList.add('dark');
+    document.body.classList.add('dark');
+  } else {
+    document.documentElement.classList.remove('dark');
+    document.body.classList.remove('dark');
+  }
+  const toggleBtn = document.getElementById('darkModeToggle');
+  if (toggleBtn) {
+    toggleBtn.setAttribute('aria-checked', isDark ? 'true' : 'false');
+  }
+}
+
+function toggleDarkMode() {
+  const isCurrentlyDark = document.documentElement.classList.contains('dark');
+  const next = !isCurrentlyDark;
+  localStorage.setItem('campuskart_dark_mode', String(next));
+  applyTheme(next);
+}
+
+function openSideDrawer() {
+  const drawer = document.getElementById('sideDrawer');
+  const backdrop = document.getElementById('sideDrawerBackdrop');
+  if (backdrop) {
+    backdrop.classList.remove('hidden');
+    requestAnimationFrame(() => backdrop.classList.add('opacity-100'));
+  }
+  if (drawer) {
+    drawer.classList.remove('-translate-x-full');
+  }
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeSideDrawer() {
+  const drawer = document.getElementById('sideDrawer');
+  const backdrop = document.getElementById('sideDrawerBackdrop');
+  if (drawer) drawer.classList.add('-translate-x-full');
+  if (backdrop) {
+    backdrop.classList.remove('opacity-100');
+    setTimeout(() => backdrop.classList.add('hidden'), 260);
+  }
+  document.body.classList.remove('overflow-hidden');
+}
+
+function openUtilityModal(section = 'help') {
+  const modal = document.getElementById('utilityModal');
+  const body = document.getElementById('utilityModalBody');
+  if (!modal || !body) return;
+
+  if (section === 'settings') {
+    const isDark = document.documentElement.classList.contains('dark');
+    body.innerHTML = `
+      <div class="space-y-4">
+        <h3 class="text-lg font-bold text-slate-900">Settings</h3>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-gray-200 flex items-center justify-between">
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Dark Appearance</p>
+            <p class="text-xs text-gray-500">Switch between light and dark theme</p>
+          </div>
+          <button type="button" onclick="toggleDarkMode(); openUtilityModal('settings');" class="px-3.5 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold cursor-pointer">
+            ${isDark ? 'Disable' : 'Enable'}
+          </button>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-gray-200 flex items-center justify-between">
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Demo Listings Data</p>
+            <p class="text-xs text-gray-500">Restore original NUB campus catalog</p>
+          </div>
+          <button type="button" onclick="resetDemoData(); closeUtilityModal();" class="px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-indigo-300 text-xs font-semibold cursor-pointer">
+            Reset Demo
+          </button>
+        </div>
+      </div>
+    `;
+  } else if (section === 'terms') {
+    body.innerHTML = `
+      <div class="space-y-3">
+        <h3 class="text-lg font-bold text-slate-900">Campus Guidelines &amp; Terms</h3>
+        <p class="text-xs text-gray-500 leading-relaxed">CampusKart is exclusively for verified Northern University Bangladesh (NUB) students.</p>
+        <ul class="space-y-2 text-xs text-slate-700 list-disc pl-4">
+          <li>Trade strictly inside designated NUB Ashkona campus zones (Central Library, Cafeteria, Faculty Plaza).</li>
+          <li>Verify textbook editions and electronic equipment functionality prior to handover.</li>
+          <li>Borrowed items must be returned by the agreed due date in clean condition.</li>
+        </ul>
+      </div>
+    `;
+  } else {
+    body.innerHTML = `
+      <div class="space-y-3">
+        <h3 class="text-lg font-bold text-slate-900">Help &amp; Verification Guide</h3>
+        <p class="text-xs text-gray-500 leading-relaxed">Need help getting started on CampusKart NUB?</p>
+        <div class="space-y-2.5 text-xs text-slate-700">
+          <div class="p-3 rounded-2xl bg-slate-50 border border-gray-100">
+            <p class="font-semibold text-slate-900 mb-0.5">1. Register with your NUB ID Card</p>
+            <p class="text-gray-500">Enter your email &amp; password in Step 1, then upload the front side of your NUB ID card in Step 2 for instant verification.</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-gray-100">
+            <p class="font-semibold text-slate-900 mb-0.5">2. Buy, Borrow, Exchange, or Donate</p>
+            <p class="text-gray-500">Use the floating <strong>+ Add Item</strong> button to list textbooks, electronics, or supplies (set ৳0 for FREE donations).</p>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
-  function updateSlidePosition() {
-    track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
-    if (dotsContainer) {
-      dotsContainer.querySelectorAll('.carousel-dot').forEach((dot, idx) => {
-        if (idx === currentHeroSlide) {
-          dot.classList.add('active');
-        } else {
-          dot.classList.remove('active');
-        }
-      });
-    }
+  modal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeUtilityModal() {
+  const modal = document.getElementById('utilityModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
   }
-
-  function nextHeroSlide() {
-    currentHeroSlide = (currentHeroSlide + 1) % totalSlides;
-    updateSlidePosition();
-  }
-
-  function prevHeroSlide() {
-    currentHeroSlide = (currentHeroSlide - 1 + totalSlides) % totalSlides;
-    updateSlidePosition();
-  }
-
-  function goToHeroSlide(index) {
-    currentHeroSlide = index;
-    updateSlidePosition();
-  }
-
-  function startAutoPlay() {
-    stopAutoPlay();
-    heroCarouselTimer = setInterval(nextHeroSlide, HERO_SLIDE_INTERVAL);
-  }
-
-  function stopAutoPlay() {
-    if (heroCarouselTimer) {
-      clearInterval(heroCarouselTimer);
-      heroCarouselTimer = null;
-    }
-  }
-
-  // Button clicks
-  nextBtn?.addEventListener('click', () => {
-    nextHeroSlide();
-    startAutoPlay();
-  });
-
-  prevBtn?.addEventListener('click', () => {
-    prevHeroSlide();
-    startAutoPlay();
-  });
-
-  // Pause on hover
-  container.addEventListener('mouseenter', stopAutoPlay);
-  container.addEventListener('mouseleave', startAutoPlay);
-
-  // Mobile Touch Swipe support
-  let touchStartX = 0;
-  let touchEndX = 0;
-
-  container.addEventListener('touchstart', (e) => {
-    touchStartX = e.changedTouches[0].screenX;
-    stopAutoPlay();
-  }, { passive: true });
-
-  container.addEventListener('touchend', (e) => {
-    touchEndX = e.changedTouches[0].screenX;
-    const diff = touchStartX - touchEndX;
-    if (Math.abs(diff) > 40) {
-      if (diff > 0) {
-        nextHeroSlide();
-      } else {
-        prevHeroSlide();
-      }
-    }
-    startAutoPlay();
-  }, { passive: true });
-
-  // Start auto slide
-  startAutoPlay();
 }
 
 function bindEvents() {
@@ -4537,6 +4757,38 @@ function bindEvents() {
     });
   }
 
+  // Search Category Popover open/close
+  const searchWrapper = document.getElementById('headerSearchWrapper');
+  const searchPopover = document.getElementById('searchCategoryPopover');
+  if (headerSearchInput && searchPopover) {
+    headerSearchInput.addEventListener('focus', () => {
+      searchPopover.classList.remove('hidden');
+    });
+    headerSearchInput.addEventListener('click', () => {
+      searchPopover.classList.remove('hidden');
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (searchPopover && searchWrapper && !searchWrapper.contains(e.target)) {
+      searchPopover.classList.add('hidden');
+    }
+    // Close any open card 3-dot quick menus
+    if (!e.target.closest('.card-menu-wrapper')) {
+      document.querySelectorAll('.card-quick-menu').forEach(m => m.classList.add('hidden'));
+    }
+  });
+
+  // Items Per Page Selector
+  const itemsPerPageSelect = document.getElementById('itemsPerPageSelect');
+  if (itemsPerPageSelect) {
+    itemsPerPageSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      activeFilters.itemsPerPage = val === 'all' ? 'all' : parseInt(val, 10) || 12;
+      activeFilters.currentPage = 1;
+      renderItems();
+    });
+  }
+
   // Smooth jitter-free scroll elevation for sticky frosted glass header
   const mainHeader = document.getElementById('mainHeader');
   if (mainHeader) {
@@ -4591,6 +4843,7 @@ function bindEvents() {
     pill.addEventListener('click', (e) => {
       const selected = e.currentTarget.getAttribute('data-category');
       activeFilters.category = selected;
+      activeFilters.currentPage = 1;
       if (filterCategory) filterCategory.value = selected;
       updateCategoryPillsUI();
       renderItems();
@@ -4602,13 +4855,14 @@ function bindEvents() {
     tab.addEventListener('click', (e) => {
       transactionTabs.forEach(t => {
         t.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
-        t.classList.add('bg-white', 'text-slate-700', 'hover:bg-slate-100');
+        t.classList.add('bg-slate-100', 'text-slate-700');
       });
       const current = e.currentTarget;
-      current.classList.remove('bg-white', 'text-slate-700', 'hover:bg-slate-100');
+      current.classList.remove('bg-slate-100', 'text-slate-700');
       current.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
 
       activeFilters.transaction = current.getAttribute('data-transaction');
+      activeFilters.currentPage = 1;
       renderItems();
     });
   });
@@ -4617,6 +4871,7 @@ function bindEvents() {
   if (filterCondition) {
     filterCondition.addEventListener('change', (e) => {
       activeFilters.condition = e.target.value;
+      activeFilters.currentPage = 1;
       renderItems();
     });
   }
@@ -4625,6 +4880,7 @@ function bindEvents() {
   if (sortBy) {
     sortBy.addEventListener('change', (e) => {
       activeFilters.sortBy = e.target.value;
+      activeFilters.currentPage = 1;
       renderItems();
     });
   }
@@ -4695,6 +4951,8 @@ function bindEvents() {
   // Global Escape key listener to close all active modals & menus cleanly
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.keyCode === 27) {
+      closeSideDrawer();
+      closeUtilityModal();
       closePostModal();
       closeDetailsModal();
       closeChatModal();
@@ -4706,6 +4964,8 @@ function bindEvents() {
       closeApprovalModal();
       closeReviewModal();
       document.getElementById('userDropdownMenu')?.classList.add('hidden');
+      document.getElementById('searchCategoryPopover')?.classList.add('hidden');
+      document.querySelectorAll('.card-quick-menu').forEach(m => m.classList.add('hidden'));
     }
   });
 
@@ -4754,11 +5014,76 @@ function bindEvents() {
 
   // Wire all Reset Demo Data buttons across Dashboard, Profile Menu, Footer, and Mobile Drawer
   document.querySelectorAll('.reset-demo-btn, #dashResetDemoBtn, #footerResetDemoBtn, #menuResetDemoBtn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      resetDemoData();
+    if (!btn.hasAttribute('onclick')) {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        resetDemoData();
+      });
+    }
+  });
+}
+
+function renderCategoryChips() {
+  const row = document.getElementById('categoryChipsRow');
+  if (!row) return;
+
+  const chipDefinitions = [
+    { key: 'All Categories', label: 'All' },
+    { key: 'Textbooks', label: 'Textbooks' },
+    { key: 'Stationery & Supplies', label: 'Stationery & Supplies' },
+    { key: 'Appliances', label: 'Appliances' },
+    { key: 'Accessories', label: 'Accessories' },
+    { key: 'Electronics', label: 'Electronics' }
+  ];
+
+  row.innerHTML = chipDefinitions.map(cat => {
+    const count = cat.key === 'All Categories'
+      ? items.length
+      : items.filter(it => it.category === cat.key).length;
+    const isActive = activeFilters.category === cat.key;
+    return `
+      <button type="button"
+              data-category="${cat.key}"
+              class="category-pill ${isActive ? 'active' : ''}">
+        <span>${cat.label}</span>
+        <span class="text-[11px] opacity-80 font-medium">(${count})</span>
+      </button>
+    `;
+  }).join('');
+
+  row.querySelectorAll('.category-pill').forEach(pill => {
+    pill.addEventListener('click', (e) => {
+      const selected = e.currentTarget.getAttribute('data-category');
+      activeFilters.category = selected;
+      activeFilters.currentPage = 1;
+      const filterCategory = document.getElementById('filterCategory');
+      if (filterCategory) filterCategory.value = selected;
+      updateCategoryPillsUI();
+      renderItems();
     });
   });
+}
+
+function toggleFilterPanel() {
+  const panel = document.getElementById('advancedFilterPanel');
+  if (!panel) return;
+  panel.classList.toggle('hidden');
+}
+
+function setViewMode(mode) {
+  activeFilters.viewMode = mode === 'list' ? 'list' : 'grid';
+  const gridBtn = document.getElementById('viewGridBtn');
+  const listBtn = document.getElementById('viewListBtn');
+  if (gridBtn && listBtn) {
+    if (activeFilters.viewMode === 'grid') {
+      gridBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs bg-indigo-600 text-white transition cursor-pointer';
+      listBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs text-gray-500 hover:text-indigo-600 transition cursor-pointer';
+    } else {
+      listBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs bg-indigo-600 text-white transition cursor-pointer';
+      gridBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs text-gray-500 hover:text-indigo-600 transition cursor-pointer';
+    }
+  }
+  renderItems();
 }
 
 function updateCategoryPillsUI() {
@@ -4766,11 +5091,9 @@ function updateCategoryPillsUI() {
   pills.forEach(p => {
     const cat = p.getAttribute('data-category');
     if (cat === activeFilters.category) {
-      p.classList.add('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
-      p.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+      p.classList.add('active');
     } else {
-      p.classList.remove('active', 'bg-indigo-600', 'text-white', 'border-indigo-600');
-      p.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+      p.classList.remove('active');
     }
   });
 }
@@ -4779,11 +5102,9 @@ function updateWishlistNavIndicator() {
   const btn = document.getElementById('navWishlistBtn');
   if (!btn) return;
   if (activeFilters.showWishlistOnly) {
-    btn.classList.add('bg-rose-50', 'text-rose-600', 'border-rose-300');
-    btn.classList.remove('text-slate-600', 'border-slate-200');
+    btn.classList.add('bg-indigo-50', 'text-indigo-600');
   } else {
-    btn.classList.remove('bg-rose-50', 'text-rose-600', 'border-rose-300');
-    btn.classList.add('text-slate-600', 'border-slate-200');
+    btn.classList.remove('bg-indigo-50', 'text-indigo-600');
   }
 }
 
@@ -4794,8 +5115,12 @@ function resetFilters() {
     category: 'All Categories',
     transaction: 'All',
     condition: 'All',
-    sortBy: 'featured',
-    showWishlistOnly: false
+    sortBy: 'newest',
+    showWishlistOnly: false,
+    sellerId: null,
+    itemsPerPage: activeFilters.itemsPerPage || 12,
+    currentPage: 1,
+    viewMode: activeFilters.viewMode || 'grid'
   };
 
   const searchInput = document.getElementById('searchInput');
@@ -4816,20 +5141,20 @@ function resetFilters() {
   if (filterCourse) filterCourse.value = 'All Courses';
   if (filterCategory) filterCategory.value = 'All Categories';
   if (filterCondition) filterCondition.value = 'All';
-  if (sortBy) sortBy.value = 'featured';
+  if (sortBy) sortBy.value = 'newest';
 
   const transactionTabs = document.querySelectorAll('.transaction-tab');
   transactionTabs.forEach(tab => {
     if (tab.getAttribute('data-transaction') === 'All') {
-      tab.classList.add('bg-orange-500', 'text-white', 'shadow-sm');
-      tab.classList.remove('bg-white', 'text-slate-700', 'hover:bg-slate-100');
+      tab.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+      tab.classList.remove('bg-slate-100', 'text-slate-700');
     } else {
-      tab.classList.remove('bg-orange-500', 'bg-indigo-600', 'text-white', 'shadow-sm');
-      tab.classList.add('bg-white', 'text-slate-700', 'hover:bg-slate-100');
+      tab.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+      tab.classList.add('bg-slate-100', 'text-slate-700');
     }
   });
 
-  updateCategoryPillsUI();
+  renderCategoryChips();
   updateQuickCourseChipsUI();
   updateWishlistNavIndicator();
   renderItems();
@@ -4843,6 +5168,10 @@ if (typeof window !== 'undefined') {
 function getFilteredItems() {
   return items.filter(item => {
     if (activeFilters.showWishlistOnly && !wishlist.has(item.id)) {
+      return false;
+    }
+
+    if (activeFilters.sellerId && item.seller?.studentId !== activeFilters.sellerId) {
       return false;
     }
 
@@ -4889,50 +5218,84 @@ function getFilteredItems() {
     return true;
   }).sort((a, b) => {
     if (activeFilters.sortBy === 'price-asc') {
-      return a.price - b.price;
+      return (a.price || 0) - (b.price || 0);
     } else if (activeFilters.sortBy === 'price-desc') {
-      return b.price - a.price;
+      return (b.price || 0) - (a.price || 0);
     } else if (activeFilters.sortBy === 'newest') {
-      return b.id.localeCompare(a.id);
+      const numA = parseInt(String(a.id || '').replace(/\D/g, ''), 10) || 0;
+      const numB = parseInt(String(b.id || '').replace(/\D/g, ''), 10) || 0;
+      return numB - numA;
     }
     return ((b.isFeatured || b.featured) ? 1 : 0) - ((a.isFeatured || a.featured) ? 1 : 0);
   });
 }
 
+function goToPage(page) {
+  activeFilters.currentPage = page;
+  renderItems();
+  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 /**
- * Render items into the marketplace grid with status badges
+ * Render items into the 4-col desktop / 2-col mobile grid (or List view) with pagination
  */
 function renderItems() {
   const container = document.getElementById('itemsGrid');
   const countDisplay = document.getElementById('resultsCount');
   const activeFiltersContainer = document.getElementById('activeFilterPills');
+  const paginationContainer = document.getElementById('paginationControls');
+  const filterCountBadge = document.getElementById('activeFilterCountBadge');
   if (!container) return;
+
+  renderCategoryChips();
+
+  // Apply layout class (Grid: 2-col mobile, 4-col desktop | List: 1-col horizontal)
+  if (activeFilters.viewMode === 'list') {
+    container.className = 'list-view';
+  } else {
+    container.className = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5';
+  }
 
   const filtered = getFilteredItems();
 
   if (countDisplay) {
-    countDisplay.textContent = `${filtered.length} item${filtered.length === 1 ? '' : 's'} available on NUB campus`;
+    countDisplay.textContent = `${filtered.length} item${filtered.length === 1 ? '' : 's'} available`;
+  }
+
+  const badges = [];
+  if (activeFilters.searchQuery) badges.push(`"${activeFilters.searchQuery}"`);
+  if (activeFilters.courseCode !== 'All Courses') badges.push(activeFilters.courseCode);
+  if (activeFilters.category !== 'All Categories') badges.push(activeFilters.category);
+  if (activeFilters.transaction !== 'All') badges.push(activeFilters.transaction);
+  if (activeFilters.condition !== 'All') badges.push(activeFilters.condition);
+  if (activeFilters.sellerId) badges.push('Seller filter');
+  if (activeFilters.showWishlistOnly) badges.push('Wishlist');
+
+  if (filterCountBadge) {
+    const advancedCount = [
+      activeFilters.courseCode !== 'All Courses',
+      activeFilters.transaction !== 'All',
+      activeFilters.condition !== 'All'
+    ].filter(Boolean).length;
+    if (advancedCount > 0) {
+      filterCountBadge.textContent = advancedCount;
+      filterCountBadge.classList.remove('hidden');
+    } else {
+      filterCountBadge.classList.add('hidden');
+    }
   }
 
   if (activeFiltersContainer) {
-    const badges = [];
-    if (activeFilters.searchQuery) badges.push(`Keyword: "${activeFilters.searchQuery}"`);
-    if (activeFilters.courseCode !== 'All Courses') badges.push(`Course: ${activeFilters.courseCode}`);
-    if (activeFilters.category !== 'All Categories') badges.push(`Category: ${activeFilters.category}`);
-    if (activeFilters.transaction !== 'All') badges.push(`Type: ${activeFilters.transaction}`);
-    if (activeFilters.condition !== 'All') badges.push(`Condition: ${activeFilters.condition}`);
-    if (activeFilters.showWishlistOnly) badges.push(`Saved Wishlist`);
-
     if (badges.length > 0) {
       activeFiltersContainer.innerHTML = `
         <div class="flex items-center flex-wrap gap-1.5 py-1">
-          <span class="text-xs text-slate-500 font-medium mr-1">Active filters:</span>
+          <span class="text-xs text-gray-500 font-medium mr-1">Active:</span>
           ${badges.map(b => `
-            <span class="inline-flex items-center text-xs bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full border border-indigo-200">
+            <span class="inline-flex items-center text-xs bg-indigo-50 text-indigo-700 px-3 py-0.5 rounded-full border border-indigo-100 font-medium">
               ${b}
             </span>
           `).join('')}
-          <button onclick="resetFilters()" class="text-xs text-rose-600 hover:text-rose-700 font-medium ml-2 underline">
+          <button type="button" onclick="resetFilters()" class="text-xs text-indigo-600 hover:underline font-semibold ml-1 cursor-pointer">
             Clear all
           </button>
         </div>
@@ -4943,56 +5306,64 @@ function renderItems() {
   }
 
   if (filtered.length === 0) {
+    if (paginationContainer) paginationContainer.classList.add('hidden');
     const isSearchQuery = Boolean(activeFilters.searchQuery && activeFilters.searchQuery.trim().length > 0);
-
     container.innerHTML = `
-      <div class="col-span-full py-16 px-6 text-center bg-white rounded-3xl border border-dashed border-slate-300 shadow-sm max-w-xl mx-auto my-6 animate-pop">
-        <div class="w-16 h-16 mx-auto mb-4 bg-orange-50 text-orange-500 rounded-2xl flex items-center justify-center text-2xl shadow-inner">
+      <div class="col-span-full py-16 px-6 text-center bg-white rounded-3xl border border-gray-100 shadow-sm max-w-lg mx-auto my-6 animate-pop">
+        <div class="w-14 h-14 mx-auto mb-4 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-xl">
           <i class="fa-solid fa-magnifying-glass"></i>
         </div>
-        <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-2">
-          ${isSearchQuery ? 'No campus items found for this query' : 'No items match your filters'}
+        <h3 class="text-base font-bold text-slate-900 mb-1.5">
+          ${isSearchQuery ? 'No items found for this search' : 'No matching items'}
         </h3>
-        <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-6 leading-relaxed">
-          ${isSearchQuery 
-            ? 'No campus items found for this query. Try searching by course code (e.g., CSE 111, MATH 101).' 
-            : 'We couldn’t find any listings matching your active filters. Try adjusting your course code, transaction type, or keywords.'}
+        <p class="text-xs text-gray-500 mb-5">
+          Try clearing your active filters or search with another keyword or course code.
         </p>
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          ${isSearchQuery ? `
-            <button type="button" 
-                    id="emptyClearSearchBtn" 
-                    onclick="clearSearch()" 
-                    class="px-5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-orange-500/25 transition-all flex items-center gap-2 active:scale-95">
-              <i class="fa-solid fa-circle-xmark text-xs"></i>
-              <span>Clear Search</span>
-            </button>
-          ` : `
-            <button type="button" 
-                    onclick="resetFilters()" 
-                    class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-indigo-600/25 transition-all flex items-center gap-2 active:scale-95">
-              <i class="fa-solid fa-arrows-rotate text-xs"></i>
-              <span>Reset Filters</span>
-            </button>
-          `}
-          <button type="button" 
-                  class="open-post-modal-btn px-4 py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2">
-            <i class="fa-solid fa-plus text-xs text-indigo-600"></i>
-            <span>+ Post an Item</span>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button type="button" onclick="resetFilters()" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+            Reset Filters
+          </button>
+          <button type="button" onclick="openPostModal()" class="px-4 py-2 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold cursor-pointer">
+            + Add Item
           </button>
         </div>
       </div>
     `;
-
-    container.querySelectorAll('.open-post-modal-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        openPostModal();
-      });
-    });
     return;
   }
 
-  container.innerHTML = filtered.map(item => generateCardHtml(item)).join('');
+  // Pagination slice
+  let pageItems = filtered;
+  const perPage = activeFilters.itemsPerPage;
+  if (perPage !== 'all' && typeof perPage === 'number' && perPage > 0) {
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (activeFilters.currentPage > totalPages) activeFilters.currentPage = totalPages;
+    const startIdx = (activeFilters.currentPage - 1) * perPage;
+    pageItems = filtered.slice(startIdx, startIdx + perPage);
+
+    if (paginationContainer) {
+      if (totalPages > 1) {
+        paginationContainer.classList.remove('hidden');
+        let pageHtml = '';
+        for (let p = 1; p <= totalPages; p++) {
+          pageHtml += `
+            <button type="button" onclick="goToPage(${p})" class="w-8 h-8 rounded-full text-xs font-semibold transition cursor-pointer ${
+              p === activeFilters.currentPage
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-white border border-gray-200 text-slate-600 hover:border-indigo-300'
+            }">${p}</button>
+          `;
+        }
+        paginationContainer.innerHTML = pageHtml;
+      } else {
+        paginationContainer.classList.add('hidden');
+      }
+    }
+  } else if (paginationContainer) {
+    paginationContainer.classList.add('hidden');
+  }
+
+  container.innerHTML = pageItems.map(item => generateCardHtml(item)).join('');
 
   container.querySelectorAll('.wishlist-toggle-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -5002,293 +5373,242 @@ function renderItems() {
     });
   });
 
-  container.querySelectorAll('.view-details-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const itemId = btn.getAttribute('data-id');
-      openDetailsModal(itemId);
-    });
-  });
-
-  container.querySelectorAll('.card-action-btn').forEach(btn => {
+  container.querySelectorAll('.card-menu-toggle').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const itemId = btn.getAttribute('data-id');
-      const action = btn.getAttribute('data-action');
-      if (action === 'request') {
-        openRequestModal(itemId);
-      } else if (action === 'offer') {
-        openMakeOfferModal(itemId);
-      } else {
-        openDetailsModal(itemId);
-      }
+      const targetId = btn.getAttribute('data-menu-id');
+      document.querySelectorAll('.card-quick-menu').forEach(m => {
+        if (m.id !== targetId) m.classList.add('hidden');
+      });
+      document.getElementById(targetId)?.classList.toggle('hidden');
     });
   });
 }
 
 /**
- * Generate HTML string for single item card with State Machine status
+ * Minimalist Marketplace Product Card (Grid & List compatible)
  */
 function generateCardHtml(item) {
   const isWishlisted = wishlist.has(item.id);
+  const shortLocation = (item.location || 'NUB Ashkona').split(',')[0];
 
-  // Condition Badge
-  let conditionClass = 'condition-good';
-  let conditionIcon = 'fa-check-circle';
-  if (item.condition === 'Brand New') {
-    conditionClass = 'condition-brand-new';
-    conditionIcon = 'fa-certificate';
-  } else if (item.condition === 'Like New') {
-    conditionClass = 'condition-like-new';
-    conditionIcon = 'fa-sparkles';
-  } else if (item.condition === 'Fair') {
-    conditionClass = 'condition-fair';
-    conditionIcon = 'fa-tag';
-  }
-
-  // Transaction Tag
-  let transactionClass = 'transaction-sell';
-  let transactionIcon = 'fa-tag';
-  let transactionBadgeLabel = 'FOR SALE';
-  let priceSnippet = `<span class="text-xl font-bold text-slate-900">${item.priceLabel}</span>`;
-
-  if (item.transaction === 'Borrow') {
-    transactionClass = 'transaction-borrow';
-    transactionIcon = 'fa-clock';
-    transactionBadgeLabel = 'BORROW';
-    priceSnippet = `
-      <div class="flex flex-col">
-        <span class="text-lg font-bold text-purple-700">${item.priceLabel}</span>
-        <span class="text-[11px] text-purple-600/80 font-medium">Lending terms apply</span>
-      </div>
-    `;
+  // Bold Price / Free Display
+  let displayPrice = item.priceLabel || '৳0';
+  if (item.transaction === 'Sell' && (Number(item.price) === 0 || String(item.priceLabel).toUpperCase() === 'FREE')) {
+    displayPrice = 'FREE';
   } else if (item.transaction === 'Exchange') {
-    transactionClass = 'transaction-exchange';
-    transactionIcon = 'fa-right-left';
-    transactionBadgeLabel = 'EXCHANGE';
-    priceSnippet = `
-      <div class="flex flex-col">
-        <span class="text-sm font-bold text-sky-700 flex items-center gap-1">
-          <i class="fa-solid fa-arrows-rotate text-xs"></i> Trade Item
-        </span>
-        <span class="text-[11px] text-slate-500 truncate max-w-[170px]" title="${item.exchangeFor || 'Campus swap'}">
-          ${item.exchangeFor || 'Open to offers'}
-        </span>
-      </div>
-    `;
+    displayPrice = 'EXCHANGE';
   }
 
-  // State Machine Status Badge
-  let statusBadgeHtml = ``;
-  let actionButtonHtml = ``;
-
-  if (item.status === 'Requested') {
-    statusBadgeHtml = `
-      <span class="status-pill status-requested shadow-xs">
-        <i class="fa-solid fa-clock text-[9px]"></i> Requested
-      </span>
-    `;
-    actionButtonHtml = `
-      <button type="button" 
-              data-id="${item.id}" 
-              data-action="view"
-              class="card-action-btn px-2.5 py-1.5 bg-white hover:bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold rounded-xl transition-all shadow-2xs shrink-0 flex items-center gap-1 active:scale-95">
-        <i class="fa-solid fa-eye text-[10px] text-amber-600"></i>
-        <span>View Item</span>
-      </button>
-    `;
+  // Clean Status Badge
+  let statusBadgeText = 'Cash accepted';
+  let statusBadgeStyle = 'bg-emerald-50 text-emerald-700 border-emerald-100';
+  if (item.status === 'Sold') {
+    statusBadgeText = 'Sold';
+    statusBadgeStyle = 'bg-slate-100 text-slate-600 border-slate-200';
+  } else if (item.status === 'Requested') {
+    statusBadgeText = 'Requested';
+    statusBadgeStyle = 'bg-amber-50 text-amber-700 border-amber-200';
   } else if (item.status === 'Borrowed' || item.status === 'In Exchange') {
-    const remaining = item.borrowDetails ? getDaysRemaining(item.borrowDetails.dueDate) : { label: 'Borrowed', isUrgent: false };
-    statusBadgeHtml = `
-      <span class="status-pill status-borrowed shadow-xs">
-        <i class="fa-solid fa-arrows-spin text-[9px]"></i> ${item.status}
-      </span>
-    `;
-    actionButtonHtml = `
-      <button type="button" 
-              data-id="${item.id}" 
-              data-action="view"
-              class="card-action-btn px-2.5 py-1.5 bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold rounded-xl transition-all shadow-2xs shrink-0 flex items-center gap-1 active:scale-95">
-        <i class="fa-solid fa-eye text-[10px] text-purple-600"></i>
-        <span>View Item</span>
-      </button>
-    `;
-  } else {
-    // Available
-    statusBadgeHtml = `
-      <span class="status-pill status-available shadow-xs">
-        <i class="fa-solid fa-circle-check text-[9px]"></i> Available
-      </span>
-    `;
-
-    if (item.transaction === 'Borrow') {
-      actionButtonHtml = `
-        <div class="flex items-center gap-1.5">
-          <button type="button" 
-                  data-id="${item.id}" 
-                  data-action="view"
-                  class="card-action-btn px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl transition flex items-center gap-1 shrink-0 active:scale-95 shadow-2xs" 
-                  title="View Item Details">
-            <i class="fa-solid fa-eye text-[11px] text-indigo-500"></i>
-            <span>View Item</span>
-          </button>
-          <button type="button" 
-                  data-id="${item.id}" 
-                  data-action="request"
-                  class="card-action-btn px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs shrink-0 flex items-center gap-1 active:scale-95">
-            <i class="fa-solid fa-clock text-[10px]"></i>
-            <span>Borrow</span>
-          </button>
-        </div>
-      `;
-    } else if (item.transaction === 'Exchange') {
-      actionButtonHtml = `
-        <div class="flex items-center gap-1.5">
-          <button type="button" 
-                  data-id="${item.id}" 
-                  data-action="view"
-                  class="card-action-btn px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl transition flex items-center gap-1 shrink-0 active:scale-95 shadow-2xs" 
-                  title="View Item Details">
-            <i class="fa-solid fa-eye text-[11px] text-indigo-500"></i>
-            <span>View Item</span>
-          </button>
-          <button type="button" 
-                  data-id="${item.id}" 
-                  data-action="request"
-                  class="card-action-btn px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs shrink-0 flex items-center gap-1 active:scale-95">
-            <i class="fa-solid fa-arrows-rotate text-[10px]"></i>
-            <span>Exchange</span>
-          </button>
-        </div>
-      `;
-    } else {
-      actionButtonHtml = `
-        <div class="flex items-center gap-1.5">
-          <button type="button" 
-                  data-id="${item.id}" 
-                  data-action="view"
-                  class="card-action-btn px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl transition flex items-center gap-1 shrink-0 active:scale-95 shadow-2xs" 
-                  title="View Item Details">
-            <i class="fa-solid fa-eye text-[11px] text-indigo-500"></i>
-            <span>View Item</span>
-          </button>
-          <button type="button" 
-                  data-id="${item.id}" 
-                  data-action="offer"
-                  class="card-action-btn px-2.5 py-1.5 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-xs font-bold rounded-xl transition-all shadow-xs shrink-0 flex items-center gap-1 active:scale-95"
-                  title="Make a Price Offer">
-            <i class="fa-solid fa-tag text-[10px]"></i>
-            <span>Offer</span>
-          </button>
-        </div>
-      `;
-    }
+    statusBadgeText = item.status;
+    statusBadgeStyle = 'bg-violet-50 text-violet-700 border-violet-200';
+  } else if (displayPrice === 'FREE') {
+    statusBadgeText = 'Free / Donate';
+    statusBadgeStyle = 'bg-indigo-50 text-indigo-700 border-indigo-100';
+  } else if (item.transaction === 'Borrow') {
+    statusBadgeText = 'Borrow';
+    statusBadgeStyle = 'bg-violet-50 text-violet-700 border-violet-100';
+  } else if (item.transaction === 'Exchange') {
+    statusBadgeText = 'Swap';
+    statusBadgeStyle = 'bg-sky-50 text-sky-700 border-sky-100';
   }
+
+  const quickActionLabel = item.transaction === 'Sell' ? 'Make Offer' : (item.transaction === 'Borrow' ? 'Request Borrow' : 'Propose Swap');
+  const quickActionFn = item.transaction === 'Sell' ? `openMakeOfferModal('${item.id}')` : `openRequestModal('${item.id}')`;
 
   return `
-    <article class="item-card bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between group hover:border-indigo-300">
-      <div>
-        <!-- Card Top: Media + Absolute Badges -->
-        <div class="relative w-full h-48 bg-slate-100 overflow-hidden cursor-pointer" onclick="openDetailsModal('${item.id}')">
-          <img src="${item.image}" 
-               alt="${item.title}" 
-               class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-               loading="lazy" 
-               onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80'" />
-          
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-black/30 pointer-events-none"></div>
+    <article class="item-card rounded-2xl overflow-hidden flex flex-col justify-between group cursor-pointer relative" onclick="openDetailsModal('${item.id}')">
+      <!-- Aspect-Ratio Locked Image Preview -->
+      <div class="item-card-media relative w-full aspect-[4/3] bg-slate-100 overflow-hidden shrink-0">
+        <img src="${item.image}"
+             alt="${item.title}"
+             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+             loading="lazy"
+             onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80'" />
 
-          <!-- Top-Left: Transaction Tag & Status Badge -->
-          <div class="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
-            <span class="${transactionClass} px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wider uppercase flex items-center gap-1.5 shadow-sm">
-              <i class="fa-solid ${transactionIcon}"></i>
-              ${transactionBadgeLabel}
-            </span>
-            ${statusBadgeHtml}
-          </div>
-
-          <!-- Top-Right: Wishlist Heart -->
-          <button type="button" 
-                  data-id="${item.id}" 
-                  onclick="event.stopPropagation(); toggleWishlist('${item.id}', this)"
-                  class="wishlist-toggle-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-slate-600 shadow-sm flex items-center justify-center transition-all ${isWishlisted ? 'text-rose-500' : 'text-slate-600'}"
-                  title="${isWishlisted ? 'Remove from saved' : 'Save item'}">
-            <i class="${isWishlisted ? 'fa-solid fa-heart text-rose-500' : 'fa-regular fa-heart'} text-sm transition-transform active:scale-125"></i>
-          </button>
-
-          <!-- Bottom bar on image: Condition Badge + Course Code -->
-          <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-xs">
-            <!-- Condition Badge -->
-            <span class="${conditionClass} px-2 py-0.5 rounded-md font-semibold text-[11px] flex items-center gap-1 shadow-xs">
-              <i class="fa-solid ${conditionIcon} text-[10px]"></i>
-              ${item.condition}
-            </span>
-
-            <!-- Course Code Tag -->
-            <span class="course-badge px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide bg-white/95 text-slate-800 shadow-xs cursor-pointer hover:bg-indigo-50 hover:text-indigo-600 transition" onclick="event.stopPropagation(); filterByCourseTag('${item.courseCode}');" title="Click to filter by ${item.courseCode}">
-              <i class="fa-solid fa-book-open text-indigo-600 mr-1 text-[10px]"></i>${item.courseCode}
-            </span>
-          </div>
-        </div>
-
-        <!-- Card Body Content -->
-        <div class="p-4">
-          <!-- Category & Posted Date -->
-          <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5 font-medium">
-            <span>${item.category}</span>
-            <span><i class="fa-regular fa-clock mr-1"></i>${item.postedAt || item.datePosted || 'Just now'}</span>
-          </div>
-
-          <!-- Title -->
-          <h3 class="font-bold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors mb-2 cursor-pointer" onclick="openDetailsModal('${item.id}')" title="${item.title}">
-            ${item.title}
-          </h3>
-
-          <!-- Description snippet -->
-          <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed mb-3">
-            ${item.description}
-          </p>
-
-          <!-- Price / Transaction terms row -->
-          <div class="pt-2 border-t border-slate-100 flex items-center justify-between min-h-[46px]">
-            <div>
-              ${priceSnippet}
+        <!-- Top Controls: 3-Dot Quick Menu + Outlined Heart Toggle -->
+        <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+          <div class="relative card-menu-wrapper pointer-events-auto">
+            <button type="button"
+                    data-menu-id="cardMenu-${item.id}"
+                    aria-label="Quick actions"
+                    class="card-menu-toggle w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 shadow-sm flex items-center justify-center transition cursor-pointer">
+              <i class="fa-solid fa-ellipsis text-xs"></i>
+            </button>
+            <div id="cardMenu-${item.id}"
+                 onclick="event.stopPropagation();"
+                 class="card-quick-menu hidden absolute left-0 mt-1.5 w-40 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-30 text-xs">
+              <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); openDetailsModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">View Details</button>
+              <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); ${quickActionFn};" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">${quickActionLabel}</button>
+              <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); filterByCourseTag('${item.courseCode}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">Course: ${item.courseCode || 'General'}</button>
             </div>
-            ${item.originalPrice ? `<span class="text-xs text-slate-400 line-through">${item.originalPrice}</span>` : ''}
           </div>
+
+          <button type="button"
+                  data-id="${item.id}"
+                  aria-label="Save to wishlist"
+                  class="wishlist-toggle-btn pointer-events-auto w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-600 shadow-sm flex items-center justify-center transition cursor-pointer ${isWishlisted ? 'text-rose-500' : 'text-slate-600'}"
+                  title="${isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}">
+            <i class="${isWishlisted ? 'fa-solid fa-heart text-rose-500' : 'fa-regular fa-heart'} text-xs"></i>
+          </button>
         </div>
       </div>
 
-      <!-- Card Footer: Seller info + Action Button -->
-      <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-100 rounded-b-2xl flex items-center justify-between gap-2">
-        <div class="flex items-center space-x-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-full shrink-0 overflow-hidden ring-2 ring-white">
-            <img src="${safeAvatarUrl(item.seller.avatar, item.seller.name)}" 
-                 alt="${item.seller.name}" 
-                 class="w-full h-full object-cover rounded-full" 
-                 onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+      <!-- Clean Minimalist Bottom Panel -->
+      <div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-base sm:text-lg font-extrabold tracking-tight ${displayPrice === 'FREE' ? 'text-indigo-600' : 'text-slate-900'}">${displayPrice}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusBadgeStyle}">${statusBadgeText}</span>
           </div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-1">
-              <p class="text-xs font-bold text-slate-800 truncate">${item.seller.name}</p>
-              <i class="fa-solid fa-circle-check text-blue-600 text-[10px]" title="NUB Verified Student"></i>
-            </div>
-            <div class="flex items-center gap-1.5 text-[10px] text-slate-500">
-              <span class="text-amber-500 font-bold flex items-center">
-                <i class="fa-solid fa-star text-[9px] mr-0.5"></i>${item.seller.rating || 5.0}
-                <span class="text-slate-400 font-normal ml-0.5">(${item.seller.reviewsCount || 1})</span>
-              </span>
-              <span>&bull;</span>
-              <span class="truncate">${item.location.split(',')[0]}</span>
-            </div>
-          </div>
+
+          <h3 class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors" title="${item.title}">
+            ${item.title}
+          </h3>
         </div>
 
-        <div>
-          ${actionButtonHtml}
+        <div class="pt-1.5 flex items-center justify-between text-[11px] text-gray-500 border-t border-gray-100/80">
+          <span class="truncate flex items-center gap-1">
+            <i class="fa-solid fa-location-dot text-indigo-400 text-[10px] shrink-0"></i>
+            <span class="truncate">${shortLocation}</span>
+          </span>
+          <span class="font-mono text-[10px] text-gray-400 shrink-0 ml-2">${item.courseCode || ''}</span>
         </div>
       </div>
     </article>
   `;
+}
+
+/**
+ * Render Modular Verified Sellers Grid (#sellersGrid)
+ */
+function renderSellersSection() {
+  const grid = document.getElementById('sellersGrid');
+  const countBadge = document.getElementById('sellersCountBadge');
+  if (!grid) return;
+
+  const sellerMap = new Map();
+
+  // Aggregate from active items first so listing counts & first item link are exact
+  items.forEach(item => {
+    const s = item.seller;
+    if (!s || !s.name) return;
+    const key = s.studentId || s.name.toLowerCase();
+    if (!sellerMap.has(key)) {
+      sellerMap.set(key, {
+        studentId: s.studentId || '202110045',
+        name: s.name,
+        avatar: s.avatar || '',
+        department: s.department || s.major || 'Computer Science & Engineering (CSE)',
+        rating: s.rating || 5.0,
+        activeListings: 0,
+        firstItemId: item.id
+      });
+    }
+    const entry = sellerMap.get(key);
+    if (item.status !== 'Sold') {
+      entry.activeListings += 1;
+    }
+  });
+
+  // Include initial/registered verified students if space remains (display up to 8 top active sellers)
+  const pool = typeof INITIAL_USERS !== 'undefined' ? INITIAL_USERS : [];
+  pool.forEach(u => {
+    const key = u.studentId || u.name.toLowerCase();
+    if (!sellerMap.has(key)) {
+      sellerMap.set(key, {
+        studentId: u.studentId,
+        name: u.name,
+        avatar: u.avatar || '',
+        department: u.department || 'Computer Science & Engineering (CSE)',
+        rating: 4.9,
+        activeListings: 0,
+        firstItemId: null
+      });
+    }
+  });
+
+  const sellers = Array.from(sellerMap.values())
+    .sort((a, b) => b.activeListings - a.activeListings)
+    .slice(0, 8);
+
+  if (countBadge) {
+    countBadge.textContent = `${sellerMap.size} Verified Students`;
+  }
+
+  grid.innerHTML = sellers.map(seller => {
+    const initials = getStudentInitials(seller.name);
+    const shortDept = (seller.department || 'CSE').replace(/Computer Science & Engineering \(CSE\)/i, 'CSE • NUB Ashkona');
+    const avatarSrc = seller.avatar ? safeAvatarUrl(seller.avatar, seller.name) : '';
+
+    return `
+      <div class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-indigo-200 transition">
+        <div class="flex items-start gap-3.5">
+          <div class="relative w-12 h-12 rounded-full shrink-0 bg-indigo-50 text-indigo-700 font-bold text-sm flex items-center justify-center overflow-hidden ring-2 ring-indigo-100">
+            ${avatarSrc
+              ? `<img src="${avatarSrc}" alt="${seller.name}" class="w-full h-full object-cover" onerror="this.remove();" />`
+              : `<span>${initials}</span>`
+            }
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <h3 class="text-sm font-bold text-slate-900 truncate">${seller.name}</h3>
+              <i class="fa-solid fa-circle-check text-indigo-600 text-[11px] shrink-0" title="Verified NUB Student"></i>
+            </div>
+            <p class="text-xs text-gray-500 truncate mt-0.5">${shortDept}</p>
+            <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+              <span>${seller.activeListings} Active Listing${seller.activeListings === 1 ? '' : 's'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-3 border-t border-gray-100">
+          <button type="button"
+                  onclick="filterBySeller('${seller.studentId}', '${seller.name.replace(/'/g, "\\'")}')"
+                  class="flex-1 py-2 px-3 rounded-full bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition cursor-pointer">
+            View Items
+          </button>
+          <button type="button"
+                  onclick="contactSellerFromDirectory('${seller.studentId}', '${seller.firstItemId || ''}')"
+                  class="py-2 px-3.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-regular fa-comment-dots text-[11px]"></i>
+            <span>Chat</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function filterBySeller(studentId, sellerName) {
+  activeFilters.sellerId = studentId;
+  activeFilters.currentPage = 1;
+  renderItems();
+  showToast(`Showing listings from ${sellerName}`, 'info');
+  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+}
+
+function contactSellerFromDirectory(studentId, firstItemId) {
+  if (firstItemId) {
+    openChatModal(firstItemId);
+    return;
+  }
+  const sellerItem = items.find(it => it.seller?.studentId === studentId);
+  if (sellerItem) {
+    openChatModal(sellerItem.id);
+  } else {
+    showToast('This student has no active listings to chat about yet.', 'info');
+  }
 }
 
 function toggleWishlist(itemId, btnElement) {
@@ -5319,14 +5639,17 @@ function toggleWishlist(itemId, btnElement) {
 
 function updateWishlistCount() {
   const countBadge = document.getElementById('navWishlistCount');
-  if (countBadge) {
-    countBadge.textContent = wishlist.size;
-    if (wishlist.size > 0) {
-      countBadge.classList.remove('hidden');
-    } else {
-      countBadge.classList.add('hidden');
+  const mobileBadge = document.getElementById('mobileWishlistCount');
+  [countBadge, mobileBadge].forEach(badge => {
+    if (badge) {
+      badge.textContent = wishlist.size;
+      if (wishlist.size > 0) {
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
     }
-  }
+  });
 }
 
 /**
@@ -5526,7 +5849,7 @@ function openDetailsModal(itemId) {
         <button type="button" 
                 id="modalPrimaryOfferBtn" 
                 onclick="handleDetailsChatOfferAction('${item.id}')" 
-                class="flex-1 py-3 px-4 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 active:scale-95">
+                class="flex-1 py-3 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-full text-xs sm:text-sm font-semibold shadow-sm shadow-indigo-600/25 transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer">
           <i class="fa-solid fa-comments"></i>
           <span>Chat / Make Offer</span>
         </button>
@@ -5535,7 +5858,7 @@ function openDetailsModal(itemId) {
         <button type="button" 
                 id="modalSecondaryBorrowBtn" 
                 onclick="handleDetailsBorrowAction('${item.id}')" 
-                class="flex-1 py-3 px-4 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-purple-600/25 transition-all flex items-center justify-center gap-2 active:scale-95">
+                class="flex-1 py-3 px-4 bg-white border border-indigo-200 hover:border-indigo-400 text-indigo-700 rounded-full text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer">
           <i class="fa-solid fa-clock"></i>
           <span>Request to Borrow</span>
         </button>
@@ -5909,7 +6232,7 @@ function handleNewListingSubmit(e) {
   if (transaction === 'Sell') {
     const rawPrice = parseFloat(document.getElementById('postPriceInput')?.value || 0);
     price = isNaN(rawPrice) ? 0 : rawPrice;
-    priceLabel = `৳${price}`;
+    priceLabel = price === 0 ? 'FREE' : `৳${price}`;
   } else if (transaction === 'Borrow') {
     const rawRate = document.getElementById('postBorrowRateInput')?.value.trim() || '৳50 / week';
     borrowTerms = document.getElementById('postBorrowTermsInput')?.value.trim() || 'Student ID card deposit';
@@ -5996,6 +6319,7 @@ function handleNewListingSubmit(e) {
   updateCategoryPillsUI();
   updateQuickCourseChipsUI();
   renderItems();
+  renderSellersSection();
   updateNotificationBadges();
 
   showToast({
@@ -6207,6 +6531,24 @@ if (typeof window !== 'undefined') {
   window.handleHeaderSearch = handleHeaderSearch;
   window.showToast = showToast;
   window.resetDemoData = resetDemoData;
+  window.goToRegStep = goToRegStep;
+  window.openSideDrawer = openSideDrawer;
+  window.closeSideDrawer = closeSideDrawer;
+  window.toggleDarkMode = toggleDarkMode;
+  window.openUtilityModal = openUtilityModal;
+  window.closeUtilityModal = closeUtilityModal;
+  window.toggleFilterPanel = toggleFilterPanel;
+  window.setViewMode = setViewMode;
+  window.goToPage = goToPage;
+  window.selectSearchCategory = selectSearchCategory;
+  window.selectSearchCourse = selectSearchCourse;
+  window.scrollToMarketplace = scrollToMarketplace;
+  window.scrollToProducts = scrollToProducts;
+  window.scrollToSellers = scrollToSellers;
+  window.filterBySeller = filterBySeller;
+  window.contactSellerFromDirectory = contactSellerFromDirectory;
+  window.syncVerificationRecordsToSupabase = syncVerificationRecordsToSupabase;
+  window.checkExistingSessionAndSyncProfile = checkExistingSessionAndSyncProfile;
   window.alert = function(msg) {
     showToast({
       title: 'Campus Notice',
