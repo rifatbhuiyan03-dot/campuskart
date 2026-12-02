@@ -1,4 +1,4 @@
-/**
+﻿/**
  * CampusKart - Main Application Logic
  * Powers search, filtering, item rendering, posting new items, and interactions.
  * Features:
@@ -33,7 +33,7 @@ function initSupabase() {
     if (typeof window !== 'undefined' && window.supabaseClient) {
       supabaseClientInstance = window.supabaseClient;
       isSupabaseActive = true;
-      console.log('✅ Supabase PostgreSQL connected via window.supabaseClient.');
+      console.log('âœ… Supabase PostgreSQL connected via window.supabaseClient.');
       return supabaseClientInstance;
     }
 
@@ -50,15 +50,15 @@ function initSupabase() {
         window.supabaseClient = supabaseClientInstance;
       }
       isSupabaseActive = true;
-      console.log('✅ Supabase PostgreSQL connected via central app.js configuration.');
+      console.log('âœ… Supabase PostgreSQL connected via central app.js configuration.');
       return supabaseClientInstance;
     } else {
       supabaseClientInstance = null;
       isSupabaseActive = false;
-      console.log('⚡ Supabase library not loaded. Operating with localStorage persistence.');
+      console.log('âš¡ Supabase library not loaded. Operating with localStorage persistence.');
     }
   } catch (err) {
-    console.warn('⚠️ Supabase client initialization warning (falling back to localStorage):', err);
+    console.warn('âš ï¸ Supabase client initialization warning (falling back to localStorage):', err);
     supabaseClientInstance = null;
     isSupabaseActive = false;
   }
@@ -134,7 +134,7 @@ const CSE_DEMO_ITEMS = [
     condition: 'Like New',
     transaction: 'Sell',
     price: 650,
-    priceLabel: '৳650',
+    priceLabel: 'à§³650',
     borrowRate: null,
     borrowTerms: null,
     exchangeFor: null,
@@ -150,13 +150,13 @@ const CSE_DEMO_ITEMS = [
     courseCode: 'CSE 123',
     condition: 'Like New',
     transaction: 'Borrow',
-    borrowRate: '৳50 / week',
+    borrowRate: 'à§³50 / week',
     borrowTerms: 'Complete TTL logic kit. Return all 4 ICs in foam protector with 65-pc jumper wire bundle.',
     price: 50,
-    priceLabel: '৳50 / week',
+    priceLabel: 'à§³50 / week',
     exchangeFor: null,
     location: 'NUB Hardware Lab 304, CSE Building (Ashkona)',
-    description: 'Complete electronics kit for Digital Logic Design (CSE 123). Standard 830-point solderless breadboard with logic gates: IC 7408 (Quad 2-input AND), IC 7432 (Quad 2-input OR), IC 7404 (Hex Inverter NOT), and IC 7400 (Quad 2-input NAND). Includes 5mm red/green indicator LEDs, 330Ω resistors, and male-to-male jumper wire bundle.',
+    description: 'Complete electronics kit for Digital Logic Design (CSE 123). Standard 830-point solderless breadboard with logic gates: IC 7408 (Quad 2-input AND), IC 7432 (Quad 2-input OR), IC 7404 (Hex Inverter NOT), and IC 7400 (Quad 2-input NAND). Includes 5mm red/green indicator LEDs, 330Î© resistors, and male-to-male jumper wire bundle.',
     image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80',
     previewType: 'DLD Hardware Kit',
     badge: 'CSE 123 DLD Kit'
@@ -201,10 +201,10 @@ const CSE_DEMO_ITEMS = [
     courseCode: 'CSE 103',
     condition: 'Good',
     transaction: 'Borrow',
-    borrowRate: '৳30 / week',
-    borrowTerms: 'Deposit ৳200 refundable upon clean return. Available for 1 to 4 weeks.',
+    borrowRate: 'à§³30 / week',
+    borrowTerms: 'Deposit à§³200 refundable upon clean return. Available for 1 to 4 weeks.',
     price: 30,
-    priceLabel: '৳30 / week',
+    priceLabel: 'à§³30 / week',
     exchangeFor: null,
     location: 'NUB Ashkona Cafeteria & Student Lounge',
     description: 'The core textbook for CSE 103 (Discrete Mathematics). Complete international edition covering propositional logic, set theory, predicate calculus, graph theory, trees, and Boolean algebra. Very clean text with pencil annotations on important solved problem sets.',
@@ -469,7 +469,7 @@ function updateAuthUI() {
             <div class="text-left hidden sm:block">
               <div class="flex items-center gap-1">
                 <span class="text-xs font-bold text-slate-800 leading-none group-hover:text-indigo-600 transition-colors">${currentUser.name}</span>
-                <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Verified NUB Student ✓"></i>
+                <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Verified NUB Student âœ“"></i>
               </div>
               <span class="text-[10px] text-slate-500 font-mono">ID: ${currentUser.studentId}</span>
             </div>
@@ -486,13 +486,13 @@ function updateAuthUI() {
               <p class="text-[11px] text-slate-500 truncate">${currentUser.email}</p>
               <div class="mt-1 flex items-center justify-between text-[10px] text-slate-600 font-medium">
                 <span>ID: <strong class="font-mono">${currentUser.studentId}</strong></span>
-                <span class="text-emerald-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check text-[9px]"></i> Verified NUB Student ✓</span>
+                <span class="text-emerald-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check text-[9px]"></i> Verified NUB Student âœ“</span>
               </div>
               <p class="text-[10px] text-indigo-700 font-semibold mt-1 truncate">${currentUser.department || 'NUB Student'}</p>
               ${(() => {
                 const meta = getUserVerificationMetadata(currentUser);
                 const badges = [];
-                if (meta.blood_group) badges.push(`<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">🩸 ${meta.blood_group}</span>`);
+                if (meta.blood_group) badges.push(`<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">ðŸ©¸ ${meta.blood_group}</span>`);
                 if (meta.semester_enrolled) badges.push(`<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">${meta.semester_enrolled}</span>`);
                 if (meta.valid_until) badges.push(`<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Valid: ${meta.valid_until}</span>`);
                 return badges.length ? `<div class="mt-1.5 flex flex-wrap gap-1">${badges.join('')}</div>` : '';
@@ -538,7 +538,7 @@ function updateAuthUI() {
                       class="reset-demo-btn w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center gap-2.5 transition cursor-pointer"
                       title="Reset demo data to 10 factory default items">
                 <i class="fa-solid fa-arrows-rotate text-xs text-orange-500"></i>
-                <span>🔄 Reset Demo Data</span>
+                <span>ðŸ”„ Reset Demo Data</span>
               </button>
               <button type="button" 
                       id="menuLogoutBtn" 
@@ -735,8 +735,8 @@ function updateCampusClock() {
     const year = now.getFullYear();
     const dateShortString = `${dayNum} ${monthName} ${year}`;
 
-    // Unified full clock string: "11:15:30 PM • 20 Nov 2026"
-    const fullClockString = `${timeString} • ${dateShortString}`;
+    // Unified full clock string: "11:15:30 PM â€¢ 20 Nov 2026"
+    const fullClockString = `${timeString} â€¢ ${dateShortString}`;
 
     if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;
     if (mobileClockDisplay) mobileClockDisplay.textContent = fullClockString;
@@ -746,7 +746,7 @@ function updateCampusClock() {
     if (navClockDate) navClockDate.textContent = dateShortString;
     const dateFullString = `${dayName}, ${dayNum} ${monthName} ${year}`;
 
-    // Unified full clock string as requested: "11:15:30 PM • 20 Nov 2026"
+    // Unified full clock string as requested: "11:15:30 PM â€¢ 20 Nov 2026"
 
     // Strict null-checked element updates to NEVER throw null reference or type errors
     if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;
@@ -819,7 +819,7 @@ function switchDemoUser(target) {
     renderDashboard();
   }
 
-  showToast(`Switched active student to ${currentUser.name} (${currentUser.studentId}) 🎓`, 'success');
+  showToast(`Switched active student to ${currentUser.name} (${currentUser.studentId}) ðŸŽ“`, 'success');
 }
 
 function toggleStudentDemo() {
@@ -1059,7 +1059,7 @@ function handleLoginSubmit(e) {
 
   updateAuthUI();
   closeAuthModal();
-  showToast(`Welcome back, ${user.name}! Verified as ${user.studentId} 🎓`, 'success');
+  showToast(`Welcome back, ${user.name}! Verified as ${user.studentId} ðŸŽ“`, 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
@@ -1447,7 +1447,7 @@ function openPasswordSetupCard(email, session) {
   if (studentNameEl) studentNameEl.textContent = studentName;
   if (studentEmailEl) studentEmailEl.textContent = email;
 
-  showToast('Email verified successfully! Please set your account password 🔑', 'success');
+  showToast('Email verified successfully! Please set your account password ðŸ”‘', 'success');
 
   const pwdInput = document.getElementById('postOtpPassword');
   if (pwdInput) {
@@ -1524,6 +1524,8 @@ async function handlePasswordSetupSubmit() {
     avatar: avatarUrl,
     user_metadata: userMetadata,
     createdAt: new Date().toISOString()
+  };
+
   if (saveBtn) saveBtn.disabled = true;
   if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';
 
@@ -1697,7 +1699,7 @@ async function handlePasswordSetupSubmit() {
   if (saveBtn) saveBtn.disabled = false;
   if (saveBtnText) saveBtnText.textContent = 'Save & Complete Registration';
 
-  // Update UI badge to "Verified NUB Student ✓" and update top header navbar to show name and cropped profile image
+  // Update UI badge to "Verified NUB Student âœ“" and update top header navbar to show name and cropped profile image
   updateAuthUI();
   e.target.reset();
   if (typeof window !== 'undefined' && window.NubOcrScanner) {
@@ -1706,7 +1708,7 @@ async function handlePasswordSetupSubmit() {
   }
   closeAuthModal();
 
-  showToast(`🎉 Registration successful! Welcome to CampusKart, ${name} (NUB ID ${studentId} verified)`, 'success');
+  showToast(`ðŸŽ‰ Registration successful! Welcome to CampusKart, ${name} (NUB ID ${studentId} verified)`, 'success');
 
   // Reset forms and modal views
   const regForm = document.getElementById('registerForm');
@@ -1732,7 +1734,7 @@ async function handlePasswordSetupSubmit() {
   closeAuthModal();
 
   // Show success toast
-  showToast(`Registration Complete! Welcome to CampusKart, ${currentUser.name} 🎓`, 'success');
+  showToast(`Registration Complete! Welcome to CampusKart, ${currentUser.name} ðŸŽ“`, 'success');
 
   if (pendingAuthAction) {
     const action = pendingAuthAction;
@@ -1840,7 +1842,7 @@ function openRequestModal(itemId) {
       <div class="flex items-center gap-1.5">
         <span class="text-xs font-bold text-slate-900 truncate">${item.title}</span>
       </div>
-      <p class="text-[11px] text-slate-500">Owner: <strong>${item.seller.name}</strong> • ${item.courseCode}</p>
+      <p class="text-[11px] text-slate-500">Owner: <strong>${item.seller.name}</strong> â€¢ ${item.courseCode}</p>
       <p class="text-[11px] text-indigo-600 font-semibold">${item.priceLabel}</p>
     </div>
   `;
@@ -1896,7 +1898,7 @@ function handleRequestFormSubmit(e) {
 
   if (item.transaction === 'Exchange') {
     showToast({
-      title: 'Offer submitted to seller! 💬',
+      title: 'Offer submitted to seller! ðŸ’¬',
       message: `Exchange proposal offering "${offeredItem}" submitted to ${item.seller.name}!`,
       type: 'success',
       actionType: 'offer_made',
@@ -1904,7 +1906,7 @@ function handleRequestFormSubmit(e) {
     });
   } else {
     showToast({
-      title: 'Borrow request sent to owner! ⏳',
+      title: 'Borrow request sent to owner! â³',
       message: `Borrow request (${duration}) for "${item.title}" sent to ${item.seller.name}! Awaiting approval.`,
       type: 'success',
       actionType: 'request_sent',
@@ -2005,7 +2007,7 @@ function openChatModal(itemId) {
     };
   }
   if (itemTitle) itemTitle.textContent = item.title;
-  if (itemPrice) itemPrice.textContent = item.priceLabel || `৳${item.price || 0}`;
+  if (itemPrice) itemPrice.textContent = item.priceLabel || `à§³${item.price || 0}`;
   if (itemCourse) itemCourse.textContent = item.courseCode || 'General';
   if (backToDetailsBtn) {
     backToDetailsBtn.onclick = () => {
@@ -2025,11 +2027,11 @@ function openChatModal(itemId) {
   const sellerFirstName = (item.seller.name || 'Seller').split(' ')[0];
 
   if (quickOffer10Label) {
-    quickOffer10Label.textContent = `Offer 10% Less (৳${discountPrice})`;
+    quickOffer10Label.textContent = `Offer 10% Less (à§³${discountPrice})`;
   }
   if (quickOffer10Btn) {
     quickOffer10Btn.onclick = () => {
-      sendChatMessage(`Hi ${sellerFirstName}, would you accept ৳${discountPrice} (10% less)? I can meet you at the campus library today!`);
+      sendChatMessage(`Hi ${sellerFirstName}, would you accept à§³${discountPrice} (10% less)? I can meet you at the campus library today!`);
     };
   }
   if (quickOfferExchangeBtn) {
@@ -2179,7 +2181,7 @@ function sendChatMessage(text) {
       replyText = `Sounds great! What course books or lab kits do you have for exchange? Meet me at NUB Library 2nd Floor around 2 PM.`;
     } else if (lower.includes('available')) {
       replyText = `Yes, it's still available! Meet me at NUB Library 2nd Floor around 2 PM if you want to inspect it.`;
-    } else if (lower.includes('10%') || lower.includes('discount') || lower.includes('accept') || lower.includes('less') || lower.includes('৳')) {
+    } else if (lower.includes('10%') || lower.includes('discount') || lower.includes('accept') || lower.includes('less') || lower.includes('à§³')) {
       replyText = `Sure! Meet me at NUB Library 2nd Floor around 2 PM.`;
     }
 
@@ -2394,7 +2396,7 @@ function handleMarkAsReturned(itemId) {
   updateNotificationBadges();
 
   showToast({
-    title: 'Status updated to Returned! ⭐',
+    title: 'Status updated to Returned! â­',
     message: `Item "${item.title}" successfully marked as returned! Now available again on CampusKart.`,
     type: 'success',
     actionType: 'status_updated',
@@ -2468,7 +2470,7 @@ function appendReviewTag(tagText) {
   const textarea = document.getElementById('reviewCommentInput');
   if (!textarea) return;
   if (!textarea.value.includes(tagText)) {
-    textarea.value = textarea.value.trim() ? `${textarea.value.trim()} • ${tagText}` : tagText;
+    textarea.value = textarea.value.trim() ? `${textarea.value.trim()} â€¢ ${tagText}` : tagText;
   }
 }
 
@@ -2519,7 +2521,7 @@ function handleReviewFormSubmit(e) {
   renderItems();
   renderDashboard();
 
-  showToast(`⭐ Thank you! Your ${rating}-star review for ${item.seller.name} has been published.`, 'success');
+  showToast(`â­ Thank you! Your ${rating}-star review for ${item.seller.name} has been published.`, 'success');
 }
 
 /**
@@ -2973,7 +2975,7 @@ function handleDeleteListing(itemId) {
       renderItems();
       renderDashboard();
       updateWishlistCount();
-      showToast(`🗑️ Listing "${item.title}" was successfully deleted.`, 'info');
+      showToast(`ðŸ—‘ï¸ Listing "${item.title}" was successfully deleted.`, 'info');
     }
   }
 }
@@ -3007,7 +3009,7 @@ function openEditItemModal(itemId) {
   setInputValue('editConditionSelect', item.condition || 'Like New');
   setInputValue('editTransactionSelect', item.transaction || 'Sell');
   setInputValue('editPriceInput', item.price || 0);
-  setInputValue('editBorrowRateInput', item.borrowRate || '৳20 / week');
+  setInputValue('editBorrowRateInput', item.borrowRate || 'à§³20 / week');
   setInputValue('editBorrowTermsInput', item.borrowTerms || '');
   setInputValue('editExchangeForInput', item.exchangeFor || '');
   setInputValue('editLocationInput', item.location || 'NUB Central Library');
@@ -3073,9 +3075,9 @@ function handleEditListingSubmit(e) {
 
   let priceLabel = 'Free';
   if (transaction === 'Sell') {
-    priceLabel = `৳${price}`;
+    priceLabel = `à§³${price}`;
   } else if (transaction === 'Borrow') {
-    priceLabel = borrowRate || '৳20 / week';
+    priceLabel = borrowRate || 'à§³20 / week';
   } else if (transaction === 'Exchange') {
     priceLabel = 'Trade Item';
   }
@@ -3101,7 +3103,7 @@ function handleEditListingSubmit(e) {
   renderItems();
   renderDashboard();
 
-  showToast(`🎉 Listing "${item.title}" updated successfully!`, 'success');
+  showToast(`ðŸŽ‰ Listing "${item.title}" updated successfully!`, 'success');
 }
 
 /**
@@ -3134,7 +3136,7 @@ function getCountdownDetails(dueDateISO) {
     const h = Math.floor((overdueMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
     const m = Math.floor((overdueMs % (1000 * 60 * 60)) / (1000 * 60));
     const s = Math.floor((overdueMs % (1000 * 60)) / 1000);
-    const text = d > 0 ? `🚨 Overdue by ${d}d ${h}h ${m}m` : `🚨 Overdue by ${h}h ${m}m ${s}s`;
+    const text = d > 0 ? `ðŸš¨ Overdue by ${d}d ${h}h ${m}m` : `ðŸš¨ Overdue by ${h}h ${m}m ${s}s`;
     return {
       days: -d,
       hours: -h,
@@ -3155,11 +3157,11 @@ function getCountdownDetails(dueDateISO) {
   const isUrgent = days < 2;
   let formattedText = '';
   if (days > 0) {
-    formattedText = `⏳ ${days}d ${hours}h ${minutes}m ${seconds}s remaining`;
+    formattedText = `â³ ${days}d ${hours}h ${minutes}m ${seconds}s remaining`;
   } else if (hours > 0) {
-    formattedText = `⚠️ Due Today: ${hours}h ${minutes}m ${seconds}s left`;
+    formattedText = `âš ï¸ Due Today: ${hours}h ${minutes}m ${seconds}s left`;
   } else {
-    formattedText = `🚨 Due very soon: ${minutes}m ${seconds}s left!`;
+    formattedText = `ðŸš¨ Due very soon: ${minutes}m ${seconds}s left!`;
   }
 
   return {
@@ -3248,7 +3250,7 @@ function renderDashboardBorrowedPanel() {
       } else {
         actionArea = `
           <span class="text-xs text-amber-600 font-bold bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 flex items-center gap-1.5">
-            <i class="fa-solid fa-star text-xs"></i> Rated ★ 5.0
+            <i class="fa-solid fa-star text-xs"></i> Rated â˜… 5.0
           </span>
         `;
       }
@@ -3359,7 +3361,7 @@ function handleMarkAsReturnedByBorrower(itemId) {
     renderDashboard();
 
     showToast({
-      title: 'Status updated to Returned! ⭐',
+      title: 'Status updated to Returned! â­',
       message: `Item "${item.title}" successfully returned! Marked as completed on CampusKart.`,
       type: 'success',
       actionType: 'status_updated',
@@ -3431,7 +3433,7 @@ function renderDashboardReviewsPanel() {
   }).join('');
 
   const reviewsListHtml = myReviews.map(r => {
-    const stars = '★'.repeat(r.rating || 5) + '☆'.repeat(5 - (r.rating || 5));
+    const stars = 'â˜…'.repeat(r.rating || 5) + 'â˜†'.repeat(5 - (r.rating || 5));
     const txPill = r.transactionType 
       ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${r.transactionType === 'Borrowed' ? 'bg-purple-100 text-purple-700' : 'bg-emerald-100 text-emerald-700'}">${r.transactionType}</span>` 
       : '';
@@ -3493,7 +3495,7 @@ function renderDashboardReviewsPanel() {
           <div class="flex items-center justify-center md:justify-start gap-2">
             <span class="text-3xl sm:text-4xl font-black text-slate-900">${avg}</span>
             <div>
-              <div class="text-amber-500 text-sm">★★★★★</div>
+              <div class="text-amber-500 text-sm">â˜…â˜…â˜…â˜…â˜…</div>
               <span class="text-[11px] text-slate-500 font-medium">out of 5.0</span>
             </div>
           </div>
@@ -3735,7 +3737,7 @@ function resetDemoData() {
     // Quick toast notification as specified
     showToast({
       title: 'Demo State Reset',
-      message: 'Demo data reset to factory default! 🚀',
+      message: 'Demo data reset to factory default! ðŸš€',
       type: 'success',
       icon: 'fa-solid fa-arrows-rotate'
     });
@@ -3743,7 +3745,7 @@ function resetDemoData() {
     console.error('Error resetting demo state:', err);
     showToast({
       title: 'Reset Notice',
-      message: 'Demo data reset to factory default! 🚀',
+      message: 'Demo data reset to factory default! ðŸš€',
       type: 'success'
     });
   }
@@ -3859,9 +3861,9 @@ function loadData() {
       it.status = it.status || 'Available';
       if (!it.priceLabel) {
         if (it.transaction === 'Sell') {
-          it.priceLabel = it.price ? `৳${it.price}` : 'Free';
+          it.priceLabel = it.price ? `à§³${it.price}` : 'Free';
         } else if (it.transaction === 'Borrow') {
-          it.priceLabel = it.borrowRate || '৳20 / week';
+          it.priceLabel = it.borrowRate || 'à§³20 / week';
         } else {
           it.priceLabel = 'Trade Item';
         }
@@ -4108,7 +4110,7 @@ function updatePostImagePreview(url, typeLabel = 'Preset Photo', titleSnippet = 
 
   if (subSnippetEl) {
     const course = document.getElementById('postCourse')?.value.trim() || 'General';
-    subSnippetEl.textContent = `Ready to post for NUB students • ${course}`;
+    subSnippetEl.textContent = `Ready to post for NUB students â€¢ ${course}`;
   }
 
   if (resolutionTag) {
@@ -4159,7 +4161,7 @@ function setupImageUploadAndPreview() {
     const testImg = new Image();
     testImg.onload = function() {
       if (valStatus) {
-        valStatus.innerHTML = `<span class="text-emerald-600 font-semibold flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> Valid Image Link (${this.naturalWidth || 800}×${this.naturalHeight || 600})</span>`;
+        valStatus.innerHTML = `<span class="text-emerald-600 font-semibold flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> Valid Image Link (${this.naturalWidth || 800}Ã—${this.naturalHeight || 600})</span>`;
       }
       currentUploadedImageDataUrl = null;
       const uploadStatus = document.getElementById('uploadedFileStatus');
@@ -4375,7 +4377,7 @@ function setupImageUploadAndPreview() {
   document.getElementById('postCourse')?.addEventListener('input', (e) => {
     const subSnippetEl = document.getElementById('previewItemSubSnippet');
     if (subSnippetEl) {
-      subSnippetEl.textContent = `Ready to post for NUB students • ${e.target.value.trim() || 'General'}`;
+      subSnippetEl.textContent = `Ready to post for NUB students â€¢ ${e.target.value.trim() || 'General'}`;
     }
   });
 }
@@ -4446,7 +4448,7 @@ function populateListingFormWithDemo(demo, index = 0) {
   } else if (demo.transaction === 'Borrow') {
     const borrowRate = document.getElementById('postBorrowRateInput');
     const borrowTerms = document.getElementById('postBorrowTermsInput');
-    if (borrowRate) borrowRate.value = demo.borrowRate || '৳30 / week';
+    if (borrowRate) borrowRate.value = demo.borrowRate || 'à§³30 / week';
     if (borrowTerms) borrowTerms.value = demo.borrowTerms || 'NUB Student ID Card deposit';
   } else if (demo.transaction === 'Exchange') {
     const exchangeFor = document.getElementById('postExchangeForInput');
@@ -4467,7 +4469,7 @@ function populateListingFormWithDemo(demo, index = 0) {
 
   // Show clean notification
   showToast({
-    title: '✨ Demo CSE Gear Auto-Filled',
+    title: 'âœ¨ Demo CSE Gear Auto-Filled',
     message: `Populated "${demo.title}" (${demo.courseCode}) for quick viva demonstration!`,
     type: 'info',
     actionType: 'notification',
@@ -4518,21 +4520,21 @@ const HERO_SLIDE_INTERVAL = 3000; // 3 seconds auto-play interval
 function showCampusInfoToast(topic) {
   if (topic === 'how') {
     showToast({
-      title: '💡 How CampusKart Works',
+      title: 'ðŸ’¡ How CampusKart Works',
       message: 'Sign in with your @nub.ac.bd ID, browse or post academic gear, and meet safely inside NUB Central Library or Cafeteria.',
       type: 'info',
       icon: 'fa-solid fa-lightbulb'
     });
   } else if (topic === 'support') {
     showToast({
-      title: '💬 NUB Campus Support',
+      title: 'ðŸ’¬ NUB Campus Support',
       message: 'Need help with a handover or listing? Contact Student Peer Desk at Ashkona Library 2nd Floor or campuskart@nub.ac.bd.',
       type: 'info',
       icon: 'fa-solid fa-headset'
     });
   } else if (topic === 'verified') {
     showToast({
-      title: '🛡️ NUB Student Verified',
+      title: 'ðŸ›¡ï¸ NUB Student Verified',
       message: 'Every buyer, lender & seller is verified via NUB Student ID & @nub.ac.bd campus domain.',
       type: 'success',
       icon: 'fa-solid fa-shield-halved'
@@ -5390,7 +5392,7 @@ function renderItems() {
         <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-6 leading-relaxed">
           ${isSearchQuery 
             ? 'No campus items found for this query. Try searching by course code (e.g., CSE 111, MATH 101).' 
-            : 'We couldn’t find any listings matching your active filters. Try adjusting your course code, transaction type, or keywords.'}
+            : 'We couldnâ€™t find any listings matching your active filters. Try adjusting your course code, transaction type, or keywords.'}
         </p>
         <div class="flex flex-wrap items-center justify-center gap-3">
           ${isSearchQuery ? `
@@ -5737,7 +5739,7 @@ function toggleWishlist(itemId, btnElement) {
     showToast('Removed from your saved items', 'info');
   } else {
     wishlist.add(itemId);
-    showToast('Added to your campus wishlist! ❤️', 'success');
+    showToast('Added to your campus wishlist! â¤ï¸', 'success');
   }
 
   saveWishlistToStorage();
@@ -6125,14 +6127,14 @@ function openDetailsModal(itemId) {
             <div class="pt-2">
               <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
                 <span>Recent Peer Reviews</span>
-                <span class="text-amber-500 font-semibold">${item.seller.rating || 5.0} ★</span>
+                <span class="text-amber-500 font-semibold">${item.seller.rating || 5.0} â˜…</span>
               </h4>
               <div class="space-y-2">
                 ${sellerReviews.map(r => `
                   <div class="text-xs p-2.5 bg-slate-50/90 rounded-xl border border-slate-100 shadow-2xs">
                     <div class="flex items-center justify-between font-semibold text-slate-700">
                       <span>${r.reviewerName}</span>
-                      <span class="text-amber-500">${'★'.repeat(r.rating)}</span>
+                      <span class="text-amber-500">${'â˜…'.repeat(r.rating)}</span>
                     </div>
                     <p class="text-slate-500 italic text-[11px] mt-0.5">"${r.comment}"</p>
                   </div>
@@ -6436,9 +6438,9 @@ function handleNewListingSubmit(e) {
   if (transaction === 'Sell') {
     const rawPrice = parseFloat(document.getElementById('postPriceInput')?.value || 0);
     price = isNaN(rawPrice) ? 0 : rawPrice;
-    priceLabel = `৳${price}`;
+    priceLabel = `à§³${price}`;
   } else if (transaction === 'Borrow') {
-    const rawRate = document.getElementById('postBorrowRateInput')?.value.trim() || '৳50 / week';
+    const rawRate = document.getElementById('postBorrowRateInput')?.value.trim() || 'à§³50 / week';
     borrowTerms = document.getElementById('postBorrowTermsInput')?.value.trim() || 'Student ID card deposit';
     priceLabel = rawRate;
     price = 50;
@@ -6526,7 +6528,7 @@ function handleNewListingSubmit(e) {
   updateNotificationBadges();
 
   showToast({
-    title: 'Item posted successfully! 🎉',
+    title: 'Item posted successfully! ðŸŽ‰',
     message: `"${newItem.title}" (${newItem.courseCode}) is now live on CampusKart!`,
     type: 'success',
     actionType: 'item_posted',
@@ -6615,22 +6617,22 @@ function showToast(msgOrConfig, type = 'info', title = null, actionType = null) 
 
   if (explicitAction === 'item_posted' || fullText.includes('listing published') || fullText.includes('item posted') || fullText.includes('listing is live') || fullText.includes('listing live')) {
     categoryLabel = 'LISTING PUBLISHED';
-    toastTitle = toastTitle || 'Listing published successfully! 🎉';
+    toastTitle = toastTitle || 'Listing published successfully! ðŸŽ‰';
     toastIcon = toastIcon || 'fa-solid fa-cloud-arrow-up';
     themeClass = 'toast-success';
   } else if (explicitAction === 'offer_made' || fullText.includes('offer submitted') || fullText.includes('offer made') || fullText.includes('price offer') || fullText.includes('trade offer') || fullText.includes('exchange proposal')) {
     categoryLabel = 'OFFER SUBMITTED';
-    toastTitle = toastTitle || 'Offer submitted to seller! 💬';
+    toastTitle = toastTitle || 'Offer submitted to seller! ðŸ’¬';
     toastIcon = toastIcon || 'fa-solid fa-comment-dollar';
     themeClass = 'toast-accent';
   } else if (explicitAction === 'request_sent' || fullText.includes('borrow request sent') || fullText.includes('borrow request') || fullText.includes('request sent') || fullText.includes('awaiting their approval')) {
     categoryLabel = 'BORROW REQUEST';
-    toastTitle = toastTitle || 'Borrow request sent to owner! ⏳';
+    toastTitle = toastTitle || 'Borrow request sent to owner! â³';
     toastIcon = toastIcon || 'fa-solid fa-hourglass-half';
     themeClass = 'toast-primary';
   } else if (explicitAction === 'status_updated' || fullText.includes('status updated to returned') || fullText.includes('marked as returned') || fullText.includes('borrow status updated') || fullText.includes('returned') || fullText.includes('request declined') || fullText.includes('relisted as available')) {
     categoryLabel = 'STATUS UPDATED';
-    toastTitle = toastTitle || 'Status updated to Returned! ⭐';
+    toastTitle = toastTitle || 'Status updated to Returned! â­';
     toastIcon = toastIcon || 'fa-solid fa-circle-check';
     themeClass = 'toast-status';
   } else if (toastType === 'success') {
@@ -6752,3 +6754,4 @@ if (typeof window !== 'undefined') {
     });
   };
 }
+
