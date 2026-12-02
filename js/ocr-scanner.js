@@ -124,13 +124,13 @@
       }
     }
 
-    // Target canvas for avatar
+    // Target canvas for cropped headshot (used for UI preview & Storage blob)
     const outCanvas = document.createElement('canvas');
     const outCtx = outCanvas.getContext('2d');
-    outCanvas.width = 300;
-    outCanvas.height = 300;
+    outCanvas.width = 240;
+    outCanvas.height = 240;
     outCtx.fillStyle = '#ffffff';
-    outCtx.fillRect(0, 0, 300, 300);
+    outCtx.fillRect(0, 0, 240, 240);
 
     // If blue portrait region detected dynamically:
     if (found > 100 && (maxX - minX) > 40 && (maxY - minY) > 40) {
@@ -140,17 +140,135 @@
       const cropY = Math.max(0, minY - padY);
       const cropW = Math.min(w - cropX, (maxX - minX) + padX * 2);
       const cropH = Math.min(h - cropY, (maxY - minY) + padY * 2);
-      outCtx.drawImage(imgElement, cropX, cropY, cropW, cropH, 0, 0, 300, 300);
+      outCtx.drawImage(imgElement, cropX, cropY, cropW, cropH, 0, 0, 240, 240);
     } else {
       // Fallback adaptive center crop (strictly avoiding top text):
       const sx = w * 0.32;
       const sy = h * 0.22; // starts well below "Knowledge for Innovation"
       const sw = w * 0.36;
       const sh = h * 0.25; // ends well above the name
-      outCtx.drawImage(imgElement, sx, sy, sw, sh, 0, 0, 300, 300);
+      outCtx.drawImage(imgElement, sx, sy, sw, sh, 0, 0, 240, 240);
     }
 
-    return outCanvas.toDataURL('image/jpeg', 0.95);
+    // Aggressive 64x64 thumbnail compression (< 2KB) so payloads never trigger header overflow
+    const thumbnailCanvas = document.createElement('canvas');
+    thumbnailCanvas.width = 64;
+    thumbnailCanvas.height = 64;
+    const thumbCtx = thumbnailCanvas.getContext('2d');
+    thumbCtx.drawImage(outCanvas, 0, 0, 64, 64);
+
+    let lightweightDataUrl = thumbnailCanvas.toDataURL('image/jpeg', 0.4);
+    if (lightweightDataUrl.length > 2048) {
+      lightweightDataUrl = thumbnailCanvas.toDataURL('image/jpeg', 0.25);
+    }
+    if (lightweightDataUrl.length > 2048) {
+      lightweightDataUrl = null;
+    }
+
+    const previewDataUrl = outCanvas.toDataURL('image/jpeg', 0.78);
+
+    return {
+      outCanvas,
+      previewDataUrl,
+      lightweightDataUrl
+    };
+  }
+
+  function extractStudentPhotoSmart(imgElement) {
+    const res = extractStudentPhotoCanvasBundle(imgElement);
+    return res.previewDataUrl;
+  }
+
+  async function extractStudentPhotoAssets(imgElement) {
+    const bundle = extractStudentPhotoCanvasBundle(imgElement);
+    const avatarBlob = await new Promise((resolve) => {
+      try {
+        bundle.outCanvas.toBlob((blob) => resolve(blob || null), 'image/jpeg', 0.78);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+    return {
+      previewDataUrl: bundle.previewDataUrl,
+      lightweightDataUrl: bundle.lightweightDataUrl,
+      avatarBlob
+    };
+  }
+
+  function extractStudentPhotoCanvasBundle(imgElement) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const w = imgElement.naturalWidth || imgElement.width;
+    const h = imgElement.naturalHeight || imgElement.height;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.drawImage(imgElement, 0, 0, w, h);
+
+    const imgData = ctx.getImageData(0, 0, w, h).data;
+
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+    let found = 0;
+
+    const startY = Math.floor(h * 0.15);
+    const endY = Math.floor(h * 0.55);
+    const startX = Math.floor(w * 0.15);
+    const endX = Math.floor(w * 0.85);
+
+    for (let y = startY; y < endY; y += 4) {
+      for (let x = startX; x < endX; x += 4) {
+        const i = (y * w + x) * 4;
+        const r = imgData[i];
+        const g = imgData[i + 1];
+        const b = imgData[i + 2];
+        if (b > 130 && g > 110 && (b - r) > 35 && (g - r) > 15) {
+          found++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    const outCanvas = document.createElement('canvas');
+    const outCtx = outCanvas.getContext('2d');
+    outCanvas.width = 240;
+    outCanvas.height = 240;
+    outCtx.fillStyle = '#ffffff';
+    outCtx.fillRect(0, 0, 240, 240);
+
+    if (found > 100 && (maxX - minX) > 40 && (maxY - minY) > 40) {
+      const padX = (maxX - minX) * 0.05;
+      const padY = (maxY - minY) * 0.05;
+      const cropX = Math.max(0, minX - padX);
+      const cropY = Math.max(0, minY - padY);
+      const cropW = Math.min(w - cropX, (maxX - minX) + padX * 2);
+      const cropH = Math.min(h - cropY, (maxY - minY) + padY * 2);
+      outCtx.drawImage(imgElement, cropX, cropY, cropW, cropH, 0, 0, 240, 240);
+    } else {
+      const sx = w * 0.32;
+      const sy = h * 0.22;
+      const sw = w * 0.36;
+      const sh = h * 0.25;
+      outCtx.drawImage(imgElement, sx, sy, sw, sh, 0, 0, 240, 240);
+    }
+
+    const thumbnailCanvas = document.createElement('canvas');
+    thumbnailCanvas.width = 64;
+    thumbnailCanvas.height = 64;
+    const thumbCtx = thumbnailCanvas.getContext('2d');
+    thumbCtx.drawImage(outCanvas, 0, 0, 64, 64);
+
+    let lightweightDataUrl = thumbnailCanvas.toDataURL('image/jpeg', 0.4);
+    if (lightweightDataUrl.length > 2048) {
+      lightweightDataUrl = thumbnailCanvas.toDataURL('image/jpeg', 0.25);
+    }
+    if (lightweightDataUrl.length > 2048) {
+      lightweightDataUrl = null;
+    }
+
+    const previewDataUrl = outCanvas.toDataURL('image/jpeg', 0.78);
+    return { outCanvas, previewDataUrl, lightweightDataUrl };
   }
 
   const cropStudentPhoto = extractStudentPhotoSmart;
@@ -582,8 +700,11 @@
         regEmail.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
       }
 
-      // Dynamic Headshot Auto-Detection (smart cyan/blue color bounding with adaptive fallback)
-      const realAvatar = extractStudentPhotoSmart(img);
+      // Dynamic Headshot Auto-Detection -> produces Storage Blob + 64x64 lightweight thumbnail + UI preview
+      const avatarAssets = await extractStudentPhotoAssets(img);
+      const realAvatar = avatarAssets.previewDataUrl;
+      const lightweightAvatarUrl = avatarAssets.lightweightDataUrl;
+      const avatarBlob = avatarAssets.avatarBlob;
 
       const regAvatarPreview = document.getElementById('regAvatarPreview');
       const regAvatarBadge = document.getElementById('regAvatarBadge') || document.getElementById('regAvatarCheckBadge');
@@ -626,6 +747,7 @@
       const phoneVal = document.getElementById('regPhone')?.value?.trim() || '';
 
       // Populate central regData state & window.currentRegistrationData
+      // Note: avatarBlob is used for Supabase Storage upload; lightweightAvatarUrl is < 2KB 64x64 thumbnail fallback
       window.currentRegistrationData = {
         fullName: fullName,
         studentId: studentId,
@@ -636,8 +758,10 @@
         validUntil: validUntil,
         email: email,
         phone: phoneVal,
-        avatarUrl: realAvatar,
-        avatar_url: realAvatar,
+        avatarUrl: lightweightAvatarUrl || null,
+        avatar_url: lightweightAvatarUrl || null,
+        lightweightAvatarUrl: lightweightAvatarUrl,
+        avatarBlob: avatarBlob,
         rawText: raw
       };
 
@@ -651,7 +775,9 @@
           semester: semester,
           validUntil: validUntil,
           phone: phoneVal || window.regData.phone || '',
-          avatarUrl: realAvatar
+          avatarUrl: lightweightAvatarUrl || null,
+          lightweightAvatarUrl: lightweightAvatarUrl,
+          avatarBlob: avatarBlob
         });
       }
       if (typeof global.syncRegDataFromInputs === 'function') {

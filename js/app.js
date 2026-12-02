@@ -34,10 +34,48 @@ const regData = {
   semester: '',
   validUntil: '',
   phone: '',
-  avatarUrl: ''
+  avatarUrl: '',
+  lightweightAvatarUrl: null,
+  avatarBlob: null
 };
 if (typeof window !== 'undefined') {
   window.regData = regData;
+}
+
+/**
+ * Prunes oversized cookies or bloated Supabase auth tokens in localStorage
+ * to prevent "Warp: Request headers too large" (HTTP 431) errors.
+ */
+function pruneOversizedAuthCookiesAndStorage() {
+  try {
+    if (typeof document !== 'undefined' && document.cookie) {
+      document.cookie.split(';').forEach((cookieStr) => {
+        const eqIdx = cookieStr.indexOf('=');
+        const name = (eqIdx > -1 ? cookieStr.slice(0, eqIdx) : cookieStr).trim();
+        if (name && cookieStr.length > 3500) {
+          document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+        }
+      });
+    }
+
+    if (typeof localStorage !== 'undefined') {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        const val = localStorage.getItem(key) || '';
+        // Prune bloated Supabase auth tokens carrying legacy base64 metadata
+        if (/^sb-.*-auth-token/i.test(key) && (val.length > 6000 || val.includes('data:image/'))) {
+          console.warn(`Pruning oversized Supabase auth token (${key}, ${val.length} bytes)`);
+          localStorage.removeItem(key);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Cookie/storage prune notice:', err.message);
+  }
+}
+if (typeof window !== 'undefined') {
+  window.pruneOversizedAuthCookiesAndStorage = pruneOversizedAuthCookiesAndStorage;
 }
 
 /**
@@ -304,6 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 5. Supabase non-blocking background initialization & session profile sync
   try {
+    pruneOversizedAuthCookiesAndStorage();
     initSupabase();
     checkExistingSessionAndSyncProfile();
   } catch (e) {
@@ -1488,13 +1527,26 @@ function resolveSafeStudentName(extractedStudentName, user = null, fallbackEmail
 
 function persistPendingRegData() {
   try {
-    sessionStorage.setItem(PENDING_REG_STORAGE_KEY, JSON.stringify(regData));
-  } catch (e) {
-    try {
-      const compact = Object.assign({}, regData, { avatarUrl: '' });
-      sessionStorage.setItem(PENDING_REG_STORAGE_KEY, JSON.stringify(compact));
-    } catch (_) {}
-  }
+    // Never write binary Blob or >2KB base64 image into sessionStorage
+    const safeUrl = (typeof regData.avatarUrl === 'string' && regData.avatarUrl.length <= 2048)
+      ? regData.avatarUrl
+      : ((typeof regData.lightweightAvatarUrl === 'string' && regData.lightweightAvatarUrl.length <= 2048) ? regData.lightweightAvatarUrl : '');
+    const serializable = {
+      email: regData.email || '',
+      fullName: regData.fullName || '',
+      studentId: regData.studentId || '',
+      department: regData.department || 'ECSE',
+      bloodGroup: regData.bloodGroup || '',
+      semester: regData.semester || '',
+      validUntil: regData.validUntil || '',
+      phone: regData.phone || '',
+      avatarUrl: safeUrl,
+      lightweightAvatarUrl: (typeof regData.lightweightAvatarUrl === 'string' && regData.lightweightAvatarUrl.length <= 2048)
+        ? regData.lightweightAvatarUrl
+        : null
+    };
+    sessionStorage.setItem(PENDING_REG_STORAGE_KEY, JSON.stringify(serializable));
+  } catch (_) {}
 }
 
 function restorePendingRegData() {
@@ -1516,6 +1568,67 @@ function getLiveFieldVal(primaryId, fallbackId) {
   return el && typeof el.value === 'string' ? el.value.trim() : '';
 }
 
+function sanitizeProfileText(val, maxLen = 160) {
+  if (typeof val !== 'string') return '';
+  return val.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
+}
+
+/**
+ * Resolves a safe avatar_url strictly < 2KB or a Supabase Storage public URL (never bloated Base64).
+ */
+async function resolveSafeAvatarUrlForProfile(supabase, user, merged = {}) {
+  let cleanAvatarUrl = null;
+  const candidateUrl = merged.avatarUrl || merged.avatar_url || regData.avatarUrl || '';
+  const avatarBlob = merged.avatarBlob || regData.avatarBlob || (window.currentRegistrationData && window.currentRegistrationData.avatarBlob) || null;
+  const lightweightDataUrl = merged.lightweightAvatarUrl || regData.lightweightAvatarUrl || (window.currentRegistrationData && window.currentRegistrationData.lightweightAvatarUrl) || null;
+
+  // Already a valid remote HTTP(S) URL
+  if (typeof candidateUrl === 'string' && /^https?:\/\//i.test(candidateUrl.trim())) {
+    return candidateUrl.trim();
+  }
+
+  // Option A: Upload portrait Blob directly to Supabase Storage ('avatars' bucket)
+  if (avatarBlob && supabase && supabase.storage && user && user.id) {
+    try {
+      const fileName = `${user.id}-${Date.now()}.jpg`;
+      const { data: uploadData, error: uploadErr } = await withTimeout(
+        supabase.storage
+          .from('avatars')
+          .upload(fileName, avatarBlob, {
+            contentType: 'image/jpeg',
+            upsert: true
+          }),
+        8000,
+        'Avatar upload'
+      );
+
+      if (!uploadErr && uploadData) {
+        const { data: publicUrlData } = supabase.storage
+          .from('avatars')
+          .getPublicUrl(fileName);
+        if (publicUrlData && publicUrlData.publicUrl) {
+          cleanAvatarUrl = publicUrlData.publicUrl;
+          return cleanAvatarUrl;
+        }
+      } else if (uploadErr) {
+        console.warn('Supabase avatars upload notice (using lightweight fallback):', uploadErr.message);
+      }
+    } catch (uploadException) {
+      console.warn('Supabase avatars upload exception (using lightweight fallback):', uploadException.message);
+    }
+  }
+
+  // Option B: Safe tiny 64x64 thumbnail fallback strictly <= 2KB (never > 2048 bytes)
+  if (typeof lightweightDataUrl === 'string' && lightweightDataUrl.startsWith('data:image/') && lightweightDataUrl.length <= 2048) {
+    return lightweightDataUrl;
+  }
+  if (typeof candidateUrl === 'string' && candidateUrl.startsWith('data:image/') && candidateUrl.length <= 2048) {
+    return candidateUrl;
+  }
+
+  return null;
+}
+
 /**
  * Reads all Step 1 & Step 2 registration fields cleanly into central regData state.
  */
@@ -1528,12 +1641,17 @@ function syncRegDataFromInputs() {
   const semesterVal = getLiveFieldVal('regSemesterEnrolled', 'reg-semester');
   const validUntilVal = getLiveFieldVal('regValidUntil', 'reg-valid-until');
   const phoneVal = getLiveFieldVal('regPhone', 'reg-phone');
-  const avatarVal =
+  const existingBlob = (window.currentRegistrationData && window.currentRegistrationData.avatarBlob) || regData.avatarBlob || null;
+  const existingThumb = (window.currentRegistrationData && window.currentRegistrationData.lightweightAvatarUrl) || regData.lightweightAvatarUrl || null;
+  const candidateAvatarUrl =
     (window.currentRegistrationData && (window.currentRegistrationData.avatarUrl || window.currentRegistrationData.avatar_url)) ||
-    extractedAvatarDataUrl ||
-    uploadedIdFront ||
     regData.avatarUrl ||
     '';
+
+  // Never store raw >2KB base64 inside regData.avatarUrl
+  const safeAvatarVal = (typeof candidateAvatarUrl === 'string' && (/^https?:\/\//i.test(candidateAvatarUrl) || candidateAvatarUrl.length <= 2048))
+    ? candidateAvatarUrl
+    : (existingThumb || '');
 
   if (emailVal) regData.email = emailVal;
   else if (typeof verifiedEmailAddress === 'string' && verifiedEmailAddress) regData.email = verifiedEmailAddress;
@@ -1547,7 +1665,9 @@ function syncRegDataFromInputs() {
   if (semesterVal) regData.semester = semesterVal;
   if (validUntilVal) regData.validUntil = validUntilVal;
   if (phoneVal) regData.phone = phoneVal;
-  if (avatarVal) regData.avatarUrl = avatarVal;
+  if (safeAvatarVal) regData.avatarUrl = safeAvatarVal;
+  if (existingBlob) regData.avatarBlob = existingBlob;
+  if (existingThumb) regData.lightweightAvatarUrl = existingThumb;
 
   window.currentRegistrationData = Object.assign({}, window.currentRegistrationData || {}, {
     email: regData.email,
@@ -1560,7 +1680,9 @@ function syncRegDataFromInputs() {
     validUntil: regData.validUntil,
     phone: regData.phone,
     avatarUrl: regData.avatarUrl || null,
-    avatar_url: regData.avatarUrl || null
+    avatar_url: regData.avatarUrl || null,
+    lightweightAvatarUrl: regData.lightweightAvatarUrl || null,
+    avatarBlob: regData.avatarBlob || null
   });
 
   persistPendingRegData();
@@ -1611,57 +1733,66 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
   }
   if (!user || !user.id) return { success: false, reason: 'no_user' };
 
-  const liveEmail = user.email || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || merged.email || '';
+  const liveEmail = sanitizeProfileText(user.email || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || merged.email || '', 120);
   const rawFullName =
     getLiveFieldVal('regName', 'reg-full-name') ||
     merged.fullName ||
     merged.full_name ||
     user.user_metadata?.full_name ||
     '';
-  const resolvedFullName = resolveSafeStudentName(rawFullName, user, liveEmail);
+  const resolvedFullName = sanitizeProfileText(resolveSafeStudentName(rawFullName, user, liveEmail), 120);
 
-  const studentIdVal =
+  const studentIdVal = sanitizeProfileText(
     getLiveFieldVal('regStudentId', 'reg-student-id') ||
     merged.studentId ||
     merged.student_id ||
     user.user_metadata?.student_id ||
     currentUser?.studentId ||
-    '';
-  const departmentVal =
+    '',
+    32
+  );
+  const departmentVal = sanitizeProfileText(
     getLiveFieldVal('regDepartment', 'reg-dept') ||
     merged.department ||
     user.user_metadata?.department ||
     currentUser?.department ||
-    'ECSE';
-  const bloodGroupVal =
+    'ECSE',
+    40
+  );
+  const bloodGroupVal = sanitizeProfileText(
     getLiveFieldVal('regBloodGroup', 'reg-blood-group') ||
     merged.bloodGroup ||
     merged.blood_group ||
     user.user_metadata?.blood_group ||
-    'A+';
-  const semesterVal =
+    'A+',
+    12
+  );
+  const semesterVal = sanitizeProfileText(
     getLiveFieldVal('regSemesterEnrolled', 'reg-semester') ||
     merged.semester ||
     merged.semesterEnrolled ||
     user.user_metadata?.semester ||
-    'Summer 2024';
-  const validUntilVal =
+    'Summer 2024',
+    40
+  );
+  const validUntilVal = sanitizeProfileText(
     getLiveFieldVal('regValidUntil', 'reg-valid-until') ||
     merged.validUntil ||
     merged.valid_until ||
     user.user_metadata?.valid_until ||
-    'Spring 2028';
-  const phoneVal =
+    'Spring 2028',
+    40
+  );
+  const phoneVal = sanitizeProfileText(
     getLiveFieldVal('regPhone', 'reg-phone') ||
     merged.phone ||
     user.user_metadata?.phone ||
-    null;
-  const avatarVal =
-    merged.avatarUrl ||
-    merged.avatar_url ||
-    regData.avatarUrl ||
-    user.user_metadata?.avatar_url ||
-    null;
+    '',
+    32
+  ) || null;
+
+  // Never send raw base64 > 2KB in profiles payload: upload to Storage or use <= 2KB thumbnail/null
+  const cleanAvatarUrl = await resolveSafeAvatarUrlForProfile(supabase, user, merged);
 
   const profilePayload = {
     id: user.id,
@@ -1672,8 +1803,8 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
     blood_group: bloodGroupVal || null,
     semester: semesterVal || null,
     valid_until: validUntilVal || null,
-    phone: phoneVal || null,
-    avatar_url: avatarVal || null,
+    phone: phoneVal,
+    avatar_url: cleanAvatarUrl,
     is_verified: true,
     updated_at: new Date().toISOString()
   };
@@ -1890,6 +2021,11 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
       const cleanResolvedName = resolveSafeStudentName(registrationData.fullName, user, registrationData.email);
       registrationData.fullName = cleanResolvedName;
 
+      // IMPORTANT: NEVER store raw Base64 data URLs inside auth.user_metadata (bloats JWT HTTP headers & triggers Warp 431)
+      const safeJwtAvatarUrl = (typeof registrationData.avatarUrl === 'string' && /^https?:\/\//i.test(registrationData.avatarUrl))
+        ? registrationData.avatarUrl
+        : null;
+
       const authMetadata = {
         full_name: cleanResolvedName,
         student_id: registrationData.studentId || '42240201669',
@@ -1897,7 +2033,7 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
         blood_group: registrationData.bloodGroup || 'A+',
         semester: registrationData.semester || 'Summer 2024',
         valid_until: registrationData.validUntil || 'Spring 2028',
-        avatar_url: registrationData.avatarUrl || null,
+        avatar_url: safeJwtAvatarUrl,
         phone: registrationData.phone || null,
         is_verified_nub: true
       };
@@ -1933,7 +2069,9 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
             bloodGroup: registrationData.bloodGroup || 'A+',
             semester: registrationData.semester || 'Summer 2024',
             validUntil: registrationData.validUntil || 'Spring 2028',
-            avatarUrl: registrationData.avatarUrl || null,
+            avatarUrl: safeJwtAvatarUrl,
+            lightweightAvatarUrl: synced.lightweightAvatarUrl || null,
+            avatarBlob: synced.avatarBlob || null,
             phone: registrationData.phone || null
           }),
           8000,

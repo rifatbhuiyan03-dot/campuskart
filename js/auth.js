@@ -71,6 +71,12 @@
     const raw = (err && (err.message || err.error_description || String(err))) || '';
     const lower = raw.toLowerCase();
 
+    if (lower.includes('headers too large') || lower.includes('warp') || lower.includes('431')) {
+      if (typeof window !== 'undefined' && typeof window.pruneOversizedAuthCookiesAndStorage === 'function') {
+        window.pruneOversizedAuthCookiesAndStorage();
+      }
+      return 'Request headers exceeded size limit and stale tokens were cleared. Please try submitting again.';
+    }
     if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
       return 'Network error: Unable to reach authentication server. Please check your internet connection and try again.';
     }
@@ -217,13 +223,22 @@
     const semester = (payload && payload.semester ? payload.semester : 'Summer 2024').trim();
     const validUntil = (payload && payload.validUntil ? payload.validUntil : 'Spring 2028').trim();
     const avatarUrl = (payload && payload.avatarUrl) || null;
+    const lightweightAvatarUrl = (payload && payload.lightweightAvatarUrl) || null;
+    const avatarBlob = (payload && payload.avatarBlob) || null;
     const phone = (payload && payload.phone) || null;
+
+    // Never place raw Base64 data:image/ inside JWT user_metadata (prevents Warp header size overflow)
+    const safeJwtAvatar = (typeof avatarUrl === 'string' && /^https?:\/\//i.test(avatarUrl)) ? avatarUrl : null;
 
     if (!email || !password) {
       throw new Error('Email and password are required.');
     }
     if (!supabase || !supabase.auth) {
       throw new Error('Authentication service is unavailable right now.');
+    }
+
+    if (typeof window !== 'undefined' && typeof window.pruneOversizedAuthCookiesAndStorage === 'function') {
+      window.pruneOversizedAuthCookiesAndStorage();
     }
 
     const { data, error } = await withAuthTimeout(
@@ -238,7 +253,7 @@
             blood_group: bloodGroup,
             semester,
             valid_until: validUntil,
-            avatar_url: avatarUrl,
+            avatar_url: safeJwtAvatar,
             phone,
             is_verified_nub: true
           }
@@ -276,7 +291,9 @@
       bloodGroup,
       semester,
       validUntil,
-      avatarUrl,
+      avatarUrl: safeJwtAvatar || (typeof lightweightAvatarUrl === 'string' && lightweightAvatarUrl.length <= 2048 ? lightweightAvatarUrl : null),
+      lightweightAvatarUrl,
+      avatarBlob,
       phone,
       userId: data && data.user ? data.user.id : null
     };
@@ -312,11 +329,13 @@
     const semester = mergedInfo.semester || mergedInfo.semesterEnrolled || userMeta.semester || 'Summer 2024';
     const validUntil = mergedInfo.validUntil || userMeta.valid_until || 'Spring 2028';
     const avatarUrl = mergedInfo.avatarUrl || userMeta.avatar_url || '';
+    const lightweightAvatarUrl = mergedInfo.lightweightAvatarUrl || null;
+    const avatarBlob = mergedInfo.avatarBlob || null;
     const phone = mergedInfo.phone || userMeta.phone || null;
 
     if (supabase && verifiedUser && verifiedUser.id) {
       if (typeof window !== 'undefined' && typeof window.completeRegistration === 'function') {
-        await window.completeRegistration(verifiedUser, supabase, {
+        const res = await window.completeRegistration(verifiedUser, supabase, {
           email,
           fullName,
           studentId,
@@ -325,9 +344,17 @@
           semester,
           validUntil,
           avatarUrl,
+          lightweightAvatarUrl,
+          avatarBlob,
           phone
         });
+        if (res && res.profile && res.profile.avatar_url) {
+          mergedInfo.avatarUrl = res.profile.avatar_url;
+        }
       } else {
+        const safeFallbackAvatar = (typeof avatarUrl === 'string' && (/^https?:\/\//i.test(avatarUrl) || avatarUrl.length <= 2048))
+          ? avatarUrl
+          : ((typeof lightweightAvatarUrl === 'string' && lightweightAvatarUrl.length <= 2048) ? lightweightAvatarUrl : null);
         const profilePayload = {
           id: verifiedUser.id,
           email,
@@ -338,7 +365,7 @@
           semester: semester || null,
           valid_until: validUntil || null,
           phone: phone || null,
-          avatar_url: avatarUrl || null,
+          avatar_url: safeFallbackAvatar,
           is_verified: true,
           updated_at: new Date().toISOString()
         };
