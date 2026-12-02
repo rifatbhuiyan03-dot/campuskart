@@ -709,24 +709,11 @@ function updateCampusClock() {
     const mobileClockDate = document.getElementById('mobileClockDate');
 
     // If no clock display elements exist in the DOM, safely return
-    if (
-      !campusClockDisplay &&
-      !mobileClockDisplay &&
-      !navClockText &&
-      !navClockTime &&
-      !navClockDate &&
-      !topTickerClockTime &&
-      !topTickerClockDate &&
-      !mobileClockTime &&
-      !mobileClockDate
-    ) {
-    // If no header or mobile clock element is found in the DOM, simply return or exit safely
-    if (!campusClockDisplay && !mobileClockDisplay && !navCampusClock && !navClockText && 
-        !navClockTime && !navClockDate && !topTickerClockTime && 
+    if (!campusClockDisplay && !mobileClockDisplay && !navClockText &&
+        !navClockTime && !navClockDate && !topTickerClockTime &&
         !topTickerClockDate && !mobileClockTime && !mobileClockDate) {
       return;
     }
-
     const now = new Date();
 
     // 12-Hour format with AM/PM and seconds: e.g. "11:15:30 PM"
@@ -760,7 +747,6 @@ function updateCampusClock() {
     const dateFullString = `${dayName}, ${dayNum} ${monthName} ${year}`;
 
     // Unified full clock string as requested: "11:15:30 PM • 20 Nov 2026"
-    const fullClockString = `${timeString} • ${dateShortString}`;
 
     // Strict null-checked element updates to NEVER throw null reference or type errors
     if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;
