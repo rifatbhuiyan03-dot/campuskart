@@ -349,6 +349,31 @@
   }
 
   /**
+   * Checks whether an extracted name candidate is actually a header/label/cover-page string
+   * such as "DEPARTMENT OF ...", "LAB REPORT", etc.
+   * @param {string} candidate
+   * @returns {boolean}
+   */
+  function isInvalidExtractedName(candidate) {
+    if (!candidate || typeof candidate !== 'string') return true;
+    const upper = candidate.trim().toUpperCase();
+    if (upper.length < 3) return true;
+    return (
+      upper.includes('DEPARTMENT OF') ||
+      upper.includes('FACULTY OF') ||
+      upper.includes('SCHOOL OF') ||
+      upper.includes('LAB REPORT') ||
+      upper.includes('COURSE CODE') ||
+      upper.includes('COURSE TITLE') ||
+      upper.includes('SUBMITTED BY') ||
+      upper.includes('SUBMITTED TO') ||
+      upper.includes('NORTHERN UNIVERSITY') ||
+      upper.includes('BANGLADESH') ||
+      /^(?:student\s*id(?:\s*card|\s*number)?|id\s*card|identity\s*card|nub|bangladesh|change|knowledge|innovation|program|valid|until|authorized|signature|semester|enrolled|assignment|section|batch|session|teacher|instructor)$/i.test(upper)
+    );
+  }
+
+  /**
    * Dynamically extracts the Full Name line for any student.
    * Finds the line directly above "Blood Group" or immediately below the university header lines.
    * @param {string} text
@@ -364,7 +389,6 @@
 
     const bloodIdx = lines.findIndex((l) => /Blood\s*Group/i.test(l));
     const headerPatterns = /NORTHERN\s+UNIVERSITY|Knowledge\s+for\s+Innovation/i;
-    const systemNoise = /^(?:student\s*id(?:\s*card|\s*number)?|id\s*card|identity\s*card|nub|bangladesh|change|knowledge|innovation|program|valid|until|authorized|signature|semester|enrolled)$/i;
 
     // 1. Line appearing directly before "Blood Group"
     if (bloodIdx > 0) {
@@ -372,7 +396,7 @@
         const line = lines[i];
         if (headerPatterns.test(line)) break;
         const cleaned = cleanNameCandidate(line);
-        if (!cleaned || systemNoise.test(cleaned)) continue;
+        if (isInvalidExtractedName(cleaned)) continue;
         if ((cleaned.match(/[A-Za-z]/g) || []).length >= 3) {
           return cleaned;
         }
@@ -382,8 +406,7 @@
       const beforeBlood = lines[bloodIdx].split(/Blood\s*Group/i)[0];
       const cleanedSameLine = cleanNameCandidate(beforeBlood);
       if (
-        cleanedSameLine &&
-        !systemNoise.test(cleanedSameLine) &&
+        !isInvalidExtractedName(cleanedSameLine) &&
         (cleanedSameLine.match(/[A-Za-z]/g) || []).length >= 3
       ) {
         return cleanedSameLine;
@@ -403,18 +426,18 @@
         const line = lines[i];
         if (/Blood\s*Group|Student\s*Id\s*Number|Program\s*[:\-]|Semester/i.test(line)) break;
         const cleaned = cleanNameCandidate(line);
-        if (!cleaned || systemNoise.test(cleaned)) continue;
+        if (isInvalidExtractedName(cleaned)) continue;
         if ((cleaned.match(/[A-Za-z]/g) || []).length >= 3) {
           return cleaned;
         }
       }
     }
 
-    // Fallback: look for 2-4 alphabetic words
+    // Fallback: look for 2-5 alphabetic words
     for (const line of lines) {
-      if (/Blood|Program|Semester|Valid|Authorized|Signature|Knowledge|Innovation|Change|Northern|University|Bangladesh|\b\d{11}\b/i.test(line)) continue;
+      if (/Blood|Program|Semester|Valid|Authorized|Signature|Knowledge|Innovation|Change|Northern|University|Bangladesh|Department|Faculty|Course|Report|Submitted|\b\d{11}\b/i.test(line)) continue;
       const cleaned = cleanNameCandidate(line);
-      if (!cleaned || systemNoise.test(cleaned)) continue;
+      if (isInvalidExtractedName(cleaned)) continue;
       const words = cleaned.split(' ').filter((w) => w.length >= 2);
       if (words.length >= 2 && words.length <= 5) {
         return cleaned;
@@ -523,8 +546,16 @@
         raw.match(/Blood\s*Group\s*[:\-\s]*([A-B|AB|O][+\-])/i);
       const bloodGroup = bloodMatch && bloodMatch[1] ? bloodMatch[1].trim().toUpperCase() : 'A+';
 
-      // Full Name: extract line before "Blood Group" or after header
-      const fullName = extractFullName(raw);
+      // Full Name: extract line before "Blood Group" or after header, guard against "DEPARTMENT OF" noise
+      let fullName = extractFullName(raw);
+      const regEmailInput = document.getElementById('regEmail');
+      const enteredEmailPrefix =
+        regEmailInput && regEmailInput.value && regEmailInput.value.includes('@')
+          ? regEmailInput.value.split('@')[0].trim()
+          : '';
+      if (!fullName || fullName === 'Student' || isInvalidExtractedName(fullName)) {
+        fullName = enteredEmailPrefix || 'NUB Student';
+      }
 
       // Program: raw.match(/Program\s*[:\-\s]*([A-Za-z]+)/i)?.[1]?.trim() || "ECSE"
       const programMatch = raw.match(/Program\s*[:\-\s]*([A-Za-z]+)/i);

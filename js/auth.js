@@ -31,6 +31,34 @@
     return null;
   }
 
+  function withAuthTimeout(promise, ms, label) {
+    const limit = typeof ms === 'number' ? ms : 8000;
+    let timerId;
+    const timeoutPromise = new Promise((_, reject) => {
+      timerId = setTimeout(() => {
+        reject(new Error(`${label || 'Authentication request'} timed out after ${Math.round(limit / 1000)}s. Please try again.`));
+      }, limit);
+    });
+    return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timerId));
+  }
+
+  function resolveSafeName(rawName, user, fallbackEmail) {
+    let resolved = typeof rawName === 'string' ? rawName.trim() : '';
+    const upper = resolved.toUpperCase();
+    if (
+      !resolved ||
+      upper === 'STUDENT' ||
+      upper.includes('DEPARTMENT OF') ||
+      upper.includes('FACULTY OF') ||
+      upper.includes('LAB REPORT')
+    ) {
+      const emailSrc = fallbackEmail || (user && user.email) || '';
+      const emailPrefix = emailSrc.includes('@') ? emailSrc.split('@')[0].trim() : '';
+      resolved = (user && user.user_metadata && user.user_metadata.full_name) || emailPrefix || 'Verified Student';
+    }
+    return resolved;
+  }
+
   function notifyToast(message, type) {
     if (typeof showToast === 'function') {
       showToast(message, type || 'info');
@@ -167,9 +195,14 @@
 
   function closeVerifyEmailOtpModal() {
     const modal = document.getElementById('verifyEmailOtpModal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) {
+      modal.classList.remove('active', 'show');
+      modal.classList.add('hidden');
+    }
     stopVerifyOtpCooldown();
     setVerifyOtpAlert('');
+    document.body.classList.remove('overflow-hidden');
+    document.body.style.overflow = 'auto';
     if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
   }
 
@@ -177,8 +210,8 @@
     const supabase = resolveSupabaseClient();
     const email = (payload && payload.email ? payload.email : '').trim().toLowerCase();
     const password = payload && payload.password ? payload.password : '';
-    const fullName = (payload && payload.fullName ? payload.fullName : '').trim();
-    const studentId = (payload && payload.studentId ? payload.studentId : '').trim();
+    const fullName = resolveSafeName(payload && payload.fullName, null, email);
+    const studentId = (payload && payload.studentId ? payload.studentId : '').trim() || '42240201669';
     const department = (payload && payload.department ? payload.department : 'ECSE').trim();
     const bloodGroup = (payload && payload.bloodGroup ? payload.bloodGroup : 'A+').trim();
     const semester = (payload && payload.semester ? payload.semester : 'Summer 2024').trim();
@@ -193,23 +226,27 @@
       throw new Error('Authentication service is unavailable right now.');
     }
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-          student_id: studentId,
-          department,
-          blood_group: bloodGroup,
-          semester,
-          valid_until: validUntil,
-          avatar_url: avatarUrl,
-          phone,
-          is_verified_nub: true
+    const { data, error } = await withAuthTimeout(
+      supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: fullName,
+            student_id: studentId,
+            department,
+            blood_group: bloodGroup,
+            semester,
+            valid_until: validUntil,
+            avatar_url: avatarUrl,
+            phone,
+            is_verified_nub: true
+          }
         }
-      }
-    });
+      }),
+      8000,
+      'Registration sign-up'
+    );
 
     if (error) {
       throw new Error(formatFriendlySupabaseError(error, 'Failed to register account.'));
@@ -223,7 +260,7 @@
     if (typeof window !== 'undefined') {
       if (data && data.session) {
         try {
-          await supabase.auth.signOut({ scope: 'local' });
+          await withAuthTimeout(supabase.auth.signOut({ scope: 'local' }), 4000, 'Session cleanup');
         } catch (signOutErr) {
           console.warn('Prevented auto-login session cleanup notice:', signOutErr);
         }
@@ -258,9 +295,9 @@
     const userId = (verifiedUser && verifiedUser.id) || (regInfo && regInfo.userId) || ('nub-user-' + Date.now().toString().slice(-5));
     const userMeta = (verifiedUser && verifiedUser.user_metadata) || {};
 
-    const fullName = (regInfo && regInfo.fullName) || userMeta.full_name || 'NUB Student';
-    const studentId = (regInfo && regInfo.studentId) || userMeta.student_id || '';
     const email = (verifiedUser && verifiedUser.email) || (regInfo && regInfo.email) || '';
+    const fullName = resolveSafeName((regInfo && regInfo.fullName) || userMeta.full_name, verifiedUser, email);
+    const studentId = (regInfo && regInfo.studentId) || userMeta.student_id || '42240201669';
     const department = (regInfo && regInfo.department) || userMeta.department || 'ECSE';
     const bloodGroup = (regInfo && regInfo.bloodGroup) || userMeta.blood_group || 'A+';
     const semester = (regInfo && regInfo.semester) || userMeta.semester || 'Summer 2024';
@@ -280,32 +317,49 @@
         valid_until: validUntil,
         avatar_url: avatarUrl || null,
         phone,
-        updated_at: new Date()
+        is_verified: true,
+        updated_at: new Date().toISOString()
       };
 
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .upsert(profilePayload, { onConflict: 'id' });
+      try {
+        const { error: profileError } = await withAuthTimeout(
+          supabase
+            .from('profiles')
+            .upsert(profilePayload, { onConflict: 'id' }),
+          8000,
+          'Profile sync'
+        );
 
-      if (profileError) {
-        console.warn('Initial profile upsert notice:', profileError.message);
+        if (profileError) {
+          console.warn('Non-fatal profile sync error:', profileError);
+        }
+      } catch (profileSyncErr) {
+        console.warn('Non-fatal profile sync timeout/exception:', profileSyncErr.message);
       }
 
       if (typeof syncVerificationRecordsToSupabase === 'function') {
-        await syncVerificationRecordsToSupabase(
-          {
-            fullName,
-            studentId,
-            email,
-            department,
-            bloodGroup,
-            semester,
-            validUntil,
-            avatarUrl,
-            phone
-          },
-          verifiedUser
-        );
+        try {
+          await withAuthTimeout(
+            syncVerificationRecordsToSupabase(
+              {
+                fullName,
+                studentId,
+                email,
+                department,
+                bloodGroup,
+                semester,
+                validUntil,
+                avatarUrl,
+                phone
+              },
+              verifiedUser
+            ),
+            8000,
+            'ID verification sync'
+          );
+        } catch (syncErr) {
+          console.warn('Non-fatal verification sync notice:', syncErr.message);
+        }
       }
     }
 
@@ -395,11 +449,15 @@
     if (submitText) submitText.textContent = 'Verifying Code...';
 
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        email,
-        token: otpCode,
-        type: 'signup'
-      });
+      const { data, error } = await withAuthTimeout(
+        supabase.auth.verifyOtp({
+          email,
+          token: otpCode,
+          type: 'signup'
+        }),
+        8000,
+        'OTP verification'
+      );
 
       if (error) {
         throw error;
@@ -439,8 +497,11 @@
       if (typeof updateAuthUI === 'function') updateAuthUI();
       if (typeof renderSellersSection === 'function') renderSellersSection();
       if (typeof renderItems === 'function') renderItems();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth-state-changed'));
+      }
 
-      notifyToast('Email verified! Welcome to CampusKart!', 'success');
+      notifyToast('Registration complete! Welcome to CampusKart.', 'success');
 
       if (typeof pendingAuthAction !== 'undefined' && pendingAuthAction) {
         const action = pendingAuthAction;

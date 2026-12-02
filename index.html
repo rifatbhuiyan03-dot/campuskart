@@ -1024,7 +1024,7 @@
       </form>
 
       <!-- CLEAN 2-STEP REGISTRATION FLOW -->
-      <form id="registerForm" class="hidden space-y-4">
+      <form id="registerForm" class="hidden space-y-4" novalidate>
         <!-- Minimal 2-Step Indicator -->
         <div class="flex items-center gap-2 text-xs">
           <div id="regStepIndicator1" class="reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center">
@@ -1193,7 +1193,8 @@
             </button>
             <button type="submit"
                     id="submitRegBtn"
-                    class="flex-1 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-600/25 transition cursor-pointer">
+                    class="flex-1 py-2.5 px-4 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm shadow-indigo-600/25 transition inline-flex items-center justify-center gap-2 cursor-pointer">
+              <i id="submitRegSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-xs"></i>
               <span id="submitRegBtnText">Complete Registration</span>
             </button>
           </div>
