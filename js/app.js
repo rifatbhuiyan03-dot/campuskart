@@ -992,6 +992,7 @@ function bindAuthEvents() {
   document.getElementById('loginForm')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('registerForm')?.addEventListener('submit', handleRegisterSubmit);
   document.getElementById('sendOtpBtn')?.addEventListener('click', sendEmailOtp);
+  document.getElementById('resendCodeBtn')?.addEventListener('click', sendEmailOtp);
   document.getElementById('verifyOtpBtn')?.addEventListener('click', verifyEmailOtp);
 
   // Post-OTP Password Setup Handlers
@@ -5289,8 +5290,7 @@ function getFilteredItems() {
     }
 
     if (activeFilters.category !== 'All Categories') {
-      if (!matchesCategoryFilter(item, activeFilters.category)) {
-      if (!isCategoryMatch(activeFilters.category, item.category)) {
+      if (!matchesCategoryFilter(item, activeFilters.category) && !isCategoryMatch(activeFilters.category, item.category)) {
         return false;
       }
     }

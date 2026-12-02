@@ -1,0 +1,568 @@
+[1mdiff --git a/js/app.js b/js/app.js[m
+[1mindex 61ad1d7..6edec9e 100644[m
+[1m--- a/js/app.js[m
+[1m+++ b/js/app.js[m
+[36m@@ -1,4 +1,4 @@[m
+[31m-/**[m
+[32m+[m[32m﻿/**[m
+  * CampusKart - Main Application Logic[m
+  * Powers search, filtering, item rendering, posting new items, and interactions.[m
+  * Features:[m
+[36m@@ -33,7 +33,7 @@[m [mfunction initSupabase() {[m
+     if (typeof window !== 'undefined' && window.supabaseClient) {[m
+       supabaseClientInstance = window.supabaseClient;[m
+       isSupabaseActive = true;[m
+[31m-      console.log('✅ Supabase PostgreSQL connected via window.supabaseClient.');[m
+[32m+[m[32m      console.log('âœ… Supabase PostgreSQL connected via window.supabaseClient.');[m
+       return supabaseClientInstance;[m
+     }[m
+ [m
+[36m@@ -50,15 +50,15 @@[m [mfunction initSupabase() {[m
+         window.supabaseClient = supabaseClientInstance;[m
+       }[m
+       isSupabaseActive = true;[m
+[31m-      console.log('✅ Supabase PostgreSQL connected via central app.js configuration.');[m
+[32m+[m[32m      console.log('âœ… Supabase PostgreSQL connected via central app.js configuration.');[m
+       return supabaseClientInstance;[m
+     } else {[m
+       supabaseClientInstance = null;[m
+       isSupabaseActive = false;[m
+[31m-      console.log('⚡ Supabase library not loaded. Operating with localStorage persistence.');[m
+[32m+[m[32m      console.log('âš¡ Supabase library not loaded. Operating with localStorage persistence.');[m
+     }[m
+   } catch (err) {[m
+[31m-    console.warn('⚠️ Supabase client initialization warning (falling back to localStorage):', err);[m
+[32m+[m[32m    console.warn('âš ï¸ Supabase client initialization warning (falling back to localStorage):', err);[m
+     supabaseClientInstance = null;[m
+     isSupabaseActive = false;[m
+   }[m
+[36m@@ -134,7 +134,7 @@[m [mconst CSE_DEMO_ITEMS = [[m
+     condition: 'Like New',[m
+     transaction: 'Sell',[m
+     price: 650,[m
+[31m-    priceLabel: '৳650',[m
+[32m+[m[32m    priceLabel: 'à§³650',[m
+     borrowRate: null,[m
+     borrowTerms: null,[m
+     exchangeFor: null,[m
+[36m@@ -150,13 +150,13 @@[m [mconst CSE_DEMO_ITEMS = [[m
+     courseCode: 'CSE 123',[m
+     condition: 'Like New',[m
+     transaction: 'Borrow',[m
+[31m-    borrowRate: '৳50 / week',[m
+[32m+[m[32m    borrowRate: 'à§³50 / week',[m
+     borrowTerms: 'Complete TTL logic kit. Return all 4 ICs in foam protector with 65-pc jumper wire bundle.',[m
+     price: 50,[m
+[31m-    priceLabel: '৳50 / week',[m
+[32m+[m[32m    priceLabel: 'à§³50 / week',[m
+     exchangeFor: null,[m
+     location: 'NUB Hardware Lab 304, CSE Building (Ashkona)',[m
+[31m-    description: 'Complete electronics kit for Digital Logic Design (CSE 123). Standard 830-point solderless breadboard with logic gates: IC 7408 (Quad 2-input AND), IC 7432 (Quad 2-input OR), IC 7404 (Hex Inverter NOT), and IC 7400 (Quad 2-input NAND). Includes 5mm red/green indicator LEDs, 330Ω resistors, and male-to-male jumper wire bundle.',[m
+[32m+[m[32m    description: 'Complete electronics kit for Digital Logic Design (CSE 123). Standard 830-point solderless breadboard with logic gates: IC 7408 (Quad 2-input AND), IC 7432 (Quad 2-input OR), IC 7404 (Hex Inverter NOT), and IC 7400 (Quad 2-input NAND). Includes 5mm red/green indicator LEDs, 330Î© resistors, and male-to-male jumper wire bundle.',[m
+     image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80',[m
+     previewType: 'DLD Hardware Kit',[m
+     badge: 'CSE 123 DLD Kit'[m
+[36m@@ -201,10 +201,10 @@[m [mconst CSE_DEMO_ITEMS = [[m
+     courseCode: 'CSE 103',[m
+     condition: 'Good',[m
+     transaction: 'Borrow',[m
+[31m-    borrowRate: '৳30 / week',[m
+[31m-    borrowTerms: 'Deposit ৳200 refundable upon clean return. Available for 1 to 4 weeks.',[m
+[32m+[m[32m    borrowRate: 'à§³30 / week',[m
+[32m+[m[32m    borrowTerms: 'Deposit à§³200 refundable upon clean return. Available for 1 to 4 weeks.',[m
+     price: 30,[m
+[31m-    priceLabel: '৳30 / week',[m
+[32m+[m[32m    priceLabel: 'à§³30 / week',[m
+     exchangeFor: null,[m
+     location: 'NUB Ashkona Cafeteria & Student Lounge',[m
+     description: 'The core textbook for CSE 103 (Discrete Mathematics). Complete international edition covering propositional logic, set theory, predicate calculus, graph theory, trees, and Boolean algebra. Very clean text with pencil annotations on important solved problem sets.',[m
+[36m@@ -469,7 +469,7 @@[m [mfunction updateAuthUI() {[m
+             <div class="text-left hidden sm:block">[m
+               <div class="flex items-center gap-1">[m
+                 <span class="text-xs font-bold text-slate-800 leading-none group-hover:text-indigo-600 transition-colors">${currentUser.name}</span>[m
+[31m-                <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Verified NUB Student ✓"></i>[m
+[32m+[m[32m                <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Verified NUB Student âœ“"></i>[m
+               </div>[m
+               <span class="text-[10px] text-slate-500 font-mono">ID: ${currentUser.studentId}</span>[m
+             </div>[m
+[36m@@ -486,13 +486,13 @@[m [mfunction updateAuthUI() {[m
+               <p class="text-[11px] text-slate-500 truncate">${currentUser.email}</p>[m
+               <div class="mt-1 flex items-center justify-between text-[10px] text-slate-600 font-medium">[m
+                 <span>ID: <strong class="font-mono">${currentUser.studentId}</strong></span>[m
+[31m-                <span class="text-emerald-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check text-[9px]"></i> Verified NUB Student ✓</span>[m
+[32m+[m[32m                <span class="text-emerald-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check text-[9px]"></i> Verified NUB Student âœ“</span>[m
+               </div>[m
+               <p class="text-[10px] text-indigo-700 font-semibold mt-1 truncate">${currentUser.department || 'NUB Student'}</p>[m
+               ${(() => {[m
+                 const meta = getUserVerificationMetadata(currentUser);[m
+                 const badges = [];[m
+[31m-                if (meta.blood_group) badges.push(`<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">🩸 ${meta.blood_group}</span>`);[m
+[32m+[m[32m                if (meta.blood_group) badges.push(`<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">ðŸ©¸ ${meta.blood_group}</span>`);[m
+                 if (meta.semester_enrolled) badges.push(`<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">${meta.semester_enrolled}</span>`);[m
+                 if (meta.valid_until) badges.push(`<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Valid: ${meta.valid_until}</span>`);[m
+                 return badges.length ? `<div class="mt-1.5 flex flex-wrap gap-1">${badges.join('')}</div>` : '';[m
+[36m@@ -538,7 +538,7 @@[m [mfunction updateAuthUI() {[m
+                       class="reset-demo-btn w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center gap-2.5 transition cursor-pointer"[m
+                       title="Reset demo data to 10 factory default items">[m
+                 <i class="fa-solid fa-arrows-rotate text-xs text-orange-500"></i>[m
+[31m-                <span>🔄 Reset Demo Data</span>[m
+[32m+[m[32m                <span>ðŸ”„ Reset Demo Data</span>[m
+               </button>[m
+               <button type="button" [m
+                       id="menuLogoutBtn" [m
+[36m@@ -735,8 +735,8 @@[m [mfunction updateCampusClock() {[m
+     const year = now.getFullYear();[m
+     const dateShortString = `${dayNum} ${monthName} ${year}`;[m
+ [m
+[31m-    // Unified full clock string: "11:15:30 PM • 20 Nov 2026"[m
+[31m-    const fullClockString = `${timeString} • ${dateShortString}`;[m
+[32m+[m[32m    // Unified full clock string: "11:15:30 PM â€¢ 20 Nov 2026"[m
+[32m+[m[32m    const fullClockString = `${timeString} â€¢ ${dateShortString}`;[m
+ [m
+     if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;[m
+     if (mobileClockDisplay) mobileClockDisplay.textContent = fullClockString;[m
+[36m@@ -746,7 +746,7 @@[m [mfunction updateCampusClock() {[m
+     if (navClockDate) navClockDate.textContent = dateShortString;[m
+     const dateFullString = `${dayName}, ${dayNum} ${monthName} ${year}`;[m
+ [m
+[31m-    // Unified full clock string as requested: "11:15:30 PM • 20 Nov 2026"[m
+[32m+[m[32m    // Unified full clock string as requested: "11:15:30 PM â€¢ 20 Nov 2026"[m
+ [m
+     // Strict null-checked element updates to NEVER throw null reference or type errors[m
+     if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;[m
+[36m@@ -819,7 +819,7 @@[m [mfunction switchDemoUser(target) {[m
+     renderDashboard();[m
+   }[m
+ [m
+[31m-  showToast(`Switched active student to ${currentUser.name} (${currentUser.studentId}) 🎓`, 'success');[m
+[32m+[m[32m  showToast(`Switched active student to ${currentUser.name} (${currentUser.studentId}) ðŸŽ“`, 'success');[m
+ }[m
+ [m
+ function toggleStudentDemo() {[m
+[36m@@ -1059,7 +1059,7 @@[m [mfunction handleLoginSubmit(e) {[m
+ [m
+   updateAuthUI();[m
+   closeAuthModal();[m
+[31m-  showToast(`Welcome back, ${user.name}! Verified as ${user.studentId} 🎓`, 'success');[m
+[32m+[m[32m  showToast(`Welcome back, ${user.name}! Verified as ${user.studentId} ðŸŽ“`, 'success');[m
+ [m
+   if (pendingAuthAction) {[m
+     const action = pendingAuthAction;[m
+[36m@@ -1447,7 +1447,7 @@[m [mfunction openPasswordSetupCard(email, session) {[m
+   if (studentNameEl) studentNameEl.textContent = studentName;[m
+   if (studentEmailEl) studentEmailEl.textContent = email;[m
+ [m
+[31m-  showToast('Email verified successfully! Please set your account password 🔑', 'success');[m
+[32m+[m[32m  showToast('Email verified successfully! Please set your account password ðŸ”‘', 'success');[m
+ [m
+   const pwdInput = document.getElementById('postOtpPassword');[m
+   if (pwdInput) {[m
+[36m@@ -1524,6 +1524,8 @@[m [masync function handlePasswordSetupSubmit() {[m
+     avatar: avatarUrl,[m
+     user_metadata: userMetadata,[m
+     createdAt: new Date().toISOString()[m
+[32m+[m[32m  };[m
+[32m+[m
+   if (saveBtn) saveBtn.disabled = true;[m
+   if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';[m
+ [m
+[36m@@ -1697,7 +1699,7 @@[m [masync function handlePasswordSetupSubmit() {[m
+   if (saveBtn) saveBtn.disabled = false;[m
+   if (saveBtnText) saveBtnText.textContent = 'Save & Complete Registration';[m
+ [m
+[31m-  // Update UI badge to "Verified NUB Student ✓" and update top header navbar to show name and cropped profile image[m
+[32m+[m[32m  // Update UI badge to "Verified NUB Student âœ“" and update top header navbar to show name and cropped profile image[m
+   updateAuthUI();[m
+   e.target.reset();[m
+   if (typeof window !== 'undefined' && window.NubOcrScanner) {[m
+[36m@@ -1706,7 +1708,7 @@[m [masync function handlePasswordSetupSubmit() {[m
+   }[m
+   closeAuthModal();[m
+ [m
+[31m-  showToast(`🎉 Registration successful! Welcome to CampusKart, ${name} (NUB ID ${studentId} verified)`, 'success');[m
+[32m+[m[32m  showToast(`ðŸŽ‰ Registration successful! Welcome to CampusKart, ${name} (NUB ID ${studentId} verified)`, 'success');[m
+ [m
+   // Reset forms and modal views[m
+   const regForm = document.getElementById('registerForm');[m
+[36m@@ -1732,7 +1734,7 @@[m [masync function handlePasswordSetupSubmit() {[m
+   closeAuthModal();[m
+ [m
+   // Show success toast[m
+[31m-  showToast(`Registration Complete! Welcome to CampusKart, ${currentUser.name} 🎓`, 'success');[m
+[32m+[m[32m  showToast(`Registration Complete! Welcome to CampusKart, ${currentUser.name} ðŸŽ“`, 'success');[m
+ [m
+   if (pendingAuthAction) {[m
+     const action = pendingAuthAction;[m
+[36m@@ -1840,7 +1842,7 @@[m [mfunction openRequestModal(itemId) {[m
+       <div class="flex items-center gap-1.5">[m
+         <span class="text-xs font-bold text-slate-900 truncate">${item.title}</span>[m
+       </div>[m
+[31m-      <p class="text-[11px] text-slate-500">Owner: <strong>${item.seller.name}</strong> • ${item.courseCode}</p>[m
+[32m+[m[32m      <p class="text-[11px] text-slate-500">Owner: <strong>${item.seller.name}</strong> â€¢ ${item.courseCode}</p>[m
+       <p class="text-[11px] text-indigo-600 font-semibold">${item.priceLabel}</p>[m
+     </div>[m
+   `;[m
+[36m@@ -1896,7 +1898,7 @@[m [mfunction handleRequestFormSubmit(e) {[m
+ [m
+   if (item.transaction === 'Exchange') {[m
+     showToast({[m
+[31m-      title: 'Offer submitted to seller! 💬',[m
+[32m+[m[32m      title: 'Offer submitted to seller! ðŸ’¬',[m
+       message: `Exchange proposal offering "${offeredItem}" submitted to ${item.seller.name}!`,[m
+       type: 'success',[m
+       actionType: 'offer_made',[m
+[36m@@ -1904,7 +1906,7 @@[m [mfunction handleRequestFormSubmit(e) {[m
+     });[m
+   } else {[m
+     showToast({[m
+[31m-      title: 'Borrow request sent to owner! ⏳',[m
+[32m+[m[32m      title: 'Borrow request sent to owner! â³',[m
+       message: `Borrow request (${duration}) for "${item.title}" sent to ${item.seller.name}! Awaiting approval.`,[m
+       type: 'success',[m
+       actionType: 'request_sent',[m
+[36m@@ -2005,7 +2007,7 @@[m [mfunction openChatModal(itemId) {[m
+     };[m
+   }[m
+   if (itemTitle) itemTitle.textContent = item.title;[m
+[31m-  if (itemPrice) itemPrice.textContent = item.priceLabel || `৳${item.price || 0}`;[m
+[32m+[m[32m  if (itemPrice) itemPrice.textContent = item.priceLabel || `à§³${item.price || 0}`;[m
+   if (itemCourse) itemCourse.textContent = item.courseCode || 'General';[m
+   if (backToDetailsBtn) {[m
+     backToDetailsBtn.onclick = () => {[m
+[36m@@ -2025,11 +2027,11 @@[m [mfunction openChatModal(itemId) {[m
+   const sellerFirstName = (item.seller.name || 'Seller').split(' ')[0];[m
+ [m
+   if (quickOffer10Label) {[m
+[31m-    quickOffer10Label.textContent = `Offer 10% Less (৳${discountPrice})`;[m
+[32m+[m[32m    quickOffer10Label.textContent = `Offer 10% Less (à§³${discountPrice})`;[m
+   }[m
+   if (quickOffer10Btn) {[m
+     quickOffer10Btn.onclick = () => {[m
+[31m-      sendChatMessage(`Hi ${sellerFirstName}, would you accept ৳${discountPrice} (10% less)? I can meet you at the campus library today!`);[m
+[32m+[m[32m      sendChatMessage(`Hi ${sellerFirstName}, would you accept à§³${discountPrice} (10% less)? I can meet you at the campus library today!`);[m
+     };[m
+   }[m
+   if (quickOfferExchangeBtn) {[m
+[36m@@ -2179,7 +2181,7 @@[m [mfunction sendChatMessage(text) {[m
+       replyText = `Sounds great! What course books or lab kits do you have for exchange? Meet me at NUB Library 2nd Floor around 2 PM.`;[m
+     } else if (lower.includes('available')) {[m
+       replyText = `Yes, it's still available! Meet me at NUB Library 2nd Floor around 2 PM if you want to inspect it.`;[m
+[31m-    } else if (lower.includes('10%') || lower.includes('discount') || lower.includes('accept') || lower.includes('less') || lower.includes('৳')) {[m
+[32m+[m[32m    } else if (lower.includes('10%') || lower.includes('discount') || lower.includes('accept') || lower.includes('less') || lower.includes('à§³')) {[m
+       replyText = `Sure! Meet me at NUB Library 2nd Floor around 2 PM.`;[m
+     }[m
+ [m
+[36m@@ -2394,7 +2396,7 @@[m [mfunction handleMarkAsReturned(itemId) {[m
+   updateNotificationBadges();[m
+ [m
+   showToast({[m
+[31m-    title: 'Status updated to Returned! ⭐',[m
+[32m+[m[32m    title: 'Status updated to Returned! â­',[m
+     message: `Item "${item.title}" successfully marked as returned! Now available again on CampusKart.`,[m
+     type: 'success',[m
+     actionType: 'status_updated',[m
+[36m@@ -2468,7 +2470,7 @@[m [mfunction appendReviewTag(tagText) {[m
+   const textarea = document.getElementById('reviewCommentInput');[m
+   if (!textarea) return;[m
+   if (!textarea.value.includes(tagText)) {[m
+[31m-    textarea.value = textarea.value.trim() ? `${textarea.value.trim()} • ${tagText}` : tagText;[m
+[32m+[m[32m    textarea.value = textarea.value.trim() ? `${textarea.value.trim()} â€¢ ${tagText}` : tagText;[m
+   }[m
+ }[m
+ [m
+[36m@@ -2519,7 +2521,7 @@[m [mfunction handleReviewFormSubmit(e) {[m
+   renderItems();[m
+   renderDashboard();[m
+ [m
+[31m-  showToast(`⭐ Thank you! Your ${rating}-star review for ${item.seller.name} has been published.`, 'success');[m
+[32m+[m[32m  showToast(`â­ Thank you! Your ${rating}-star review for ${item.seller.name} has been published.`, 'success');[m
+ }[m
+ [m
+ /**[m
+[36m@@ -2973,7 +2975,7 @@[m [mfunction handleDeleteListing(itemId) {[m
+       renderItems();[m
+       renderDashboard();[m
+       updateWishlistCount();[m
+[31m-      showToast(`🗑️ Listing "${item.title}" was successfully deleted.`, 'info');[m
+[32m+[m[32m      showToast(`ðŸ—‘ï¸ Listing "${item.title}" was successfully deleted.`, 'info');[m
+     }[m
+   }[m
+ }[m
+[36m@@ -3007,7 +3009,7 @@[m [mfunction openEditItemModal(itemId) {[m
+   setInputValue('editConditionSelect', item.condition || 'Like New');[m
+   setInputValue('editTransactionSelect', item.transaction || 'Sell');[m
+   setInputValue('editPriceInput', item.price || 0);[m
+[31m-  setInputValue('editBorrowRateInput', item.borrowRate || '৳20 / week');[m
+[32m+[m[32m  setInputValue('editBorrowRateInput', item.borrowRate || 'à§³20 / week');[m
+   setInputValue('editBorrowTermsInput', item.borrowTerms || '');[m
+   setInputValue('editExchangeForInput', item.exchangeFor || '');[m
+   setInputValue('editLocationInput', item.location || 'NUB Central Library');[m
+[36m@@ -3073,9 +3075,9 @@[m [mfunction handleEditListingSubmit(e) {[m
+ [m
+   let priceLabel = 'Free';[m
+   if (transaction === 'Sell') {[m
+[31m-    priceLabel = `৳${price}`;[m
+[32m+[m[32m    priceLabel = `à§³${price}`;[m
+   } else if (transaction === 'Borrow') {[m
+[31m-    priceLabel = borrowRate || '৳20 / week';[m
+[32m+[m[32m    priceLabel = borrowRate || 'à§³20 / week';[m
+   } else if (transaction === 'Exchange') {[m
+     priceLabel = 'Trade Item';[m
+   }[m
+[36m@@ -3101,7 +3103,7 @@[m [mfunction handleEditListingSubmit(e) {[m
+   renderItems();[m
+   renderDashboard();[m
+ [m
+[31m-  showToast(`🎉 Listing "${item.title}" updated successfully!`, 'success');[m
+[32m+[m[32m  showToast(`ðŸŽ‰ Listing "${item.title}" updated successfully!`, 'success');[m
+ }[m
+ [m
+ /**[m
+[36m@@ -3134,7 +3136,7 @@[m [mfunction getCountdownDetails(dueDateISO) {[m
+     const h = Math.floor((overdueMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));[m
+     const m = Math.floor((overdueMs % (1000 * 60 * 60)) / (1000 * 60));[m
+     const s = Math.floor((overdueMs % (1000 * 60)) / 1000);[m
+[31m-    const text = d > 0 ? `🚨 Overdue by ${d}d ${h}h ${m}m` : `🚨 Overdue by ${h}h ${m}m ${s}s`;[m
+[32m+[m[32m    const text = d > 0 ? `ðŸš¨ Overdue by ${d}d ${h}h ${m}m` : `ðŸš¨ Overdue by ${h}h ${m}m ${s}s`;[m
+     return {[m
+       days: -d,[m
+       hours: -h,[m
+[36m@@ -3155,11 +3157,11 @@[m [mfunction getCountdownDetails(dueDateISO) {[m
+   const isUrgent = days < 2;[m
+   let formattedText = '';[m
+   if (days > 0) {[m
+[31m-    formattedText = `⏳ ${days}d ${hours}h ${minutes}m ${seconds}s remaining`;[m
+[32m+[m[32m    formattedText = `â³ ${days}d ${hours}h ${minutes}m ${seconds}s remaining`;[m
+   } else if (hours > 0) {[m
+[31m-    formattedText = `⚠️ Due Today: ${hours}h ${minutes}m ${seconds}s left`;[m
+[32m+[m[32m    formattedText = `âš ï¸ Due Today: ${hours}h ${minutes}m ${seconds}s left`;[m
+   } else {[m
+[31m-    formattedText = `🚨 Due very soon: ${minutes}m ${seconds}s left!`;[m
+[32m+[m[32m    formattedText = `ðŸš¨ Due very soon: ${minutes}m ${seconds}s left!`;[m
+   }[m
+ [m
+   return {[m
+[36m@@ -3248,7 +3250,7 @@[m [mfunction renderDashboardBorrowedPanel() {[m
+       } else {[m
+         actionArea = `[m
+           <span class="text-xs text-amber-600 font-bold bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 flex items-center gap-1.5">[m
+[31m-            <i class="fa-solid fa-star text-xs"></i> Rated ★ 5.0[m
+[32m+[m[32m            <i class="fa-solid fa-star text-xs"></i> Rated â˜… 5.0[m
+           </span>[m
+         `;[m
+       }[m
+[36m@@ -3359,7 +3361,7 @@[m [mfunction handleMarkAsReturnedByBorrower(itemId) {[m
+     renderDashboard();[m
+ [m
+     showToast({[m
+[31m-      title: 'Status updated to Returned! ⭐',[m
+[32m+[m[32m      title: 'Status updated to Returned! â­',[m
+       message: `Item "${item.title}" successfully returned! Marked as completed on CampusKart.`,[m
+       type: 'success',[m
+       actionType: 'status_updated',[m
+[36m@@ -3431,7 +3433,7 @@[m [mfunction renderDashboardReviewsPanel() {[m
+   }).join('');[m
+ [m
+   const reviewsListHtml = myReviews.map(r => {[m
+[31m-    const stars = '★'.repeat(r.rating || 5) + '☆'.repeat(5 - (r.rating || 5));[m
+[32m+[m[32m    const stars = 'â˜…'.repeat(r.rating || 5) + 'â˜†'.repeat(5 - (r.rating || 5));[m
+     const txPill = r.transactionType [m
+       ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${r.transactionType === 'Borrowed' ? 'bg-purple-100 text-purple-700' : 'bg-emerald-100 text-emerald-700'}">${r.transactionType}</span>` [m
+       : '';[m
+[36m@@ -3493,7 +3495,7 @@[m [mfunction renderDashboardReviewsPanel() {[m
+           <div class="flex items-center justify-center md:justify-start gap-2">[m
+             <span class="text-3xl sm:text-4xl font-black text-slate-900">${avg}</span>[m
+             <div>[m
+[31m-              <div class="text-amber-500 text-sm">★★★★★</div>[m
+[32m+[m[32m              <div class="text-amber-500 text-sm">â˜…â˜…â˜…â˜…â˜…</div>[m
+               <span class="text-[11px] text-slate-500 font-medium">out of 5.0</span>[m
+             </div>[m
+           </div>[m
+[36m@@ -3735,7 +3737,7 @@[m [mfunction resetDemoData() {[m
+     // Quick toast notification as specified[m
+     showToast({[m
+       title: 'Demo State Reset',[m
+[31m-      message: 'Demo data reset to factory default! 🚀',[m
+[32m+[m[32m      message: 'Demo data reset to factory default! ðŸš€',[m
+       type: 'success',[m
+       icon: 'fa-solid fa-arrows-rotate'[m
+     });[m
+[36m@@ -3743,7 +3745,7 @@[m [mfunction resetDemoData() {[m
+     console.error('Error resetting demo state:', err);[m
+     showToast({[m
+       title: 'Reset Notice',[m
+[31m-      message: 'Demo data reset to factory default! 🚀',[m
+[32m+[m[32m      message: 'Demo data reset to factory default! ðŸš€',[m
+       type: 'success'[m
+     });[m
+   }[m
+[36m@@ -3859,9 +3861,9 @@[m [mfunction loadData() {[m
+       it.status = it.status || 'Available';[m
+       if (!it.priceLabel) {[m
+         if (it.transaction === 'Sell') {[m
+[31m-          it.priceLabel = it.price ? `৳${it.price}` : 'Free';[m
+[32m+[m[32m          it.priceLabel = it.price ? `à§³${it.price}` : 'Free';[m
+         } else if (it.transaction === 'Borrow') {[m
+[31m-          it.priceLabel = it.borrowRate || '৳20 / week';[m
+[32m+[m[32m          it.priceLabel = it.borrowRate || 'à§³20 / week';[m
+         } else {[m
+           it.priceLabel = 'Trade Item';[m
+         }[m
+[36m@@ -4108,7 +4110,7 @@[m [mfunction updatePostImagePreview(url, typeLabel = 'Preset Photo', titleSnippet =[m
+ [m
+   if (subSnippetEl) {[m
+     const course = document.getElementById('postCourse')?.value.trim() || 'General';[m
+[31m-    subSnippetEl.textContent = `Ready to post for NUB students • ${course}`;[m
+[32m+[m[32m    subSnippetEl.textContent = `Ready to post for NUB students â€¢ ${course}`;[m
+   }[m
+ [m
+   if (resolutionTag) {[m
+[36m@@ -4159,7 +4161,7 @@[m [mfunction setupImageUploadAndPreview() {[m
+     const testImg = new Image();[m
+     testImg.onload = function() {[m
+       if (valStatus) {[m
+[31m-        valStatus.innerHTML = `<span class="text-emerald-600 font-semibold flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> Valid Image Link (${this.naturalWidth || 800}×${this.naturalHeight || 600})</span>`;[m
+[32m+[m[32m        valStatus.innerHTML = `<span class="text-emerald-600 font-semibold flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> Valid Image Link (${this.naturalWidth || 800}Ã—${this.naturalHeight || 600})</span>`;[m
+       }[m
+       currentUploadedImageDataUrl = null;[m
+       const uploadStatus = document.getElementById('uploadedFileStatus');[m
+[36m@@ -4375,7 +4377,7 @@[m [mfunction setupImageUploadAndPreview() {[m
+   document.getElementById('postCourse')?.addEventListener('input', (e) => {[m
+     const subSnippetEl = document.getElementById('previewItemSubSnippet');[m
+     if (subSnippetEl) {[m
+[31m-      subSnippetEl.textContent = `Ready to post for NUB students • ${e.target.value.trim() || 'General'}`;[m
+[32m+[m[32m      subSnippetEl.textContent = `Ready to post for NUB students â€¢ ${e.target.value.trim() || 'General'}`;[m
+     }[m
+   });[m
+ }[m
+[36m@@ -4446,7 +4448,7 @@[m [mfunction populateListingFormWithDemo(demo, index = 0) {[m
+   } else if (demo.transaction === 'Borrow') {[m
+     const borrowRate = document.getElementById('postBorrowRateInput');[m
+     const borrowTerms = document.getElementById('postBorrowTermsInput');[m
+[31m-    if (borrowRate) borrowRate.value = demo.borrowRate || '৳30 / week';[m
+[32m+[m[32m    if (borrowRate) borrowRate.value = demo.borrowRate || 'à§³30 / week';[m
+     if (borrowTerms) borrowTerms.value = demo.borrowTerms || 'NUB Student ID Card deposit';[m
+   } else if (demo.transaction === 'Exchange') {[m
+     const exchangeFor = document.getElementById('postExchangeForInput');[m
+[36m@@ -4467,7 +4469,7 @@[m [mfunction populateListingFormWithDemo(demo, index = 0) {[m
+ [m
+   // Show clean notification[m
+   showToast({[m
+[31m-    title: '✨ Demo CSE Gear Auto-Filled',[m
+[32m+[m[32m    title: 'âœ¨ Demo CSE Gear Auto-Filled',[m
+     message: `Populated "${demo.title}" (${demo.courseCode}) for quick viva demonstration!`,[m
+     type: 'info',[m
+     actionType: 'notification',[m
+[36m@@ -4518,21 +4520,21 @@[m [mconst HERO_SLIDE_INTERVAL = 3000; // 3 seconds auto-play interval[m
+ function showCampusInfoToast(topic) {[m
+   if (topic === 'how') {[m
+     showToast({[m
+[31m-      title: '💡 How CampusKart Works',[m
+[32m+[m[32m      title: 'ðŸ’¡ How CampusKart Works',[m
+       message: 'Sign in with your @nub.ac.bd ID, browse or post academic gear, and meet safely inside NUB Central Library or Cafeteria.',[m
+       type: 'info',[m
+       icon: 'fa-solid fa-lightbulb'[m
+     });[m
+   } else if (topic === 'support') {[m
+     showToast({[m
+[31m-      title: '💬 NUB Campus Support',[m
+[32m+[m[32m      title: 'ðŸ’¬ NUB Campus Support',[m
+       message: 'Need help with a handover or listing? Contact Student Peer Desk at Ashkona Library 2nd Floor or campuskart@nub.ac.bd.',[m
+       type: 'info',[m
+       icon: 'fa-solid fa-headset'[m
+     });[m
+   } else if (topic === 'verified') {[m
+     showToast({[m
+[31m-      title: '🛡️ NUB Student Verified',[m
+[32m+[m[32m      title: 'ðŸ›¡ï¸ NUB Student Verified',[m
+       message: 'Every buyer, lender & seller is verified via NUB Student ID & @nub.ac.bd campus domain.',[m
+       type: 'success',[m
+       icon: 'fa-solid fa-shield-halved'[m
+[36m@@ -5390,7 +5392,7 @@[m [mfunction renderItems() {[m
+         <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-6 leading-relaxed">[m
+           ${isSearchQuery [m
+             ? 'No campus items found for this query. Try searching by course code (e.g., CSE 111, MATH 101).' [m
+[31m-            : 'We couldn’t find any listings matching your active filters. Try adjusting your course code, transaction type, or keywords.'}[m
+[32m+[m[32m            : 'We couldnâ€™t find any listings matching your active filters. Try adjusting your course code, transaction type, or keywords.'}[m
+         </p>[m
+         <div class="flex flex-wrap items-center justify-center gap-3">[m
+           ${isSearchQuery ? `[m
+[36m@@ -5737,7 +5739,7 @@[m [mfunction toggleWishlist(itemId, btnElement) {[m
+     showToast('Removed from your saved items', 'info');[m
+   } else {[m
+     wishlist.add(itemId);[m
+[31m-    showToast('Added to your campus wishlist! ❤️', 'success');[m
+[32m+[m[32m    showToast('Added to your campus wishlist! â¤ï¸', 'success');[m
+   }[m
+ [m
+   saveWishlistToStorage();[m
+[36m@@ -6125,14 +6127,14 @@[m [mfunction openDetailsModal(itemId) {[m
+             <div class="pt-2">[m
+               <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">[m
+                 <span>Recent Peer Reviews</span>[m
+[31m-                <span class="text-amber-500 font-semibold">${item.seller.rating || 5.0} ★</span>[m
+[32m+[m[32m                <span class="text-amber-500 font-semibold">${item.seller.rating || 5.0} â˜…</span>[m
+               </h4>[m
+               <div class="space-y-2">[m
+                 ${sellerReviews.map(r => `[m
+                   <div class="text-xs p-2.5 bg-slate-50/90 rounded-xl border border-slate-100 shadow-2xs">[m
+                     <div class="flex items-center justify-between font-semibold text-slate-700">[m
+                       <span>${r.reviewerName}</span>[m
+[31m-                      <span class="text-amber-500">${'★'.repeat(r.rating)}</span>[m
+[32m+[m[32m                      <span class="text-amber-500">${'â˜…'.repeat(r.rating)}</span>[m
+                     </div>[m
+                     <p class="text-slate-500 italic text-[11px] mt-0.5">"${r.comment}"</p>[m
+                   </div>[m
+[36m@@ -6436,9 +6438,9 @@[m [mfunction handleNewListingSubmit(e) {[m
+   if (transaction === 'Sell') {[m
+     const rawPrice = parseFloat(document.getElementById('postPriceInput')?.value || 0);[m
+     price = isNaN(rawPrice) ? 0 : rawPrice;[m
+[31m-    priceLabel = `৳${price}`;[m
+[32m+[m[32m    priceLabel = `à§³${price}`;[m
+   } else if (transaction === 'Borrow') {[m
+[31m-    const rawRate = document.getElementById('postBorrowRateInput')?.value.trim() || '৳50 / week';[m
+[32m+[m[32m    const rawRate = document.getElementById('postBorrowRateInput')?.value.trim() || 'à§³50 / week';[m
+     borrowTerms = document.getElementById('postBorrowTermsInput')?.value.trim() || 'Student ID card deposit';[m
+     priceLabel = rawRate;[m
+     price = 50;[m
+[36m@@ -6526,7 +6528,7 @@[m [mfunction handleNewListingSubmit(e) {[m
+   updateNotificationBadges();[m
+ [m
+   showToast({[m
+[31m-    title: 'Item posted successfully! 🎉',[m
+[32m+[m[32m    title: 'Item posted successfully! ðŸŽ‰',[m
+     message: `"${newItem.title}" (${newItem.courseCode}) is now live on CampusKart!`,[m
+     type: 'success',[m
+     actionType: 'item_posted',[m
+[36m@@ -6615,22 +6617,22 @@[m [mfunction showToast(msgOrConfig, type = 'info', title = null, actionType = null)[m
+ [m
+   if (explicitAction === 'item_posted' || fullText.includes('listing published') || fullText.includes('item posted') || fullText.includes('listing is live') || fullText.includes('listing live')) {[m
+     categoryLabel = 'LISTING PUBLISHED';[m
+[31m-    toastTitle = toastTitle || 'Listing published successfully! 🎉';[m
+[32m+[m[32m    toastTitle = toastTitle || 'Listing published successfully! ðŸŽ‰';[m
+     toastIcon = toastIcon || 'fa-solid fa-cloud-arrow-up';[m
+     themeClass = 'toast-success';[m
+   } else if (explicitAction === 'offer_made' || fullText.includes('offer submitted') || fullText.includes('offer made') || fullText.includes('price offer') || fullText.includes('trade offer') || fullText.includes('exchange proposal')) {[m
+     categoryLabel = 'OFFER SUBMITTED';[m
+[31m-    toastTitle = toastTitle || 'Offer submitted to seller! 💬';[m
+[32m+[m[32m    toastTitle = toastTitle || 'Offer submitted to seller! ðŸ’¬';[m
+     toastIcon = toastIcon || 'fa-solid fa-comment-dollar';[m
+     themeClass = 'toast-accent';[m
+   } else if (explicitAction === 'request_sent' || fullText.includes('borrow request sent') || fullText.includes('borrow request') || fullText.includes('request sent') || fullText.includes('awaiting their approval')) {[m
+     categoryLabel = 'BORROW REQUEST';[m
+[31m-    toastTitle = toastTitle || 'Borrow request sent to owner! ⏳';[m
+[32m+[m[32m    toastTitle = toastTitle || 'Borrow request sent to owner! â³';[m
+     toastIcon = toastIcon || 'fa-solid fa-hourglass-half';[m
+     themeClass = 'toast-primary';[m
+   } else if (explicitAction === 'status_updated' || fullText.includes('status updated to returned') || fullText.includes('marked as returned') || fullText.includes('borrow status updated') || fullText.includes('returned') || fullText.includes('request declined') || fullText.includes('relisted as available')) {[m
+     categoryLabel = 'STATUS UPDATED';[m
+[31m-    toastTitle = toastTitle || 'Status updated to Returned! ⭐';[m
+[32m+[m[32m    toastTitle = toastTitle || 'Status updated to Returned! â­';[m
+     toastIcon = toastIcon || 'fa-solid fa-circle-check';[m
+     themeClass = 'toast-status';[m
+   } else if (toastType === 'success') {[m
+[36m@@ -6752,3 +6754,4 @@[m [mif (typeof window !== 'undefined') {[m
+     });[m
+   };[m
+ }[m
+[41m+[m

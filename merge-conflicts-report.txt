@@ -1,0 +1,2303 @@
+﻿
+========== .\js\ocr-scanner.js | Line 30 ==========
+27:     'https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'
+28:   ];
+29: 
+30: <<<<<<< HEAD
+31:   const NUB_VALIDATION_KEYWORDS = [
+32:     'NORTHERN UNIVERSITY BANGLADESH',
+33:     'NORTHERN UNIVERSITY',
+34:     'Knowledge for Innovation and Change',
+35:     'Student Id Number',
+36:     'Authorized Signature'
+37:   ];
+38: 
+39:   const INVALID_CARD_MESSAGE =
+40:     'Invalid ID Card! Please upload an official Northern University Bangladesh student ID card.';
+41: 
+42:   const DEFAULT_STUDENT_ID_LOCK_TEXT = '11-Digit NUB ID';
+43: 
+44:   let tesseractLoadPromise = null;
+45:   let activeScanToken = 0;
+46:   let defaultAvatarSrc = '';
+47:   let defaultStudentIdLockText = DEFAULT_STUDENT_ID_LOCK_TEXT;
+48:   let lastScannedData = null;
+49: =======
+50:   let tesseractLoadPromise = null;
+51:   let isScanningActive = false;
+52: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+53: 
+54:   /**
+55:    * Ensures Tesseract.js is loaded from global or CDN fallback.
+
+========== .\js\ocr-scanner.js | Line 103 ==========
+100:   }
+101: 
+102:   /**
+103: <<<<<<< HEAD
+104:    * Validates that raw OCR text belongs to a Northern University Bangladesh ID card.
+105:    * Raw text MUST contain at least two of the required NUB identity tokens.
+106:    * @param {string} text
+107:    * @returns {{ isValid: boolean, cleanText: string, matchedKeywords: string[] }}
+108:    */
+109:   function validateNubCardText(text) {
+110:     if (!text || typeof text !== 'string') {
+111:       return { isValid: false, cleanText: '', matchedKeywords: [] };
+112:     }
+113: 
+114:     const cleanText = text.toUpperCase().replace(/\s+/g, ' ').trim();
+115:     const rawMatches = NUB_VALIDATION_KEYWORDS.filter((keyword) =>
+116:       cleanText.includes(keyword.toUpperCase())
+117:     );
+118:     // Do not count a shorter keyword (e.g. NORTHERN UNIVERSITY) as an independent match
+119:     // when it is contained inside a longer matched keyword (e.g. NORTHERN UNIVERSITY BANGLADESH).
+120:     const matchedKeywords = rawMatches.filter(
+121:       (keyword) =>
+122:         !rawMatches.some(
+123:           (other) =>
+124:             other.length > keyword.length &&
+125:             other.toUpperCase().includes(keyword.toUpperCase())
+126:         )
+127:     );
+128: 
+129:     return {
+130:       isValid: matchedKeywords.length >= 2,
+131:       cleanText,
+132:       matchedKeywords
+133:     };
+134:   }
+135: =======
+136:    * Dynamic Headshot Auto-Detection (Adaptive cyan/blue color bounding algorithm):
+137:    * In Northern University Bangladesh ID cards, the student portrait photo has a distinctive
+138:    * cyan/blue background and sits inside a dedicated rectangular box below the university slogan
+139:    * and above the student's name.
+140:    * Handles angled, rotated, or shifted card photos dynamically without hardcoded coordinates.
+141:    * @param {HTMLImageElement|HTMLCanvasElement} imgElement
+142:    * @returns {string} Base64 JPEG data URL (300x300)
+143:    */
+144:   function extractStudentPhotoSmart(imgElement) {
+145:     const canvas = document.createElement('canvas');
+146:     const ctx = canvas.getContext('2d');
+147:     const w = imgElement.naturalWidth || imgElement.width;
+148:     const h = imgElement.naturalHeight || imgElement.height;
+149:     canvas.width = w;
+150:     canvas.height = h;
+151:     ctx.drawImage(imgElement, 0, 0, w, h);
+152: 
+153:     const imgData = ctx.getImageData(0, 0, w, h).data;
+154: 
+155:     // Scan for the blue/cyan portrait background pixels in the upper half (15% to 55% height)
+156:     let minX = w, maxX = 0, minY = h, maxY = 0;
+157:     let found = 0;
+158: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+159: 
+160:     const startY = Math.floor(h * 0.15);
+161:     const endY = Math.floor(h * 0.55);
+
+========== .\js\ocr-scanner.js | Line 165 ==========
+162:     const startX = Math.floor(w * 0.15);
+163:     const endX = Math.floor(w * 0.85);
+164: 
+165: <<<<<<< HEAD
+166:   /**
+167:    * Extracts the student's Full Name from the line immediately preceding "Blood Group"
+168:    * or directly under "Knowledge for Innovation and Change".
+169:    * @param {string} rawText
+170:    * @returns {string}
+171:    */
+172:   function extractFullName(rawText) {
+173:     if (!rawText || typeof rawText !== 'string') return '';
+174: 
+175:     const lines = rawText
+176:       .split(/\r?\n/)
+177:       .map((line) => line.trim())
+178:       .filter(Boolean);
+179: 
+180:     const headerLinePattern =
+181:       /Knowledge\s+for\s+Innovation(?:\s+(?:and|&)\s+Change)?|NORTHERN\s+UNIVERSITY(?:\s+BANGLADESH)?|^BANGLADESH$/i;
+182:     const subHeaderNoisePattern =
+183:       /^(?:student\s*id\s*(?:card|number)?|id\s*card|identity\s*card|nub|student\s*copy|name)$/i;
+184:     const fieldLabelPattern =
+185:       /^(?:blood\s*group|program|semester(?:\s*enrolled)?|valid\s*until|student\s*id(?:\s*number)?|authorized\s*signature)\b/i;
+186: 
+187:     const isValidName = (cleaned) =>
+188:       Boolean(cleaned) &&
+189:       !headerLinePattern.test(cleaned) &&
+190:       !subHeaderNoisePattern.test(cleaned) &&
+191:       !fieldLabelPattern.test(cleaned) &&
+192:       !/\d/.test(cleaned) &&
+193:       (cleaned.match(/[A-Za-z]/g) || []).length >= 3;
+194: 
+195:     const bloodGroupLineIdx = lines.findIndex((line) => /Blood\s*Group/i.test(line));
+196: 
+197:     let lastHeaderIdx = -1;
+198:     const searchLimit = bloodGroupLineIdx !== -1 ? bloodGroupLineIdx : lines.length;
+199:     for (let i = 0; i < searchLimit; i++) {
+200:       if (headerLinePattern.test(lines[i])) {
+201:         lastHeaderIdx = i;
+202:       }
+203:     }
+204: 
+205:     // 1. Prefer the line immediately preceding "Blood Group" (and after header if present)
+206:     if (bloodGroupLineIdx !== -1) {
+207:       const startIdx = lastHeaderIdx !== -1 ? lastHeaderIdx + 1 : Math.max(0, bloodGroupLineIdx - 3);
+208:       for (let i = bloodGroupLineIdx - 1; i >= startIdx; i--) {
+209:         const cleaned = cleanNameCandidate(lines[i]);
+210:         if (isValidName(cleaned)) {
+211:           return cleaned;
+212:         }
+213:       }
+214: 
+215:       // Handle case where OCR merges the name and Blood Group on the same line
+216:       const beforeBloodOnSameLine = lines[bloodGroupLineIdx].split(/Blood\s*Group/i)[0];
+217:       const cleanedSameLine = cleanNameCandidate(beforeBloodOnSameLine);
+218:       if (isValidName(cleanedSameLine)) {
+219:         return cleanedSameLine;
+220:       }
+221:     }
+222: 
+223:     // 2. Directly under "Knowledge for Innovation and Change" / university header when Blood Group is absent
+224:     if (lastHeaderIdx !== -1) {
+225:       for (let i = lastHeaderIdx + 1; i < lines.length; i++) {
+226:         if (fieldLabelPattern.test(lines[i])) break;
+227:         const cleaned = cleanNameCandidate(lines[i]);
+228:         if (isValidName(cleaned)) {
+229:           return cleaned;
+230:         }
+231:       }
+232:     }
+233: 
+234:     // 3. Fallback multiline regex immediately after header or before Blood Group
+235:     const inlineNameRegex =
+236:       /(?:Knowledge\s+for\s+Innovation(?:\s+(?:and|&)\s+Change)?|NORTHERN\s+UNIVERSITY(?:\s+BANGLADESH)?)\s*(?:[\r\n]+\s*(?:STUDENT\s+ID(?:\s+CARD)?|ID\s+CARD))?\s*[\r\n]+\s*([A-Za-z][A-Za-z.\s'-]{2,60}?)\s*(?=[\r\n]+\s*(?:Blood\s*Group|Program|Semester|Valid\s*Until|Student\s*Id)|\s+Blood\s*Group|$)/i;
+237:     const fallbackMatch = rawText.match(inlineNameRegex);
+238:     if (fallbackMatch && fallbackMatch[1]) {
+239:       const cleaned = cleanNameCandidate(fallbackMatch[1]);
+240:       if (isValidName(cleaned)) {
+241:         return cleaned;
+242:       }
+243: =======
+244:     for (let y = startY; y < endY; y += 4) {
+245:       for (let x = startX; x < endX; x += 4) {
+246:         const i = (y * w + x) * 4;
+247:         const r = imgData[i];
+248:         const g = imgData[i + 1];
+249:         const b = imgData[i + 2];
+250:         // Detect light blue / cyan photo studio backdrop:
+251:         if (b > 130 && g > 110 && (b - r) > 35 && (g - r) > 15) {
+252:           found++;
+253:           if (x < minX) minX = x;
+254:           if (x > maxX) maxX = x;
+255:           if (y < minY) minY = y;
+256:           if (y > maxY) maxY = y;
+257:         }
+258:       }
+259:     }
+260: 
+261:     // Target canvas for avatar
+262:     const outCanvas = document.createElement('canvas');
+263:     const outCtx = outCanvas.getContext('2d');
+264:     outCanvas.width = 300;
+265:     outCanvas.height = 300;
+266:     outCtx.fillStyle = '#ffffff';
+267:     outCtx.fillRect(0, 0, 300, 300);
+268: 
+269:     // If blue portrait region detected dynamically:
+270:     if (found > 100 && (maxX - minX) > 40 && (maxY - minY) > 40) {
+271:       const padX = (maxX - minX) * 0.05;
+272:       const padY = (maxY - minY) * 0.05;
+273:       const cropX = Math.max(0, minX - padX);
+274:       const cropY = Math.max(0, minY - padY);
+275:       const cropW = Math.min(w - cropX, (maxX - minX) + padX * 2);
+276:       const cropH = Math.min(h - cropY, (maxY - minY) + padY * 2);
+277:       outCtx.drawImage(imgElement, cropX, cropY, cropW, cropH, 0, 0, 300, 300);
+278:     } else {
+279:       // Fallback adaptive center crop (strictly avoiding top text):
+280:       const sx = w * 0.32;
+281:       const sy = h * 0.22; // starts well below "Knowledge for Innovation"
+282:       const sw = w * 0.36;
+283:       const sh = h * 0.25; // ends well above the name
+284:       outCtx.drawImage(imgElement, sx, sy, sw, sh, 0, 0, 300, 300);
+285: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+286:     }
+287: 
+288:     return outCanvas.toDataURL('image/jpeg', 0.95);
+
+========== .\js\ocr-scanner.js | Line 291 ==========
+288:     return outCanvas.toDataURL('image/jpeg', 0.95);
+289:   }
+290: 
+291: <<<<<<< HEAD
+292:   /**
+293:    * Runs all required regex extractions against raw OCR text.
+294:    * @param {string} rawText
+295:    * @returns {object}
+296:    */
+297:   function parseNubCardText(rawText) {
+298:     const fullName = extractFullName(rawText);
+299: 
+300:     // Student ID: 11 consecutive digits matching NUB format
+301:     const labeledIdMatch = rawText.match(/Student\s*Id(?:\s*Number)?\s*[:\s.-]*(\b\d{11}\b)/i);
+302:     const generalIdMatch = rawText.match(/\b\d{11}\b/);
+303:     const studentId = (labeledIdMatch && labeledIdMatch[1]) || (generalIdMatch && generalIdMatch[0]) || '';
+304: 
+305:     // Blood Group: supports A+, A-, B+, B-, AB+, AB-, O+, O-
+306:     const bloodMatch =
+307:       rawText.match(/Blood\s*Group\s*:\s*((?:AB|A|B|O)\s*[+-])/i) ||
+308:       rawText.match(/Blood\s*Group\s*[:;\s.-]*((?:AB|A|B|O)\s*[+-])/i);
+309:     const bloodGroup = bloodMatch && bloodMatch[1] ? bloodMatch[1].replace(/\s+/g, '').toUpperCase() : '';
+310: 
+311:     // Program / Department: single-line extraction (dynamic, no hardcoded fallback)
+312:     const programMatch =
+313:       rawText.match(/Program\s*:\s*([A-Za-z \t/.&()-]+)/i) ||
+314:       rawText.match(/Program\s*[:;\s.-]*([A-Za-z \t/.&()-]+)/i);
+315:     let program = programMatch && programMatch[1] ? programMatch[1] : '';
+316:     program = program
+317:       .split(/\r?\n/)[0]
+318:       .replace(/\b(?:Authorized\s*Signature|Student\s*Id(?:\s*Number)?|Valid\s*Until|Semester(?:\s*Enrolled)?|Blood\s*Group)\b.*$/i, '')
+319:       .replace(/\s+/g, ' ')
+320:       .trim();
+321: 
+322:     // Semester Enrolled
+323:     const semesterMatch =
+324:       rawText.match(/Semester\s*Enrolled\s*:\s*([A-Za-z]+\s*\d{4})/i) ||
+325:       rawText.match(/Semester\s*(?:Enrolled)?\s*[:;\s.-]*([A-Za-z]+\s*\d{4})/i);
+326:     const semesterEnrolled = semesterMatch && semesterMatch[1]
+327:       ? semesterMatch[1].replace(/\s+/g, ' ').trim()
+328:       : '';
+329: 
+330:     // Valid Until
+331:     const validMatch =
+332:       rawText.match(/Valid\s*Until\s*:\s*([A-Za-z]+\s*\d{4})/i) ||
+333:       rawText.match(/Valid\s*Until\s*[:;\s.-]*([A-Za-z]+\s*\d{4})/i);
+334:     const validUntil = validMatch && validMatch[1]
+335:       ? validMatch[1].replace(/\s+/g, ' ').trim()
+336:       : '';
+337: 
+338:     const sessionParts = [];
+339:     if (semesterEnrolled) sessionParts.push(`Enrolled: ${semesterEnrolled}`);
+340:     if (validUntil) sessionParts.push(`Valid Until: ${validUntil}`);
+341: 
+342:     return {
+343:       fullName,
+344:       studentId,
+345:       bloodGroup,
+346:       semesterEnrolled,
+347:       validUntil,
+348:       session: sessionParts.join(' â€¢ '),
+349:       program,
+350:       email: studentId ? `${studentId}@nub.ac.bd` : ''
+351:     };
+352:   }
+353: =======
+354:   const cropStudentPhoto = extractStudentPhotoSmart;
+355:   const cropStudentPortrait = extractStudentPhotoSmart;
+356: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+357: 
+358:   /**
+359:    * Loads an image file onto an HTML Image element to retrieve natural dimensions.
+
+========== .\js\ocr-scanner.js | Line 430 ==========
+427:   }
+428: 
+429:   /**
+430: <<<<<<< HEAD
+431:    * Returns true if the input element should lock on scan and unlock on clear.
+432:    * @param {string} elementId
+433:    * @param {HTMLElement} el
+434:    * @returns {boolean}
+435:    */
+436:   function isScanLockableField(elementId, el) {
+437:     if (!el) return false;
+438:     if (el.dataset && el.dataset.readonlyOnScan === 'true') return true;
+439:     if (el.dataset && el.dataset.readonlyOnScan === 'false') return false;
+440:     return elementId === 'studentIdInput' || elementId === 'regStudentId';
+441:   }
+442: 
+443:   /**
+444:    * Helper to set an input's value cleanly with autofill visual styling & input event dispatch.
+445:    * @param {string} elementId
+446:    * @param {string} value
+447:    * @param {boolean} [markReadOnly=false]
+448:    */
+449:   function populateInputField(elementId, value, markReadOnly = false) {
+450:     const el = document.getElementById(elementId);
+451:     if (!el) return;
+452: 
+453:     el.value = value || '';
+454: 
+455:     const lockable = isScanLockableField(elementId, el);
+456:     if (markReadOnly && lockable && value) {
+457:       el.readOnly = true;
+458:     } else if (lockable && !value) {
+459:       el.readOnly = false;
+460:       if (typeof el.removeAttribute === 'function') {
+461:         el.removeAttribute('readonly');
+462:       }
+463:     }
+464: 
+465:     if (value) {
+466:       if (el.classList && typeof el.classList.add === 'function') {
+467:         el.classList.add('is-autofilled', 'input-flash');
+468:         setTimeout(() => el.classList.remove('input-flash'), 950);
+469:       }
+470:     } else if (el.classList && typeof el.classList.remove === 'function') {
+471:       el.classList.remove('is-autofilled', 'input-flash');
+472:     }
+473: 
+474:     if (typeof el.dispatchEvent === 'function' && typeof Event === 'function') {
+475:       el.dispatchEvent(new Event('input', { bubbles: true }));
+476:       el.dispatchEvent(new Event('change', { bubbles: true }));
+477:     }
+478:   }
+479: 
+480:   /**
+481:    * Syncs Blood Group pill badge and Enrolled / Valid Until session tags + sessionInput.
+482:    */
+483:   function syncRegistrationBadges() {
+484:     if (typeof document === 'undefined') return;
+485: 
+486:     const bloodVal = (document.getElementById('bloodGroupInput') || document.getElementById('regBloodGroup'))?.value?.trim() || '';
+487:     const enrolledVal = document.getElementById('regSemesterEnrolled')?.value?.trim() || '';
+488:     const validVal = document.getElementById('regValidUntil')?.value?.trim() || '';
+489: 
+490:     const bloodBadge = document.getElementById('bloodGroupBadge');
+491:     if (bloodBadge) {
+492:       if (bloodVal) {
+493:         bloodBadge.textContent = `ðŸ©¸ ${bloodVal.toUpperCase()}`;
+494:         bloodBadge.classList.remove('hidden');
+495:       } else {
+496:         bloodBadge.textContent = '';
+497:         bloodBadge.classList.add('hidden');
+498:       }
+499:     }
+500: 
+501:     const enrolledTag = document.getElementById('sessionEnrolledTag');
+502:     if (enrolledTag) {
+503:       if (enrolledVal) {
+504:         enrolledTag.textContent = `Enrolled: ${enrolledVal}`;
+505:         enrolledTag.classList.remove('hidden');
+506:       } else {
+507:         enrolledTag.textContent = '';
+508:         enrolledTag.classList.add('hidden');
+509:       }
+510:     }
+511: 
+512:     const validTag = document.getElementById('sessionValidUntilTag');
+513:     if (validTag) {
+514:       if (validVal) {
+515:         validTag.textContent = `Valid Until: ${validVal}`;
+516:         validTag.classList.remove('hidden');
+517:       } else {
+518:         validTag.textContent = '';
+519:         validTag.classList.add('hidden');
+520:       }
+521:     }
+522: 
+523:     const sessionEl = document.getElementById('sessionInput');
+524:     if (sessionEl) {
+525:       const parts = [];
+526:       if (enrolledVal) parts.push(`Enrolled: ${enrolledVal}`);
+527:       if (validVal) parts.push(`Valid Until: ${validVal}`);
+528:       sessionEl.value = parts.join(' â€¢ ');
+529:       sessionEl.classList.toggle('is-autofilled', parts.length > 0);
+530:     }
+531:   }
+532: 
+533:   /**
+534:    * Returns the avatar preview <img> element if present.
+535:    * @returns {HTMLImageElement|null}
+536:    */
+537:   function getAvatarPreviewElement() {
+538:     if (typeof document === 'undefined') return null;
+539:     return document.getElementById('userAvatarPreview') || document.getElementById('regAvatarPreview');
+540:   }
+541: 
+542:   /**
+543:    * Clears all OCR-populated registration inputs and resets avatar preview.
+544:    */
+545:   function clearOcrFormFields() {
+546:     lastScannedData = null;
+547:     if (typeof document === 'undefined') return;
+548: 
+549:     const fieldIds = [
+550:       'studentNameInput',
+551:       'regFullName',
+552: =======
+553:    * Resets and clears all registration form inputs and locks verified state.
+554:    */
+555:   function resetAndClearFormInputs() {
+556:     const fields = [
+557: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+558:       'regName',
+559:       'studentIdInput',
+560:       'regStudentId',
+
+========== .\js\ocr-scanner.js | Line 561 ==========
+558:       'regName',
+559:       'studentIdInput',
+560:       'regStudentId',
+561: <<<<<<< HEAD
+562:       'programInput',
+563:       'regProgram',
+564: =======
+565: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+566:       'regDepartment',
+567:       'bloodGroupInput',
+568:       'regBloodGroup',
+
+========== .\js\ocr-scanner.js | Line 577 ==========
+574: 
+575:     fields.forEach((id) => {
+576:       const el = document.getElementById(id);
+577: <<<<<<< HEAD
+578:       if (!el) return;
+579:       el.value = '';
+580:       if (isScanLockableField(id, el)) {
+581:         el.readOnly = false;
+582:         if (typeof el.removeAttribute === 'function') {
+583:           el.removeAttribute('readonly');
+584:         }
+585:       }
+586:       if (el.classList && typeof el.classList.remove === 'function') {
+587:         el.classList.remove('is-autofilled', 'input-flash');
+588:       }
+589:       if (typeof el.dispatchEvent === 'function' && typeof Event === 'function') {
+590:         el.dispatchEvent(new Event('input', { bubbles: true }));
+591:       }
+592:     });
+593: 
+594:     const avatarPreview = getAvatarPreviewElement();
+595:     if (avatarPreview && defaultAvatarSrc) {
+596:       avatarPreview.src = defaultAvatarSrc;
+597:     }
+598: 
+599:     const lockTag = document.getElementById('studentIdLockTag');
+600:     if (lockTag) {
+601:       lockTag.textContent = defaultStudentIdLockText || DEFAULT_STUDENT_ID_LOCK_TEXT;
+602:     }
+603: 
+604:     const autoFillBadge = document.getElementById('autoFillStatusBadge');
+605:     if (autoFillBadge) {
+606:       autoFillBadge.innerHTML =
+607:         '<i class="fa-solid fa-sparkles text-[10px]"></i><span>Auto-Fill Ready</span>';
+608: =======
+609:       if (el) {
+610:         el.value = '';
+611:         if (id === 'regEmail') {
+612:           el.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
+613:         }
+614:         el.readOnly = (id === 'regStudentId');
+615:         el.classList.remove('is-autofilled');
+616:         el.dispatchEvent(new Event('input', { bubbles: true }));
+617:         el.dispatchEvent(new Event('change', { bubbles: true }));
+618:       }
+619:     });
+620: 
+621:     window.currentRegistrationData = null;
+622:     window.isFrontCardVerified = false;
+623:     window.extractedAvatarDataUrl = null;
+624:     window.uploadedIdFront = null;
+625: 
+626:     const ocrBadge = document.getElementById('ocrExtractedBadge');
+627:     if (ocrBadge) ocrBadge.classList.add('hidden');
+628:   }
+629: 
+630:   /**
+631:    * Clears the file input, dropzone preview, and avatar preview elements.
+632:    */
+633:   function clearFileInputAndAvatarPreview() {
+634:     const frontInput = document.getElementById('idCardFrontInput');
+635:     if (frontInput) frontInput.value = '';
+636: 
+637:     const frontPreviewContainer = document.getElementById('frontPreviewContainer');
+638:     const frontDropzonePrompt = document.getElementById('frontDropzonePrompt');
+639:     const frontCardImgPreview = document.getElementById('frontCardImgPreview');
+640: 
+641:     if (frontCardImgPreview) frontCardImgPreview.src = '';
+642:     if (frontPreviewContainer) frontPreviewContainer.classList.add('hidden');
+643:     if (frontDropzonePrompt) frontDropzonePrompt.classList.remove('hidden');
+644: 
+645:     const regAvatarPreview = document.getElementById('regAvatarPreview');
+646:     const regAvatarBadge = document.getElementById('regAvatarBadge') || document.getElementById('regAvatarCheckBadge');
+647: 
+648:     if (regAvatarPreview) {
+649:       regAvatarPreview.src = (typeof global.getStudentAvatarFallback === 'function')
+650:         ? global.getStudentAvatarFallback('Student')
+651:         : 'assets/default-avatar.png';
+652:     }
+653:     if (regAvatarBadge) {
+654:       regAvatarBadge.classList.add('hidden');
+655: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+656:     }
+657: 
+658:     syncRegistrationBadges();
+
+========== .\js\ocr-scanner.js | Line 666 ==========
+663:    * @param {boolean} isScanning
+664:    * @param {string} [statusText='Validating Northern University Bangladesh ID Card...']
+665:    */
+666: <<<<<<< HEAD
+667:   function notifyUser(message, type, title) {
+668:     if (typeof global.showToast === 'function') {
+669:       global.showToast({
+670:         title: title || (type === 'error' ? 'ID Verification Failed' : 'ID Scan Complete'),
+671:         message,
+672:         type
+673:       });
+674:     } else {
+675:       global.alert(message);
+676:     }
+677: 
+678:     if (typeof global.showAuthAlert === 'function' && (type === 'error' || type === 'success')) {
+679:       global.showAuthAlert(message, type === 'success' ? 'success' : 'error');
+680:     }
+681:   }
+682: 
+683:   /**
+684:    * Updates OCR progress UI elements in Step 1.
+685:    * @param {boolean} isVisible
+686:    * @param {number} [percent=0]
+687:    * @param {string} [statusText='']
+688:    */
+689:   function updateProgressUI(isVisible, percent = 0, statusText = '') {
+690:     if (typeof document === 'undefined') return;
+691: 
+692:     const indicator = document.getElementById('ocrLoadingIndicator');
+693:     const bar = document.getElementById('ocrProgressBar');
+694:     const textEl = document.getElementById('ocrLoadingStatusText');
+695: =======
+696:   function showScanningStatus(isScanning, statusText = 'Validating Northern University Bangladesh ID Card...') {
+697:     const indicator = document.getElementById('ocrScanningIndicator');
+698:     const textEl = document.getElementById('ocrScanningStatusText');
+699: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+700: 
+701:     if (indicator) {
+702:       indicator.classList.toggle('hidden', !isScanning);
+
+========== .\js\ocr-scanner.js | Line 727 ==========
+724:   }
+725: 
+726:   /**
+727: <<<<<<< HEAD
+728:    * Returns all matching ID card file input elements in the DOM.
+729:    * @returns {HTMLInputElement[]}
+730:    */
+731:   function getIdCardFileInputs() {
+732:     if (typeof document === 'undefined') return [];
+733:     return ['idCardFrontInput', 'idCardFileInput']
+734:       .map((id) => document.getElementById(id))
+735:       .filter(Boolean);
+736:   }
+737: 
+738:   /**
+739:    * Resets the uploaded ID card preview strip and file input(s).
+740:    */
+741:   function resetUploadedCardPreview() {
+742:     const previewContainer = document.getElementById('idCardPreviewContainer');
+743:     const previewImg = document.getElementById('idCardPreviewImg');
+744:     const fileNameEl = document.getElementById('idCardFileName');
+745: 
+746:     getIdCardFileInputs().forEach((input) => {
+747:       input.value = '';
+748:     });
+749:     if (previewImg) previewImg.src = '';
+750:     if (fileNameEl) fileNameEl.textContent = '';
+751:     if (previewContainer) previewContainer.classList.add('hidden');
+752:   }
+753: 
+754:   /**
+755:    * Processes an uploaded NUB ID card image File/Blob end-to-end:
+756:    * loads canvas -> runs real Tesseract OCR -> validates NUB markers -> extracts fields -> crops avatar -> autofills & dispatches event.
+757:    * @param {File|Blob|Event} fileOrEvent
+758:    * @returns {Promise<object|null>}
+759:    */
+760:   async function scanIdCardFile(fileOrEvent) {
+761:     const file =
+762:       fileOrEvent && fileOrEvent.target && fileOrEvent.target.files
+763:         ? fileOrEvent.target.files[0]
+764:         : fileOrEvent;
+765:     if (!file) return null;
+766: 
+767:     if (file.type && !file.type.startsWith('image/')) {
+768:       notifyUser('Please select a valid image file (JPG, PNG, or WebP).', 'error', 'Unsupported File');
+769: =======
+770:    * Cleans an extracted name candidate string: strips noise, numbers, colons.
+771:    * @param {string} raw
+772:    * @returns {string}
+773:    */
+774:   function cleanNameCandidate(raw) {
+775:     if (!raw) return '';
+776:     return raw
+777:       .replace(/^(?:Name|Student\s*Name)\s*[:\-]\s*/i, '')
+778:       .replace(/[^A-Za-z.\s'-]/g, ' ')
+779:       .replace(/\s+/g, ' ')
+780:       .trim();
+781:   }
+782: 
+783:   /**
+784:    * Dynamically extracts the Full Name line for any student.
+785:    * Finds the line directly above "Blood Group" or immediately below the university header lines.
+786:    * @param {string} text
+787:    * @returns {string}
+788:    */
+789:   function extractFullName(text) {
+790:     if (!text || typeof text !== 'string') return 'Student';
+791: 
+792:     const lines = text
+793:       .split(/\r?\n/)
+794:       .map((l) => l.trim())
+795:       .filter(Boolean);
+796: 
+797:     const bloodIdx = lines.findIndex((l) => /Blood\s*Group/i.test(l));
+798:     const headerPatterns = /NORTHERN\s+UNIVERSITY|Knowledge\s+for\s+Innovation/i;
+799:     const systemNoise = /^(?:student\s*id(?:\s*card|\s*number)?|id\s*card|identity\s*card|nub|bangladesh|change|knowledge|innovation|program|valid|until|authorized|signature|semester|enrolled)$/i;
+800: 
+801:     // 1. Line appearing directly before "Blood Group"
+802:     if (bloodIdx > 0) {
+803:       for (let i = bloodIdx - 1; i >= 0; i--) {
+804:         const line = lines[i];
+805:         if (headerPatterns.test(line)) break;
+806:         const cleaned = cleanNameCandidate(line);
+807:         if (!cleaned || systemNoise.test(cleaned)) continue;
+808:         if ((cleaned.match(/[A-Za-z]/g) || []).length >= 3) {
+809:           return cleaned;
+810:         }
+811:       }
+812: 
+813:       // Check if on same line before "Blood Group"
+814:       const beforeBlood = lines[bloodIdx].split(/Blood\s*Group/i)[0];
+815:       const cleanedSameLine = cleanNameCandidate(beforeBlood);
+816:       if (
+817:         cleanedSameLine &&
+818:         !systemNoise.test(cleanedSameLine) &&
+819:         (cleanedSameLine.match(/[A-Za-z]/g) || []).length >= 3
+820:       ) {
+821:         return cleanedSameLine;
+822:       }
+823:     }
+824: 
+825:     // 2. Line right under university header
+826:     let headerIdx = -1;
+827:     for (let i = 0; i < lines.length; i++) {
+828:       if (headerPatterns.test(lines[i])) {
+829:         headerIdx = i;
+830:       }
+831:     }
+832: 
+833:     if (headerIdx !== -1) {
+834:       for (let i = headerIdx + 1; i < lines.length && i <= headerIdx + 5; i++) {
+835:         const line = lines[i];
+836:         if (/Blood\s*Group|Student\s*Id\s*Number|Program\s*[:\-]|Semester/i.test(line)) break;
+837:         const cleaned = cleanNameCandidate(line);
+838:         if (!cleaned || systemNoise.test(cleaned)) continue;
+839:         if ((cleaned.match(/[A-Za-z]/g) || []).length >= 3) {
+840:           return cleaned;
+841:         }
+842:       }
+843:     }
+844: 
+845:     // Fallback: look for 2-4 alphabetic words
+846:     for (const line of lines) {
+847:       if (/Blood|Program|Semester|Valid|Authorized|Signature|Knowledge|Innovation|Change|Northern|University|Bangladesh|\b\d{11}\b/i.test(line)) continue;
+848:       const cleaned = cleanNameCandidate(line);
+849:       if (!cleaned || systemNoise.test(cleaned)) continue;
+850:       const words = cleaned.split(' ').filter((w) => w.length >= 2);
+851:       if (words.length >= 2 && words.length <= 5) {
+852:         return cleaned;
+853:       }
+854:     }
+855: 
+856:     return 'Student';
+857:   }
+858: 
+859:   /**
+860:    * Simplified OCR & Validation Workflow:
+861:    * 1. Reads and displays image in #frontCardImgPreview (unhide #frontPreviewContainer, hide #frontDropzonePrompt).
+862:    * 2. Runs Tesseract.recognize(file, 'eng').
+863:    * 3. Normalizes text: const raw = result.data.text.toUpperCase();
+864:    * 4. Validates NUB markers: (raw.includes("NORTHERN") || raw.includes("UNIVERSITY") || raw.includes("BANGLADESH")) && /\b\d{11}\b/.test(raw)
+865:    * 5. If valid:
+866:    *    - Auto-populates: Student ID, Blood Group, Full Name, Program, Semester, Valid Until, Email.
+867:    *    - Executes cropStudentPortrait(imageElement) and updates #regAvatarPreview.src, shows #regAvatarBadge.
+868:    *    - Sets window.currentRegistrationData.avatarUrl to this cropped base64 string.
+869:    * 6. If invalid:
+870:    *    - Shows toast: "âŒ Invalid ID Card! Upload an authentic Northern University Bangladesh front-side ID card."
+871:    *    - Resets inputs.
+872:    * @param {File} frontFile
+873:    * @returns {Promise<object|null>}
+874:    */
+875:   async function scanIdCardFile(frontFile) {
+876:     if (!frontFile) return null;
+877: 
+878:     if (isScanningActive) {
+879:       console.warn('OCR scanning already in progress, skipping duplicate call.');
+880: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+881:       return null;
+882:     }
+883:     isScanningActive = true;
+
+========== .\js\ocr-scanner.js | Line 888 ==========
+885:     // Reset previous inputs
+886:     resetAndClearFormInputs();
+887: 
+888: <<<<<<< HEAD
+889:     updateProgressUI(true, 12, 'Analyzing card text with Tesseract.js...');
+890:     updateScanStatusLine(
+891:       '<i class="fa-solid fa-spinner fa-spin text-blue-600 text-xs shrink-0 mt-0.5"></i><span>Analyzing card text with Tesseract.js...</span>',
+892:       'default'
+893:     );
+894: =======
+895:     // 1. Read and display image in #frontCardImgPreview (unhide #frontPreviewContainer, hide #frontDropzonePrompt)
+896:     const frontPreviewContainer = document.getElementById('frontPreviewContainer');
+897:     const frontDropzonePrompt = document.getElementById('frontDropzonePrompt');
+898:     const frontCardImgPreview = document.getElementById('frontCardImgPreview');
+899: 
+900:     const localDataUrl = URL.createObjectURL(frontFile);
+901:     if (frontCardImgPreview) frontCardImgPreview.src = localDataUrl;
+902:     if (frontPreviewContainer) frontPreviewContainer.classList.remove('hidden');
+903:     if (frontDropzonePrompt) frontDropzonePrompt.classList.add('hidden');
+904: 
+905:     showScanningStatus(true, 'Scanning NUB Student ID Card...');
+906: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+907: 
+908:     try {
+909:       const [Tesseract, img] = await Promise.all([
+
+========== .\js\ocr-scanner.js | Line 914 ==========
+911:         loadImageElement(frontFile)
+912:       ]);
+913: 
+914: <<<<<<< HEAD
+915:       // Show uploaded ID card thumbnail preview
+916:       const previewContainer = document.getElementById('idCardPreviewContainer');
+917:       const previewImg = document.getElementById('idCardPreviewImg');
+918:       const fileNameEl = document.getElementById('idCardFileName');
+919:       if (previewImg) previewImg.src = dataUrl;
+920:       if (fileNameEl) fileNameEl.textContent = file.name || 'id-card.png';
+921:       if (previewContainer) previewContainer.classList.remove('hidden');
+922: 
+923:       updateProgressUI(true, 22, 'Analyzing card text with Tesseract.js...');
+924:       const Tesseract = await ensureTesseractLoaded();
+925:       if (scanToken !== activeScanToken) return null;
+926: 
+927:       const result = await Tesseract.recognize(ocrCanvas, 'eng', {
+928:         logger: (info) => {
+929:           if (scanToken !== activeScanToken) return;
+930:           if (info && typeof info.progress === 'number') {
+931:             const pct = 25 + info.progress * 65;
+932:             const statusMsg =
+933:               info.status === 'recognizing text'
+934:                 ? `Analyzing card text with Tesseract.js... (${Math.round(info.progress * 100)}%)`
+935:                 : 'Analyzing card text with Tesseract.js...';
+936:             updateProgressUI(true, pct, statusMsg);
+937:           }
+938:         }
+939:       });
+940: =======
+941:       if (!Tesseract || typeof Tesseract.recognize !== 'function') {
+942:         throw new Error('Tesseract OCR engine unavailable');
+943:       }
+944: 
+945:       // Pre-process canvas for higher OCR clarity
+946:       const canvas = preprocessImageCanvas(img);
+947: 
+948:       // Run Tesseract.recognize
+949:       const result = await Tesseract.recognize(canvas, 'eng');
+950:       const raw = (result && result.data && result.data.text ? result.data.text : '').toUpperCase();
+951: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+952: 
+953:       // Check if user accidentally uploaded Back Side
+954:       const isBackSide =
+
+========== .\js\ocr-scanner.js | Line 962 ==========
+959:         raw.includes('+88017555') ||
+960:         raw.includes('01755514650');
+961: 
+962: <<<<<<< HEAD
+963:       const text = (result && result.data && result.data.text) || '';
+964:       const validation = validateNubCardText(text);
+965: 
+966:       // 1. Strict Northern University Bangladesh Validation Gate
+967:       if (!validation.isValid) {
+968:         clearOcrFormFields();
+969:         resetUploadedCardPreview();
+970:         updateScanStatusLine(
+971:           `<i class="fa-solid fa-circle-xmark text-rose-600 text-xs shrink-0 mt-0.5"></i><span>${INVALID_CARD_MESSAGE}</span>`,
+972:           'error'
+973:         );
+974:         notifyUser(INVALID_CARD_MESSAGE, 'error', 'Invalid ID Card');
+975: =======
+976:       if (isBackSide) {
+977:         showScanningStatus(false);
+978:         clearFileInputAndAvatarPreview();
+979:         resetAndClearFormInputs();
+980:         showAlertOrToast(BACK_SIDE_REJECT_ALERT, 'error');
+981: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+982:         return null;
+983:       }
+984: 
+
+========== .\js\ocr-scanner.js | Line 991 ==========
+988:         (raw.includes('NORTHERN') || raw.includes('UNIVERSITY') || raw.includes('BANGLADESH')) &&
+989:         /\b\d{11}\b/.test(raw);
+990: 
+991: <<<<<<< HEAD
+992:       // 2. Dynamic Regex Extraction from Real Card Text
+993:       const parsed = parseNubCardText(text);
+994: 
+995:       // 3. Canvas Top-Right Portrait Cropping -> set as userAvatarPreview
+996:       const avatarDataUrl = cropAvatarFromCanvas(sourceCanvas);
+997:       const avatarPreview = getAvatarPreviewElement();
+998:       if (avatarPreview && avatarDataUrl) {
+999:         avatarPreview.src = avatarDataUrl;
+1000:       }
+1001: 
+1002:       // 4. Populate UI Dynamically ONLY with extracted values
+1003:       populateInputField('studentNameInput', parsed.fullName);
+1004:       populateInputField('regFullName', parsed.fullName);
+1005:       populateInputField('regName', parsed.fullName);
+1006:       populateInputField('studentIdInput', parsed.studentId, true);
+1007:       populateInputField('regStudentId', parsed.studentId, true);
+1008:       populateInputField('programInput', parsed.program);
+1009:       populateInputField('regProgram', parsed.program);
+1010:       populateInputField('regDepartment', parsed.program);
+1011:       populateInputField('bloodGroupInput', parsed.bloodGroup);
+1012:       populateInputField('regBloodGroup', parsed.bloodGroup);
+1013:       populateInputField('regSemesterEnrolled', parsed.semesterEnrolled);
+1014:       populateInputField('regValidUntil', parsed.validUntil);
+1015:       populateInputField('sessionInput', parsed.session);
+1016:       populateInputField('regEmail', parsed.studentId ? `${parsed.studentId}@nub.ac.bd` : '');
+1017: 
+1018:       const lockTag = document.getElementById('studentIdLockTag');
+1019:       if (lockTag) {
+1020:         const currentTagText = lockTag.textContent ? lockTag.textContent.trim() : '';
+1021:         if (currentTagText && currentTagText !== 'ðŸ”’ Locked via ID Scan') {
+1022:           defaultStudentIdLockText = currentTagText;
+1023:         }
+1024:         lockTag.textContent = parsed.studentId
+1025:           ? 'ðŸ”’ Locked via ID Scan'
+1026:           : defaultStudentIdLockText || DEFAULT_STUDENT_ID_LOCK_TEXT;
+1027:       }
+1028: 
+1029:       syncRegistrationBadges();
+1030: 
+1031:       const autoFillBadge = document.getElementById('autoFillStatusBadge');
+1032:       if (autoFillBadge) {
+1033:         autoFillBadge.innerHTML =
+1034:           '<i class="fa-solid fa-circle-check text-[10px] text-emerald-600"></i><span>NUB ID Verified</span>';
+1035: =======
+1036:       if (!isNUB) {
+1037:         showScanningStatus(false);
+1038:         clearFileInputAndAvatarPreview();
+1039:         resetAndClearFormInputs();
+1040:         showAlertOrToast(INVALID_ID_CARD_ALERT, 'error');
+1041:         return null;
+1042:       }
+1043: 
+1044:       // Auto-populate fields:
+1045:       // Student ID: raw.match(/\b\d{11}\b/)[0]
+1046:       const studentIdMatch = raw.match(/\b\d{11}\b/);
+1047:       const studentId = studentIdMatch ? studentIdMatch[0] : '';
+1048: 
+1049:       // Blood Group: raw.match(/Blood\s*Group\s*[:\-\s]*([A-B|AB|O][+\-])/i)?.[1]?.trim() || "A+"
+1050:       const bloodMatch =
+1051:         raw.match(/Blood\s*Group\s*[:\-\s]*((?:AB|[ABO])[+\-])/i) ||
+1052:         raw.match(/Blood\s*Group\s*[:\-\s]*([A-B|AB|O][+\-])/i);
+1053:       const bloodGroup = bloodMatch && bloodMatch[1] ? bloodMatch[1].trim().toUpperCase() : 'A+';
+1054: 
+1055:       // Full Name: extract line before "Blood Group" or after header
+1056:       const fullName = extractFullName(raw);
+1057: 
+1058:       // Program: raw.match(/Program\s*[:\-\s]*([A-Za-z]+)/i)?.[1]?.trim() || "ECSE"
+1059:       const programMatch = raw.match(/Program\s*[:\-\s]*([A-Za-z]+)/i);
+1060:       const program = programMatch && programMatch[1] ? programMatch[1].trim() : 'ECSE';
+1061: 
+1062:       // Semester: raw.match(/Semester(?:\s*Enrolled)?\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i)?.[1]?.trim() || "Summer 2024"
+1063:       const semesterMatch = raw.match(/Semester(?:\s*Enrolled)?\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i);
+1064:       const semester = semesterMatch && semesterMatch[1] ? semesterMatch[1].trim() : 'Summer 2024';
+1065: 
+1066:       // Valid Until: raw.match(/Valid\s*Until\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i)?.[1]?.trim() || "Spring 2028"
+1067:       const validUntilMatch = raw.match(/Valid\s*Until\s*[:\-\s]*([A-Za-z]+\s*\d{4})/i);
+1068:       const validUntil = validUntilMatch && validUntilMatch[1] ? validUntilMatch[1].trim() : 'Spring 2028';
+1069: 
+1070:       // Do NOT auto-fill email with studentId@nub.ac.bd; keep user-entered email or empty
+1071:       const regEmail = document.getElementById('regEmail');
+1072:       const email = regEmail && regEmail.value.trim() ? regEmail.value.trim() : '';
+1073:       if (regEmail && !regEmail.value) {
+1074:         regEmail.placeholder = 'e.g. yourname@nub.ac.bd or gmail.com';
+1075:       }
+1076: 
+1077:       // Dynamic Headshot Auto-Detection (smart cyan/blue color bounding with adaptive fallback)
+1078:       const realAvatar = extractStudentPhotoSmart(img);
+1079: 
+1080:       const regAvatarPreview = document.getElementById('regAvatarPreview');
+1081:       const regAvatarBadge = document.getElementById('regAvatarBadge') || document.getElementById('regAvatarCheckBadge');
+1082: 
+1083:       if (regAvatarPreview) {
+1084:         regAvatarPreview.src = realAvatar;
+1085:       }
+1086:       if (regAvatarBadge) {
+1087:         regAvatarBadge.classList.remove('hidden');
+1088:       }
+1089: 
+1090:       // Auto-populate form input elements
+1091:       const regName = document.getElementById('regName');
+1092:       const regStudentId = document.getElementById('regStudentId');
+1093:       const regDepartment = document.getElementById('regDepartment');
+1094:       const regBloodGroup = document.getElementById('regBloodGroup');
+1095:       const regSemesterEnrolled = document.getElementById('regSemesterEnrolled');
+1096:       const regValidUntil = document.getElementById('regValidUntil');
+1097:       const ocrBadge = document.getElementById('ocrExtractedBadge');
+1098: 
+1099:       if (regName) regName.value = fullName;
+1100:       if (regStudentId) {
+1101:         regStudentId.value = studentId;
+1102:         regStudentId.readOnly = true;
+1103: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1104:       }
+1105:       if (regDepartment) regDepartment.value = program;
+1106:       if (regBloodGroup) regBloodGroup.value = bloodGroup;
+
+========== .\js\ocr-scanner.js | Line 1119 ==========
+1116:       window.extractedAvatarDataUrl = realAvatar;
+1117:       window.uploadedIdFront = realAvatar;
+1118: 
+1119: <<<<<<< HEAD
+1120:       // 5. Decoupled Custom Event Broadcast
+1121:       const extractedData = {
+1122:         fullName: parsed.fullName,
+1123:         studentId: parsed.studentId,
+1124:         bloodGroup: parsed.bloodGroup,
+1125:         semesterEnrolled: parsed.semesterEnrolled,
+1126:         validUntil: parsed.validUntil,
+1127:         session: parsed.session,
+1128:         program: parsed.program,
+1129:         email: parsed.studentId ? `${parsed.studentId}@nub.ac.bd` : '',
+1130:         avatarDataUrl,
+1131:         matchedKeywords: validation.matchedKeywords,
+1132:         rawText: text
+1133:       };
+1134: 
+1135:       lastScannedData = extractedData;
+1136:       global.dispatchEvent(new CustomEvent('idCardScanned', { detail: extractedData }));
+1137:       return extractedData;
+1138:     } catch (err) {
+1139:       if (scanToken !== activeScanToken) return null;
+1140:       console.error('NUB ID Card OCR scan failed:', err);
+1141:       clearOcrFormFields();
+1142:       resetUploadedCardPreview();
+1143:       updateScanStatusLine(
+1144:         '<i class="fa-solid fa-triangle-exclamation text-rose-600 text-xs shrink-0 mt-0.5"></i><span>Could not complete OCR scan. Please try a clearer image of your NUB ID card.</span>',
+1145:         'error'
+1146:       );
+1147:       notifyUser(
+1148:         'Failed to scan ID card image. Please check your connection or upload a clearer photo.',
+1149:         'error',
+1150:         'OCR Scan Error'
+1151:       );
+1152: =======
+1153:       // Set window.currentRegistrationData.avatarUrl to this cropped base64 string so Supabase user profile saves this exact photo
+1154:       window.currentRegistrationData = {
+1155:         fullName: fullName,
+1156:         studentId: studentId,
+1157:         department: program,
+1158:         bloodGroup: bloodGroup,
+1159:         semesterEnrolled: semester,
+1160:         validUntil: validUntil,
+1161:         email: email,
+1162:         avatarUrl: realAvatar,
+1163:         avatar_url: realAvatar,
+1164:         rawText: raw
+1165:       };
+1166: 
+1167:       global.dispatchEvent(
+1168:         new CustomEvent('idCardScanned', { detail: window.currentRegistrationData })
+1169:       );
+1170: 
+1171:       showAlertOrToast(`Authentic NUB ID verified: ${fullName} (${studentId})`, 'success');
+1172: 
+1173:       return window.currentRegistrationData;
+1174:     } catch (err) {
+1175:       console.error('OCR recognition error:', err);
+1176:       showScanningStatus(false);
+1177:       clearFileInputAndAvatarPreview();
+1178:       resetAndClearFormInputs();
+1179:       showAlertOrToast(INVALID_ID_CARD_ALERT, 'error');
+1180: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1181:       return null;
+1182:     } finally {
+1183:       isScanningActive = false;
+
+========== .\js\ocr-scanner.js | Line 1195 ==========
+1192:   function initOcrScanner() {
+1193:     if (typeof document === 'undefined') return;
+1194: 
+1195: <<<<<<< HEAD
+1196:     const avatarPreview = getAvatarPreviewElement();
+1197:     if (avatarPreview && !defaultAvatarSrc) {
+1198:       defaultAvatarSrc = avatarPreview.getAttribute('src') || '';
+1199:     }
+1200: 
+1201:     const lockTag = document.getElementById('studentIdLockTag');
+1202:     if (lockTag && lockTag.textContent) {
+1203:       const initialLockText = lockTag.textContent.trim();
+1204:       if (initialLockText && initialLockText !== 'ðŸ”’ Locked via ID Scan') {
+1205:         defaultStudentIdLockText = initialLockText;
+1206:       }
+1207:     }
+1208: 
+1209:     const avatarInput = document.getElementById('regAvatarInput');
+1210:     if (avatarInput && !avatarInput.dataset.ocrBound) {
+1211:       avatarInput.dataset.ocrBound = 'true';
+1212:       avatarInput.addEventListener('change', (e) => {
+1213:         const file = e.target.files && e.target.files[0];
+1214:         if (!file || !file.type || !file.type.startsWith('image/')) return;
+1215:         const reader = new FileReader();
+1216:         reader.onload = (evt) => {
+1217:           const targetPreview = getAvatarPreviewElement();
+1218:           if (targetPreview && evt.target?.result) {
+1219:             targetPreview.src = evt.target.result;
+1220:           }
+1221:         };
+1222:         reader.readAsDataURL(file);
+1223:       });
+1224:     }
+1225: 
+1226:     ['bloodGroupInput', 'regBloodGroup', 'regSemesterEnrolled', 'regValidUntil'].forEach((id) => {
+1227:       const el = document.getElementById(id);
+1228:       if (el && !el.dataset.syncBound) {
+1229:         el.dataset.syncBound = 'true';
+1230:         el.addEventListener('input', syncRegistrationBadges);
+1231:       }
+1232:     });
+1233: 
+1234:     const fileInputs = getIdCardFileInputs();
+1235:     const primaryFileInput = fileInputs[0] || null;
+1236:     const scanBtn = document.getElementById('scanIdCardBtn');
+1237:     const dropzone = document.getElementById('idCardDropzone');
+1238:     const removeBtn = document.getElementById('removeIdCardBtn');
+1239: 
+1240:     if (scanBtn && primaryFileInput && !scanBtn.dataset.ocrBound) {
+1241:       scanBtn.dataset.ocrBound = 'true';
+1242:       scanBtn.addEventListener('click', (e) => {
+1243:         e.stopPropagation();
+1244:         primaryFileInput.click();
+1245:       });
+1246:     }
+1247: 
+1248:     fileInputs.forEach((input) => {
+1249:       if (!input.dataset.ocrBound) {
+1250:         input.dataset.ocrBound = 'true';
+1251:         input.addEventListener('change', (e) => {
+1252:           const file = e.target.files && e.target.files[0];
+1253:           if (file) {
+1254:             scanIdCardFile(file);
+1255:           }
+1256:         });
+1257:       }
+1258:     });
+1259: 
+1260:     if (dropzone && primaryFileInput && !dropzone.dataset.ocrBound) {
+1261:       dropzone.dataset.ocrBound = 'true';
+1262: 
+1263:       dropzone.addEventListener('click', (e) => {
+1264:         if (e.target.closest('#scanIdCardBtn')) return;
+1265:         primaryFileInput.click();
+1266:       });
+1267: 
+1268:       ['dragenter', 'dragover'].forEach((evtName) => {
+1269:         dropzone.addEventListener(evtName, (e) => {
+1270: =======
+1271:     const frontInput = document.getElementById('idCardFrontInput');
+1272:     const frontDropzone = document.getElementById('idCardFrontDropzone');
+1273: 
+1274:     if (frontInput && !frontInput.dataset.strictOcrBound) {
+1275:       frontInput.dataset.strictOcrBound = 'true';
+1276:       frontInput.addEventListener('change', (e) => {
+1277:         const file = e.target.files && e.target.files[0];
+1278:         if (file) {
+1279:           scanIdCardFile(file);
+1280:         }
+1281:       });
+1282:     }
+1283: 
+1284:     if (frontDropzone && !frontDropzone.dataset.strictOcrBound) {
+1285:       frontDropzone.dataset.strictOcrBound = 'true';
+1286: 
+1287:       ['dragenter', 'dragover'].forEach((evt) => {
+1288:         frontDropzone.addEventListener(evt, (e) => {
+1289: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1290:           e.preventDefault();
+1291:           e.stopPropagation();
+1292:           frontDropzone.classList.add('border-indigo-500', 'bg-indigo-50/70');
+
+========== .\js\ocr-scanner.js | Line 1331 ==========
+1328:   }
+1329: 
+1330:   const api = {
+1331: <<<<<<< HEAD
+1332:     NUB_VALIDATION_KEYWORDS,
+1333:     INVALID_CARD_MESSAGE,
+1334:     validateNubCardText,
+1335:     extractFullName,
+1336:     parseNubCardText,
+1337:     cropAvatarFromCanvas,
+1338:     clearOcrFormFields,
+1339:     resetUploadedCardPreview,
+1340:     syncRegistrationBadges,
+1341:     getLastScannedData: () => lastScannedData,
+1342:     scanIdCardFile,
+1343:     handleIdCardUpload,
+1344: =======
+1345:     extractStudentPhotoSmart,
+1346:     cropStudentPhoto,
+1347:     cropStudentPortrait,
+1348:     scanIdCardFile,
+1349:     extractFullName,
+1350:     resetAndClearFormInputs,
+1351:     clearFileInputAndAvatarPreview,
+1352: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1353:     initOcrScanner
+1354:   };
+1355: 
+
+========== .\js\app.js | Line 407 ==========
+404:   }
+405: }
+406: 
+407: <<<<<<< HEAD
+408: function getUserVerificationMetadata(user) {
+409:   if (!user) return {};
+410:   const meta = user.user_metadata || {};
+411:   return {
+412:     full_name: meta.full_name || user.name || '',
+413:     student_id: meta.student_id || user.studentId || '',
+414:     department: meta.department || user.department || '',
+415:     blood_group: meta.blood_group || user.bloodGroup || '',
+416:     semester_enrolled: meta.semester_enrolled || user.semesterEnrolled || '',
+417:     valid_until: meta.valid_until || user.validUntil || ''
+418:   };
+419: =======
+420: function getStudentInitials(name) {
+421:   if (!name || typeof name !== 'string') return 'NUB';
+422:   const parts = name.trim().split(/\s+/).filter(Boolean);
+423:   if (parts.length === 0) return 'NB';
+424:   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+425:   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+426: }
+427: 
+428: function getStudentAvatarFallback(name) {
+429:   const initials = getStudentInitials(name);
+430:   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dy=".3em" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="bold" font-size="36">${initials}</text></svg>`;
+431:   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+432: }
+433: 
+434: function safeAvatarUrl(src, defaultName = 'Student') {
+435:   if (!src) return getStudentAvatarFallback(defaultName);
+436:   if (typeof src === 'string' && src.startsWith('data:')) return src;
+437:   try {
+438:     return encodeURI(src);
+439:   } catch (e) {
+440:     return src;
+441:   }
+442: }
+443: 
+444: if (typeof window !== 'undefined') {
+445:   window.getStudentInitials = getStudentInitials;
+446:   window.getStudentAvatarFallback = getStudentAvatarFallback;
+447:   window.safeAvatarUrl = safeAvatarUrl;
+448: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+449: }
+450: 
+451: function updateAuthUI() {
+
+========== .\js\app.js | Line 597 ==========
+594:       });
+595: 
+596:     } else {
+597: <<<<<<< HEAD
+598:       // Guest state: Show Login & Sign Up buttons on both desktop and mobile
+599: =======
+600:       // Guest state: Prominently display Login and Sign Up buttons
+601: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+602:       navContainer.innerHTML = `
+603:         <div class="flex items-center space-x-1 sm:space-x-1.5">
+604:           <button type="button" 
+
+========== .\js\app.js | Line 606 ==========
+603:         <div class="flex items-center space-x-1 sm:space-x-1.5">
+604:           <button type="button" 
+605:                   id="navLoginBtn" 
+606: <<<<<<< HEAD
+607:                   class="px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/50 transition flex items-center gap-1 border border-slate-200 whitespace-nowrap shrink-0">
+608: =======
+609:                   onclick="openAuthModal('login')"
+610:                   class="px-2 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 bg-white border border-slate-200 transition flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer">
+611: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+612:             <i class="fa-solid fa-arrow-right-to-bracket text-xs text-orange-500"></i>
+613:             <span>Login</span>
+614:           </button>
+
+========== .\js\app.js | Line 617 ==========
+614:           </button>
+615:           <button type="button" 
+616:                   id="navRegisterBtn" 
+617: <<<<<<< HEAD
+618:                   class="flex px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 sm:gap-1.5 active:scale-95 shadow-xs whitespace-nowrap shrink-0">
+619: =======
+620:                   onclick="openAuthModal('signup')"
+621:                   class="hidden sm:inline-flex px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition items-center gap-1 active:scale-95 shadow-xs cursor-pointer">
+622: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+623:             <i class="fa-solid fa-user-plus text-xs text-orange-400"></i>
+624:             <span>Sign Up</span>
+625:           </button>
+
+========== .\js\app.js | Line 714 ==========
+711:   try {
+712:     const campusClockDisplay = document.getElementById('campusClockDisplay');
+713:     const mobileClockDisplay = document.getElementById('mobileClockDisplay');
+714: <<<<<<< HEAD
+715: =======
+716:     const navCampusClock = document.getElementById('navCampusClock');
+717: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+718:     const navClockText = document.getElementById('navClockText');
+719:     const navClockTime = document.getElementById('campusClockTime');
+720:     const navClockDate = document.getElementById('campusClockDate');
+
+========== .\js\app.js | Line 726 ==========
+723:     const mobileClockTime = document.getElementById('mobileClockTime');
+724:     const mobileClockDate = document.getElementById('mobileClockDate');
+725: 
+726: <<<<<<< HEAD
+727:     // If no clock display elements exist in the DOM, safely return
+728:     if (
+729:       !campusClockDisplay &&
+730:       !mobileClockDisplay &&
+731:       !navClockText &&
+732:       !navClockTime &&
+733:       !navClockDate &&
+734:       !topTickerClockTime &&
+735:       !topTickerClockDate &&
+736:       !mobileClockTime &&
+737:       !mobileClockDate
+738:     ) {
+739: =======
+740:     // If no header or mobile clock element is found in the DOM, simply return or exit safely
+741:     if (!campusClockDisplay && !mobileClockDisplay && !navCampusClock && !navClockText && 
+742:         !navClockTime && !navClockDate && !topTickerClockTime && 
+743:         !topTickerClockDate && !mobileClockTime && !mobileClockDate) {
+744: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+745:       return;
+746:     }
+747: 
+
+========== .\js\app.js | Line 762 ==========
+759: 
+760:     // Date format: e.g. "20 Nov 2026"
+761:     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+762: <<<<<<< HEAD
+763: =======
+764:     const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+765:     const dayName = days[now.getDay()];
+766: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+767:     const dayNum = now.getDate();
+768:     const monthName = months[now.getMonth()];
+769:     const year = now.getFullYear();
+
+========== .\js\app.js | Line 771 ==========
+768:     const monthName = months[now.getMonth()];
+769:     const year = now.getFullYear();
+770:     const dateShortString = `${dayNum} ${monthName} ${year}`;
+771: <<<<<<< HEAD
+772: 
+773:     // Unified full clock string: "11:15:30 PM â€¢ 20 Nov 2026"
+774:     const fullClockString = `${timeString} â€¢ ${dateShortString}`;
+775: 
+776:     if (campusClockDisplay) campusClockDisplay.textContent = fullClockString;
+777:     if (mobileClockDisplay) mobileClockDisplay.textContent = fullClockString;
+778:     if (navClockText) navClockText.textContent = fullClockString;
+779: =======
+780:     const dateFullString = `${dayName}, ${dayNum} ${monthName} ${year}`;
+781: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+782: 
+783:     // Unified full clock string as requested: "11:15:30 PM â€¢ 20 Nov 2026"
+784:     const fullClockString = `${timeString} â€¢ ${dateShortString}`;
+
+========== .\js\app.js | Line 792 ==========
+789:     if (navClockText) navClockText.textContent = fullClockString;
+790:     if (navClockTime) navClockTime.textContent = timeString;
+791:     if (navClockDate) navClockDate.textContent = dateShortString;
+792: <<<<<<< HEAD
+793: 
+794:     if (topTickerClockTime) topTickerClockTime.textContent = timeString;
+795:     if (topTickerClockDate) topTickerClockDate.textContent = dateShortString;
+796: 
+797: =======
+798:     if (topTickerClockTime) topTickerClockTime.textContent = timeString;
+799:     if (topTickerClockDate) topTickerClockDate.textContent = dateFullString;
+800: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+801:     if (mobileClockTime) mobileClockTime.textContent = timeString;
+802:     if (mobileClockDate) mobileClockDate.textContent = dateShortString;
+803:   } catch (err) {
+
+========== .\js\app.js | Line 974 ==========
+971:       if (!val) {
+972:         regEmailInput.classList.remove('input-valid', 'input-invalid');
+973:         if (emailMsg) {
+974: <<<<<<< HEAD
+975:           emailMsg.innerHTML = `<i class="fa-solid fa-circle-info text-[10px]"></i> Auto-filled as <strong>{id}@nub.ac.bd</strong> after scan; editable for personal OTP email.`;
+976: =======
+977:           emailMsg.innerHTML = '<i class="fa-solid fa-circle-info text-[10px]"></i> Enter your university <strong>@nub.ac.bd</strong> or personal email';
+978: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+979:           emailMsg.className = 'text-[11px] mt-1 text-slate-500 flex items-center gap-1';
+980:         }
+981:         if (emailIcon) emailIcon.innerHTML = '';
+
+========== .\js\app.js | Line 991 ==========
+988:         regEmailInput.classList.remove('input-invalid');
+989:         const isNub = val.endsWith('@nub.ac.bd');
+990:         if (emailMsg) {
+991: <<<<<<< HEAD
+992:           emailMsg.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid Northern University Bangladesh institutional email`;
+993: =======
+994:           emailMsg.innerHTML = isNub
+995:             ? '<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid Northern University Bangladesh student email domain'
+996:             : '<i class="fa-solid fa-circle-check text-emerald-600 text-[11px]"></i> Valid email for Supabase verification code';
+997: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+998:           emailMsg.className = 'text-[11px] mt-1 text-emerald-600 font-semibold flex items-center gap-1';
+999:         }
+1000:         if (emailIcon) {
+
+========== .\js\app.js | Line 1017 ==========
+1014:         regEmailInput.classList.add('input-invalid');
+1015:         regEmailInput.classList.remove('input-valid');
+1016:         if (emailMsg) {
+1017: <<<<<<< HEAD
+1018:           emailMsg.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 text-[11px]"></i> Enter a valid <strong>@nub.ac.bd</strong> or personal email address`;
+1019: =======
+1020:           emailMsg.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-600 text-[11px]"></i> Please enter a valid email address (e.g. name@nub.ac.bd or name@gmail.com)';
+1021: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1022:           emailMsg.className = 'text-[11px] mt-1 text-rose-600 font-medium flex items-center gap-1';
+1023:         }
+1024:         if (emailIcon) {
+
+========== .\js\app.js | Line 1120 ==========
+1117:   }
+1118: }
+1119: 
+1120: <<<<<<< HEAD
+1121: async function handleRegisterSubmit(e) {
+1122:   e.preventDefault();
+1123: 
+1124:   const name = (
+1125:     document.getElementById('studentNameInput') ||
+1126:     document.getElementById('regFullName') ||
+1127:     document.getElementById('regName')
+1128:   )?.value.trim();
+1129:   const email = document.getElementById('regEmail')?.value.trim().toLowerCase();
+1130:   const studentId = (
+1131:     document.getElementById('studentIdInput') ||
+1132:     document.getElementById('regStudentId')
+1133:   )?.value.trim();
+1134:   const department = (
+1135:     document.getElementById('programInput') ||
+1136:     document.getElementById('regProgram') ||
+1137:     document.getElementById('regDepartment')
+1138:   )?.value.trim();
+1139:   const bloodGroup = (
+1140:     document.getElementById('bloodGroupInput') ||
+1141:     document.getElementById('regBloodGroup')
+1142:   )?.value.trim().toUpperCase() || '';
+1143:   const semesterEnrolled = document.getElementById('regSemesterEnrolled')?.value.trim() || '';
+1144:   const validUntil = document.getElementById('regValidUntil')?.value.trim() || '';
+1145:   const avatarPreviewEl =
+1146:     document.getElementById('userAvatarPreview') ||
+1147:     document.getElementById('regAvatarPreview');
+1148:   const avatarUrl =
+1149:     avatarPreviewEl?.getAttribute('src') ||
+1150:     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
+1151:   const password = document.getElementById('regPassword')?.value;
+1152:   const confirmPassword = document.getElementById('regConfirmPassword')?.value;
+1153:   const terms = document.getElementById('regTerms')?.checked;
+1154: 
+1155:   const isGeneralEmailValid = Boolean(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+1156:   const hasOfficialNubId = Boolean(studentId && /^\d{11}$/.test(studentId));
+1157: 
+1158:   if (!isGeneralEmailValid || (!isValidNubEmail(email) && !hasOfficialNubId)) {
+1159:     showAuthAlert('Enter your @nub.ac.bd email (or a valid personal OTP email with a verified 11-digit NUB Student ID).', 'error');
+1160:     document.getElementById('regEmail')?.focus();
+1161:     return;
+1162:   }
+1163: 
+1164:   if (!name || !studentId || !password) {
+1165:     showAuthAlert('Please complete all required fields.', 'error');
+1166:     return;
+1167:   }
+1168: 
+1169:   if (studentId.length < 5) {
+1170:     showAuthAlert('Please enter a valid official Northern University Bangladesh Student ID.', 'error');
+1171:     return;
+1172:   }
+1173: 
+1174:   if (password.length < 6) {
+1175:     showAuthAlert('Password must be at least 6 characters.', 'error');
+1176:     return;
+1177:   }
+1178: 
+1179:   if (password !== confirmPassword) {
+1180:     showAuthAlert('Passwords do not match. Please re-enter carefully.', 'error');
+1181:     return;
+1182:   }
+1183: 
+1184:   if (!terms) {
+1185:     showAuthAlert('Please confirm that you are an actively enrolled NUB student.', 'error');
+1186:     return;
+1187:   }
+1188: 
+1189:   const existingEmail = registeredUsers.find(u => u.email.toLowerCase() === email);
+1190:   if (existingEmail) {
+1191:     showAuthAlert('This email is already registered. Please sign in instead.', 'error');
+1192:     return;
+1193:   }
+1194: 
+1195:   const existingId = registeredUsers.find(u => u.studentId.toLowerCase() === studentId.toLowerCase());
+1196:   if (existingId) {
+1197:     showAuthAlert('An account with this Student ID is already registered.', 'error');
+1198:     return;
+1199:   }
+1200: 
+1201:   const userMetadata = {
+1202:     full_name: name,
+1203:     student_id: studentId,
+1204:     department,
+1205:     blood_group: bloodGroup,
+1206:     semester_enrolled: semesterEnrolled,
+1207:     valid_until: validUntil,
+1208:     institutional_email: hasOfficialNubId ? `${studentId}@nub.ac.bd` : email,
+1209:     nub_verified: true
+1210:   };
+1211: 
+1212:   // Persist extracted NUB ID attributes in Supabase Auth user_metadata when configured
+1213:   if (typeof isSupabaseActive !== 'undefined' && isSupabaseActive && supabaseClientInstance?.auth?.signUp) {
+1214:     try {
+1215:       await supabaseClientInstance.auth.signUp({
+1216:         email,
+1217:         password,
+1218:         options: { data: userMetadata }
+1219:       });
+1220:     } catch (sbErr) {
+1221:       console.warn('Supabase auth.signUp notice (continuing with local session):', sbErr);
+1222:     }
+1223:   } else if (typeof window !== 'undefined' && window.SupabaseService?.signUpStudentWithMetadata) {
+1224:     try {
+1225:       await window.SupabaseService.signUpStudentWithMetadata(email, password, userMetadata);
+1226:     } catch (sbErr) {
+1227:       console.warn('SupabaseService signUp notice (continuing with local session):', sbErr);
+1228:     }
+1229:   }
+1230: 
+1231:   const newUser = {
+1232:     id: `nub-user-${Date.now().toString().slice(-5)}`,
+1233:     name,
+1234:     email,
+1235:     studentId,
+1236:     department,
+1237:     bloodGroup,
+1238:     semesterEnrolled,
+1239:     validUntil,
+1240:     password,
+1241:     avatar: avatarUrl,
+1242:     user_metadata: userMetadata,
+1243:     createdAt: new Date().toISOString()
+1244: =======
+1245: /**
+1246:  * =========================================================================
+1247:  * SMART STUDENT ID CARD OCR & SUPABASE REAL EMAIL OTP REGISTRATION
+1248:  * =========================================================================
+1249:  */
+1250: 
+1251: let uploadedIdFront = null;
+1252: let uploadedIdBack = null;
+1253: let extractedAvatarDataUrl = null;
+1254: let isEmailVerified = false;
+1255: let verifiedEmailAddress = null;
+1256: let activeSupabaseSession = null;
+1257: let otpCountdownInterval = null;
+1258: let otpCountdownSeconds = 60;
+1259: window.currentRegistrationData = null;
+1260: 
+1261: // 1. Listen to Scanned ID Card Data
+1262: window.addEventListener('idCardScanned', (e) => {
+1263:   const student = e.detail || {};
+1264:   const realAvatar = student.avatar_url || student.avatarUrl || extractedAvatarDataUrl || uploadedIdFront || '';
+1265:   window.isFrontCardVerified = true;
+1266:   // Automatically capture extracted data
+1267:   window.currentRegistrationData = {
+1268:     fullName: student.fullName || '',
+1269:     studentId: student.studentId || '',
+1270:     department: student.department || student.program || '',
+1271:     bloodGroup: student.bloodGroup || '',
+1272:     semesterEnrolled: student.semesterEnrolled || '',
+1273:     validUntil: student.validUntil || '',
+1274:     email: student.email || '',
+1275:     avatar_url: realAvatar,
+1276:     avatarUrl: realAvatar
+1277: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1278:   };
+1279: 
+1280:   // Auto-populate registration input fields from currentRegistrationData
+
+========== .\js\app.js | Line 1790 ==========
+1787: 
+1788:   // Update UI badge to "Verified NUB Student âœ“" and update top header navbar to show name and cropped profile image
+1789:   updateAuthUI();
+1790: <<<<<<< HEAD
+1791:   e.target.reset();
+1792:   if (typeof window !== 'undefined' && window.NubOcrScanner) {
+1793:     window.NubOcrScanner.clearOcrFormFields?.();
+1794:     window.NubOcrScanner.resetUploadedCardPreview?.();
+1795:   }
+1796:   closeAuthModal();
+1797: 
+1798:   showToast(`ðŸŽ‰ Registration successful! Welcome to CampusKart, ${name} (NUB ID ${studentId} verified)`, 'success');
+1799: =======
+1800: 
+1801:   // Reset forms and modal views
+1802:   const regForm = document.getElementById('registerForm');
+1803:   if (regForm) regForm.reset();
+1804:   const pwdForm = document.getElementById('passwordSetupForm');
+1805:   if (pwdForm) pwdForm.reset();
+1806: 
+1807:   const pwdCard = document.getElementById('passwordSetupCard');
+1808:   if (pwdCard) pwdCard.classList.add('hidden');
+1809:   if (regForm) regForm.classList.remove('hidden');
+1810: 
+1811:   isEmailVerified = false;
+1812:   verifiedEmailAddress = null;
+1813:   uploadedIdFront = null;
+1814:   uploadedIdBack = null;
+1815:   extractedAvatarDataUrl = null;
+1816:   window.isFrontCardVerified = false;
+1817:   window.currentRegistrationData = null;
+1818:   if (window.NubOcrScanner && typeof window.NubOcrScanner.clearFileInputAndAvatarPreview === 'function') {
+1819:     window.NubOcrScanner.clearFileInputAndAvatarPreview();
+1820:   }
+1821: 
+1822:   closeAuthModal();
+1823: 
+1824:   // Show success toast
+1825:   showToast(`Registration Complete! Welcome to CampusKart, ${currentUser.name} ðŸŽ“`, 'success');
+1826: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1827: 
+1828:   if (pendingAuthAction) {
+1829:     const action = pendingAuthAction;
+
+========== .\js\app.js | Line 2644 ==========
+2641:   const verificationBadgesEl = document.getElementById('dashVerificationBadges');
+2642:   const meta = getUserVerificationMetadata(currentUser);
+2643: 
+2644: <<<<<<< HEAD
+2645:   if (userAvatar) userAvatar.src = currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
+2646:   if (userName) userName.textContent = meta.full_name || currentUser.name;
+2647:   if (userDept) userDept.textContent = meta.department || currentUser.department || 'Computer Science & Engineering (CSE)';
+2648:   if (userIdBadge) userIdBadge.textContent = `ID: ${meta.student_id || currentUser.studentId}`;
+2649: 
+2650:   if (verificationBadgesEl) {
+2651:     const pills = [];
+2652:     if (meta.blood_group) {
+2653:       pills.push(`<span class="nub-profile-meta-pill is-blood"><i class="fa-solid fa-droplet text-[9px]"></i> Blood: ${meta.blood_group}</span>`);
+2654:     }
+2655:     if (meta.semester_enrolled) {
+2656:       pills.push(`<span class="nub-profile-meta-pill is-enrolled"><i class="fa-solid fa-calendar-plus text-[9px]"></i> Enrolled: ${meta.semester_enrolled}</span>`);
+2657:     }
+2658:     if (meta.valid_until) {
+2659:       pills.push(`<span class="nub-profile-meta-pill is-validity"><i class="fa-solid fa-calendar-check text-[9px]"></i> Valid Until: ${meta.valid_until}</span>`);
+2660:     }
+2661:     verificationBadgesEl.innerHTML = pills.join('');
+2662:     verificationBadgesEl.classList.toggle('hidden', pills.length === 0);
+2663:   }
+2664: =======
+2665:   if (userAvatar) {
+2666:     const rawAvatar = currentUser.avatar || currentUser.avatar_url;
+2667:     userAvatar.src = rawAvatar ? (rawAvatar.startsWith('data:') ? rawAvatar : encodeURI(rawAvatar)) : getStudentAvatarFallback(currentUser.name || 'Student');
+2668:     userAvatar.onerror = function() {
+2669:       this.onerror = null;
+2670:       this.src = getStudentAvatarFallback(currentUser.name || 'Student');
+2671:     };
+2672:   }
+2673:   if (userName) userName.textContent = currentUser.name;
+2674:   if (userDept) userDept.textContent = currentUser.department || 'Computer Science & Engineering (CSE)';
+2675:   if (userIdBadge) userIdBadge.textContent = `ID: ${currentUser.studentId}`;
+2676: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+2677: 
+2678:   // Switch to the requested tab
+2679:   if (defaultTab === 'requests') {
+
+========== .\js\app.js | Line 5349 ==========
+5346:     }
+5347: 
+5348:     if (activeFilters.category !== 'All Categories') {
+5349: <<<<<<< HEAD
+5350:       if (!matchesCategoryFilter(item, activeFilters.category)) {
+5351: =======
+5352:       if (!isCategoryMatch(activeFilters.category, item.category)) {
+5353: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+5354:         return false;
+5355:       }
+5356:     }
+
+========== .\js\app.js | Line 5855 ==========
+5852:  * Handler for Primary "Chat / Make Offer" button inside Details Modal
+5853:  */
+5854: function handleDetailsChatOfferAction(itemId) {
+5855: <<<<<<< HEAD
+5856:   const item = items.find(i => i.id === itemId);
+5857: =======
+5858:   let item = items.find(i => i.id === itemId);
+5859:   if (!item) {
+5860:     if (itemId === 'ck-101' || itemId === 'item-1') {
+5861:       item = items.find(i => i.id === 'item-1' || (i.title || '').toLowerCase().includes('casio'));
+5862:     } else if (itemId === 'ck-102' || itemId === 'item-2') {
+5863:       item = items.find(i => i.id === 'item-2' || (i.title || '').toLowerCase().includes('discrete'));
+5864:     } else if (itemId === 'ck-103' || itemId === 'item-3') {
+5865:       item = items.find(i => i.id === 'item-3' || (i.title || '').toLowerCase().includes('breadboard') || (i.title || '').toLowerCase().includes('logic design'));
+5866:     } else if (itemId === 'item-4') {
+5867:       item = items.find(i => i.id === 'item-4' || (i.title || '').toLowerCase().includes('operating systems') || (i.title || '').toLowerCase().includes('3373'));
+5868:     } else if (itemId === 'item-5') {
+5869:       item = items.find(i => i.id === 'item-5' || (i.title || '').toLowerCase().includes('drafting') || (i.title || '').toLowerCase().includes('t-scale'));
+5870:     }
+5871:   }
+5872:   if (!item && items.length > 0) {
+5873:     item = items[0];
+5874:   }
+5875: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+5876:   if (!item) return;
+5877: 
+5878:   if (!currentUser) {
+
+========== .\index.html | Line 378 ==========
+375:     </div>
+376:   </header>
+377: 
+378: <<<<<<< HEAD
+379:   <!-- ================= ENHANCED E-COMMERCE BANNER SLIDER & PROMO CARD ================= -->
+380:   <section id="heroCarouselSection" class="bg-slate-50 pt-0.5">
+381:     <div class="max-w-7xl mx-auto px-4 my-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+382: 
+383:       <!-- MAIN BANNER SLIDER (2/3 width, Left side - Blue gradient with NUB branding) -->
+384:       <div id="heroCarouselContainer" class="md:col-span-2 relative overflow-hidden rounded-2xl sm:rounded-3xl shadow-xl border border-blue-900/30 bg-gradient-to-br from-blue-950 via-indigo-900 to-blue-700 flex flex-col justify-between min-h-[250px] sm:min-h-[285px]">
+385:         <!-- Background decorative lighting & subtle campus grid -->
+386:         <div class="absolute inset-0 pointer-events-none overflow-hidden">
+387:           <div class="absolute -top-24 -right-20 w-72 h-72 bg-amber-400/20 rounded-full blur-3xl"></div>
+388:           <div class="absolute -bottom-24 -left-16 w-72 h-72 bg-sky-400/20 rounded-full blur-3xl"></div>
+389:           <div class="hero-dot-pattern absolute inset-0 opacity-15"></div>
+390:         </div>
+391: =======
+392:   <!-- ================= CIRCULAR CATEGORIES BAR (HORIZONTAL SCROLLER) ================= -->
+393:   <section id="circularCategoriesSection" class="bg-white border-b border-slate-200/90 shadow-2xs py-3 sm:py-4">
+394:     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+395:       <div class="flex items-center justify-between mb-2 sm:mb-2.5">
+396:         <h3 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+397:           <i class="fa-solid fa-shapes text-indigo-600"></i>
+398:           <span>Campus Categories</span>
+399:         </h3>
+400:         <span class="text-[11px] text-slate-400 font-medium">Scroll to explore &rarr;</span>
+401:       </div>
+402:       <div class="flex items-center gap-3 sm:gap-5 md:gap-7 overflow-x-auto no-scrollbar py-1">
+403:         <!-- All -->
+404:         <button type="button" onclick="filterByCategoryNav('All Categories')" class="category-circle-btn active group flex flex-col items-center gap-1.5 shrink-0 focus:outline-none cursor-pointer" data-category="All Categories">
+405:           <div class="w-13 h-13 sm:w-16 sm:h-16 rounded-full bg-slate-100 group-hover:bg-indigo-50 border-2 border-indigo-600 ring-4 ring-indigo-500/20 flex items-center justify-center text-xl sm:text-2xl transition-all shadow-xs group-hover:scale-105 active:scale-95">
+406:             🌐
+407:           </div>
+408:           <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-indigo-600 transition text-center whitespace-nowrap">All Items</span>
+409:         </button>
+410:         <!-- 📚 Academic Books -->
+411:         <button type="button" onclick="filterByCategoryNav('Academic Books')" class="category-circle-btn group flex flex-col items-center gap-1.5 shrink-0 focus:outline-none cursor-pointer" data-category="Academic Books">
+412:           <div class="w-13 h-13 sm:w-16 sm:h-16 rounded-full bg-amber-50 group-hover:bg-amber-100 border-2 border-amber-200 group-hover:border-amber-500 flex items-center justify-center text-xl sm:text-2xl transition-all shadow-xs group-hover:scale-105 active:scale-95">
+413:             📚
+414:           </div>
+415:           <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-amber-600 transition text-center whitespace-nowrap">Academic Books</span>
+416:         </button>
+417:         <!-- ⚡ Electronics & IoT -->
+418:         <button type="button" onclick="filterByCategoryNav('Electronics & IoT')" class="category-circle-btn group flex flex-col items-center gap-1.5 shrink-0 focus:outline-none cursor-pointer" data-category="Electronics & IoT">
+419:           <div class="w-13 h-13 sm:w-16 sm:h-16 rounded-full bg-blue-50 group-hover:bg-blue-100 border-2 border-blue-200 group-hover:border-blue-500 flex items-center justify-center text-xl sm:text-2xl transition-all shadow-xs group-hover:scale-105 active:scale-95">
+420:             ⚡
+421:           </div>
+422:           <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-blue-600 transition text-center whitespace-nowrap">Electronics &amp; IoT</span>
+423:         </button>
+424:         <!-- 🔬 Lab Equipment & Kits -->
+425:         <button type="button" onclick="filterByCategoryNav('Lab Equipment & Kits')" class="category-circle-btn group flex flex-col items-center gap-1.5 shrink-0 focus:outline-none cursor-pointer" data-category="Lab Equipment & Kits">
+426:           <div class="w-13 h-13 sm:w-16 sm:h-16 rounded-full bg-emerald-50 group-hover:bg-emerald-100 border-2 border-emerald-200 group-hover:border-emerald-500 flex items-center justify-center text-xl sm:text-2xl transition-all shadow-xs group-hover:scale-105 active:scale-95">
+427:             🔬
+428:           </div>
+429:           <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-emerald-600 transition text-center whitespace-nowrap">Lab Equipment &amp; Kits</span>
+430:         </button>
+431:         <!-- 💻 Computing & Peripherals -->
+432:         <button type="button" onclick="filterByCategoryNav('Computing & Peripherals')" class="category-circle-btn group flex flex-col items-center gap-1.5 shrink-0 focus:outline-none cursor-pointer" data-category="Computing & Peripherals">
+433:           <div class="w-13 h-13 sm:w-16 sm:h-16 rounded-full bg-purple-50 group-hover:bg-purple-100 border-2 border-purple-200 group-hover:border-purple-500 flex items-center justify-center text-xl sm:text-2xl transition-all shadow-xs group-hover:scale-105 active:scale-95">
+434:             💻
+435:           </div>
+436:           <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-purple-600 transition text-center whitespace-nowrap">Computing &amp; Peripherals</span>
+437:         </button>
+438:         <!-- 📐 Drawing & Stationary -->
+439:         <button type="button" onclick="filterByCategoryNav('Drawing & Stationary')" class="category-circle-btn group flex flex-col items-center gap-1.5 shrink-0 focus:outline-none cursor-pointer" data-category="Drawing & Stationary">
+440:           <div class="w-13 h-13 sm:w-16 sm:h-16 rounded-full bg-orange-50 group-hover:bg-orange-100 border-2 border-orange-200 group-hover:border-orange-500 flex items-center justify-center text-xl sm:text-2xl transition-all shadow-xs group-hover:scale-105 active:scale-95">
+441:             📐
+442:           </div>
+443:           <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-orange-600 transition text-center whitespace-nowrap">Drawing &amp; Stationary</span>
+444:         </button>
+445:         <!-- 🎒 Campus Essentials -->
+446:         <button type="button" onclick="filterByCategoryNav('Campus Essentials')" class="category-circle-btn group flex flex-col items-center gap-1.5 shrink-0 focus:outline-none cursor-pointer" data-category="Campus Essentials">
+447:           <div class="w-13 h-13 sm:w-16 sm:h-16 rounded-full bg-rose-50 group-hover:bg-rose-100 border-2 border-rose-200 group-hover:border-rose-500 flex items-center justify-center text-xl sm:text-2xl transition-all shadow-xs group-hover:scale-105 active:scale-95">
+448:             🎒
+449:           </div>
+450:           <span class="text-[11px] sm:text-xs font-bold text-slate-700 group-hover:text-rose-600 transition text-center whitespace-nowrap">Campus Essentials</span>
+451:         </button>
+452:       </div>
+453:     </div>
+454:   </section>
+455: 
+456:   <!-- ================= ANIMATED FEATURED ITEMS SLIDER / BANNER (DARAZ-STYLE) ================= -->
+457:   <section id="heroCarouselSection" class="relative overflow-hidden bg-slate-900 border-b border-slate-800 py-2.5 sm:py-4 lg:py-5">
+458:     
+459:     <!-- Background ambient lighting gradients -->
+460:     <div class="absolute inset-0 pointer-events-none overflow-hidden opacity-25">
+461:       <div class="absolute -top-24 -left-24 w-96 h-96 bg-orange-500 rounded-full blur-3xl"></div>
+462:       <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-indigo-600 rounded-full blur-3xl"></div>
+463:     </div>
+464: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+465: 
+466:         <!-- Track for smooth sliding -->
+467:         <div id="heroCarouselTrack" class="flex flex-1 transition-transform duration-500 ease-out relative z-10">
+
+========== .\index.html | Line 501 ==========
+498:                   <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-300/30 text-[10px] sm:text-[11px] font-bold text-sky-100">
+499:                     💬 24/7 Campus Live chat available
+500:                   </span>
+501: <<<<<<< HEAD
+502: =======
+503:                 </div>
+504: 
+505:                 <div class="pt-1 flex flex-wrap items-center gap-2.5 sm:gap-3 w-full">
+506:                   <button type="button" 
+507:                           onclick="openDetailsModal('item-1')" 
+508:                           class="px-4 sm:px-5 py-2 sm:py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg shadow-orange-500/30 transition-all flex items-center gap-2 active:scale-95">
+509:                     <span>View Item</span>
+510:                     <i class="fa-solid fa-arrow-right text-xs"></i>
+511:                   </button>
+512:                   <div class="flex items-center gap-2 text-slate-400 text-xs">
+513:                     <img src="assets/MD%20Nayan%20Ahmmed.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="MD Nayan Ahmmed" onerror="this.onerror=null; this.src=getStudentAvatarFallback('MD Nayan Ahmmed');" />
+514:                     <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">MD Nayan Ahmmed</strong> (⭐ 4.9)</span>
+515:                   </div>
+516: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+517:                 </div>
+518:               </div>
+519: 
+
+========== .\index.html | Line 579 ==========
+576:                   <button type="button" onclick="openDetailsModal('item-1')" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-md transition active:scale-95">
+577:                     Explore Featured Gear &rarr;
+578:                   </button>
+579: <<<<<<< HEAD
+580:                   <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[10px] sm:text-[11px] font-semibold text-blue-100">
+581:                     ⚡ Instant Pickup at Library 2nd Fl
+582: =======
+583:                   <div class="flex items-center gap-2 text-slate-400 text-xs">
+584:                     <img src="assets/Afia%20Afrin.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="Afia Afrin" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Afia Afrin');" />
+585:                     <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Afia Afrin</strong> (⭐ 5.0)</span>
+586:                   </div>
+587:                 </div>
+588:               </div>
+589: 
+590:               <div class="md:col-span-5 flex justify-center mt-1 md:mt-0">
+591:                 <div class="relative w-full max-w-[260px] sm:max-w-xs md:max-w-sm rounded-xl sm:rounded-2xl overflow-hidden shadow-xl border border-slate-700/80 group">
+592:                   <img src="https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80" 
+593:                        alt="Discrete Mathematics Book" 
+594:                        class="w-full h-32 sm:h-48 md:h-64 object-cover transform transition-transform duration-700 group-hover:scale-105" />
+595:                   <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
+596:                   <span class="absolute top-2.5 right-2.5 bg-purple-600/90 backdrop-blur-md text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow">
+597:                     Condition: Good
+598: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+599:                   </span>
+600:                 </div>
+601:               </div>
+
+========== .\index.html | Line 629 ==========
+626:                   <button type="button" onclick="filterByCategoryNav('Academic Books')" class="px-3.5 py-1.5 rounded-xl bg-white text-indigo-950 hover:bg-amber-300 text-xs font-extrabold shadow-md transition active:scale-95">
+627:                     Browse Academic Books &rarr;
+628:                   </button>
+629: <<<<<<< HEAD
+630:                   <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[10px] sm:text-[11px] font-semibold text-blue-100">
+631:                     🤝 Direct Campus Handover
+632: =======
+633:                   <div class="flex items-center gap-2 text-slate-400 text-xs">
+634:                     <img src="assets/Gaus%20Al%20Munir%20Tushar.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="Gaus Al Munir Tushar" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Gaus Al Munir Tushar');" />
+635:                     <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Gaus Al Munir Tushar</strong> (CSE '25)</span>
+636:                   </div>
+637:                 </div>
+638:               </div>
+639: 
+640:               <div class="md:col-span-5 flex justify-center mt-1 md:mt-0">
+641:                 <div class="relative w-full max-w-[260px] sm:max-w-xs md:max-w-sm rounded-xl sm:rounded-2xl overflow-hidden shadow-xl border border-slate-700/80 group">
+642:                   <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80" 
+643:                        alt="Digital Logic Design Breadboard Kit" 
+644:                        class="w-full h-32 sm:h-48 md:h-64 object-cover transform transition-transform duration-700 group-hover:scale-105" />
+645:                   <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
+646:                   <span class="absolute top-2.5 right-2.5 bg-emerald-600/90 backdrop-blur-md text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow">
+647:                     Condition: Like New
+648: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+649:                   </span>
+650:                 </div>
+651:               </div>
+
+========== .\index.html | Line 679 ==========
+676:                   <button type="button" onclick="filterByCategoryNav('Drawing & Stationary')" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-md transition active:scale-95">
+677:                     View Drawing &amp; Tools &rarr;
+678:                   </button>
+679: <<<<<<< HEAD
+680:                   <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[10px] sm:text-[11px] font-semibold text-emerald-200">
+681:                     🛡️ 100% NUB ID Verified
+682:                   </span>
+683: =======
+684:                   <div class="flex items-center gap-2 text-slate-400 text-xs">
+685:                     <img src="assets/Parvez%20mosaraf.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="Parvez Mosaraf" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Parvez Mosaraf');" />
+686:                     <span class="text-[11px] sm:text-xs">Owner: <strong class="text-slate-200">Parvez Mosaraf</strong> (CSE '25)</span>
+687:                   </div>
+688: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+689:                 </div>
+690:               </div>
+691:               <div class="hidden sm:flex sm:col-span-4 justify-center">
+
+========== .\index.html | Line 698 ==========
+695:                   <span class="absolute bottom-2 left-2.5 text-[11px] font-bold text-amber-300">Ready for Ashkona Pickup</span>
+696:                 </div>
+697:               </div>
+698: <<<<<<< HEAD
+699: =======
+700: 
+701:             </div>
+702:           </div>
+703: 
+704:           <!-- SLIDE 5: Drafting T-Scale & Engineering Drawing Set -->
+705:           <div class="carousel-slide min-w-full w-full shrink-0 p-3.5 sm:p-6 md:p-8" data-index="4">
+706:             <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-6 items-center">
+707:               
+708:               <div class="md:col-span-7 flex flex-col items-start justify-center text-left space-y-2 sm:space-y-3">
+709:                 <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
+710:                   <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider bg-rose-600 text-white shadow-md shadow-rose-600/30">
+711:                     <i class="fa-solid fa-compass-drafting text-rose-200"></i> Engineering Deal &bull; 60% Off
+712:                   </span>
+713:                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+714:                     <i class="fa-solid fa-ruler-combined text-[10px]"></i> ME 101 Graphics
+715:                   </span>
+716:                 </div>
+717: 
+718:                 <h2 class="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-snug">
+719:                   Drafting T-Scale & Engineering Drawing Set
+720:                 </h2>
+721: 
+722:                 <p class="text-xs sm:text-sm text-slate-300 line-clamp-2 leading-relaxed">
+723:                   36-inch transparent acrylic T-Scale with bevelled edge, set-squares (30-60 & 45 deg), French curves, sheet clips, and durable cylindrical carrying tube with shoulder strap.
+724:                 </p>
+725: 
+726:                 <div class="flex flex-wrap items-baseline gap-2 pt-0.5">
+727:                   <div class="flex items-baseline gap-1.5">
+728:                     <span class="text-xl sm:text-3xl font-black text-rose-300">৳300</span>
+729:                     <span class="text-xs sm:text-sm text-slate-400 line-through">৳750 Stationery</span>
+730:                   </div>
+731:                   <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] sm:text-[11px] font-bold border border-rose-500/30">
+732:                     Complete Set with Tube
+733:                   </span>
+734:                 </div>
+735: 
+736:                 <div class="pt-1 flex flex-wrap items-center gap-2.5 sm:gap-3 w-full">
+737:                   <button type="button" 
+738:                           onclick="openDetailsModal('item-5')" 
+739:                           class="px-4 sm:px-5 py-2 sm:py-2.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-lg shadow-rose-600/30 transition-all flex items-center gap-2 active:scale-95">
+740:                     <span>View Item</span>
+741:                     <i class="fa-solid fa-arrow-right text-xs"></i>
+742:                   </button>
+743:                   <div class="flex items-center gap-2 text-slate-400 text-xs">
+744:                     <img src="assets/Meherun%20Anika.png" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover ring-1 ring-white shrink-0" alt="Meherun Anika" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Meherun Anika');" />
+745:                     <span class="text-[11px] sm:text-xs">Lender: <strong class="text-slate-200">Meherun Anika</strong> (CSE '26)</span>
+746:                   </div>
+747:                 </div>
+748:               </div>
+749: 
+750:               <div class="md:col-span-5 flex justify-center mt-1 md:mt-0">
+751:                 <div class="relative w-full max-w-[260px] sm:max-w-xs md:max-w-sm rounded-xl sm:rounded-2xl overflow-hidden shadow-xl border border-slate-700/80 group">
+752:                   <img src="https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80" 
+753:                        alt="Drafting T-Scale Set" 
+754:                        class="w-full h-32 sm:h-48 md:h-64 object-cover transform transition-transform duration-700 group-hover:scale-105" />
+755:                   <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
+756:                   <span class="absolute top-2.5 right-2.5 bg-rose-600/90 backdrop-blur-md text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow">
+757:                     Condition: Good
+758:                   </span>
+759:                   <div class="absolute bottom-2.5 left-2.5 right-2.5 text-left">
+760:                     <p class="text-[10px] sm:text-[11px] text-slate-300"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i> NUB Architecture Studio 4B</p>
+761:                   </div>
+762:                 </div>
+763:               </div>
+764: 
+765: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+766:             </div>
+767:           </div>
+768: 
+
+========== .\index.html | Line 861 ==========
+858:     </div>
+859:   </section>
+860: 
+861: <<<<<<< HEAD
+862:   <!-- ================= CAMPUS CATEGORIES (HEADER + CIRCULAR SLIDING ICONS) ================= -->
+863:   <section id="campusCategoriesSection" class="bg-white/95 backdrop-blur-md border-y border-slate-200/80 relative z-20 shadow-2xs">
+864:     <div class="max-w-7xl mx-auto px-4 pt-3 pb-3.5">
+865: 
+866:       <!-- Category Section Header -->
+867:       <div class="flex items-center justify-between mt-1 mb-3">
+868:         <div class="flex items-center gap-2">
+869:           <span class="w-1.5 h-4 rounded-full bg-gradient-to-b from-indigo-700 to-orange-500 shrink-0"></span>
+870:           <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-900 leading-none">
+871:             CAMPUS CATEGORIES
+872:           </h2>
+873:           <span class="hidden sm:inline-block text-[11px] font-medium text-slate-400">&bull; Browse verified NUB student gear</span>
+874: =======
+875:   <!-- ================= CATEGORY PILL STRIP (TOUCH-SMOOTH HORIZONTAL SCROLL) ================= -->
+876:   <section class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 relative md:sticky md:top-16 z-20 shadow-xs">
+877:     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2">
+878:       <div class="flex items-center justify-between">
+879:         
+880:         <!-- Category Buttons Horizontal Scroll (No awkward wrapping) -->
+881:         <div class="category-scroll-container flex items-center gap-2 overflow-x-auto whitespace-nowrap py-1.5 px-0.5 no-scrollbar text-xs font-semibold w-full">
+882:           <button type="button" data-category="All Categories" class="category-pill filter-pill active px-4 py-2 rounded-full border border-indigo-600 bg-indigo-600 text-white shrink-0 whitespace-nowrap shadow-xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+883:             <i class="fa-solid fa-border-all text-xs"></i><span>All Items</span>
+884:           </button>
+885:           <button type="button" data-category="Textbooks" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+886:             <i class="fa-solid fa-book text-indigo-500 text-xs"></i><span>Textbooks</span>
+887:           </button>
+888:           <button type="button" data-category="Tech & Electronics" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+889:             <i class="fa-solid fa-laptop text-blue-500 text-xs"></i><span>Tech & Electronics</span>
+890:           </button>
+891:           <button type="button" data-category="Lab & Engineering" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+892:             <i class="fa-solid fa-flask text-emerald-500 text-xs"></i><span>Lab & Engineering</span>
+893:           </button>
+894:           <button type="button" data-category="Dorm & Living" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+895:             <i class="fa-solid fa-couch text-amber-500 text-xs"></i><span>Dorm & Living</span>
+896:           </button>
+897:           <button type="button" data-category="Notes & Study Kits" class="category-pill filter-pill px-4 py-2 rounded-full border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-600 shrink-0 whitespace-nowrap shadow-2xs min-h-[40px] flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+898:             <i class="fa-solid fa-highlighter text-rose-500 text-xs"></i><span>Notes & Study Kits</span>
+899:           </button>
+900: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+901:         </div>
+902: 
+903:         <!-- Post Shortcut (Desktop only) -->
+
+========== .\index.html | Line 1798 ==========
+1795:                 <i class="fa-solid fa-check text-[9px] text-white"></i>
+1796:               </span>
+1797:             </div>
+1798: <<<<<<< HEAD
+1799:             <div class="space-y-0.5">
+1800:               <p class="text-xs sm:text-sm font-bold text-slate-800">
+1801:                 Drag &amp; drop your NUB Student ID card image here
+1802:               </p>
+1803:               <p class="text-[11px] text-slate-500">
+1804:                 Extracts Name, 11-Digit ID, Program, Blood Group, Validity &amp; Face Photo
+1805:               </p>
+1806:             </div>
+1807:             <button type="button" id="scanIdCardBtn" class="nub-scan-btn">
+1808:               <i class="fa-solid fa-camera text-xs"></i>
+1809:               <span>Scan Student ID Card</span>
+1810:             </button>
+1811:             <div class="nub-scan-hint-row">
+1812:               <span><i class="fa-regular fa-image text-blue-600 mr-1"></i>JPG, PNG, WebP</span>
+1813:               <span aria-hidden="true">&bull;</span>
+1814:               <span><i class="fa-solid fa-shield-halved text-emerald-600 mr-1"></i>Processed locally in browser</span>
+1815:             </div>
+1816:           </div>
+1817: 
+1818:           <!-- Optional Scanned ID Card Preview Strip (shown once a card image is selected) -->
+1819:           <div id="idCardPreviewContainer" class="hidden nub-card-preview-strip">
+1820:             <img id="idCardPreviewImg" src="" alt="Scanned NUB ID Card Preview" class="nub-card-preview-thumb" />
+1821:             <div class="flex-1 min-w-0">
+1822:               <p id="idCardFileName" class="text-xs font-bold text-slate-800 truncate">nub-student-id.jpg</p>
+1823:               <p class="text-[10px] text-slate-500">ID card image loaded for verification</p>
+1824:             </div>
+1825:             <button type="button" id="removeIdCardBtn" class="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-600 hover:bg-rose-50 transition" title="Remove ID card image">
+1826:               <i class="fa-solid fa-xmark"></i>
+1827:             </button>
+1828:           </div>
+1829: 
+1830:           <!-- Smooth OCR Progress Bar & Spinner Indicator -->
+1831:           <div id="ocrLoadingIndicator" class="hidden ocr-loading-indicator" role="status" aria-live="polite">
+1832:             <div class="ocr-loading-header">
+1833:               <div class="ocr-spinner-wrap">
+1834:                 <span class="ocr-spinner" aria-hidden="true"></span>
+1835:                 <span class="ocr-loading-title">Analyzing NUB Student ID Card...</span>
+1836:               </div>
+1837:               <span class="ocr-loading-badge">OCR Running</span>
+1838:             </div>
+1839:             <div class="ocr-progress-track">
+1840:               <div id="ocrProgressBar" class="ocr-progress-fill"></div>
+1841:             </div>
+1842:             <p id="ocrLoadingStatusText" class="ocr-loading-subtext">
+1843:               Reading student details and cropping ID card avatar photo...
+1844:             </p>
+1845:           </div>
+1846: 
+1847:           <p id="idScanStatus" class="text-[11px] text-slate-500 mt-2.5 flex items-start gap-1.5 leading-snug">
+1848:             <i class="fa-solid fa-shield-check text-blue-600 text-xs shrink-0 mt-0.5"></i>
+1849:             <span>ID images are used strictly to verify active NUB enrollment and pre-fill your profile.</span>
+1850:           </p>
+1851:         </section>
+1852: 
+1853:         <!-- ===== STEP 2: AUTO-FILLED NUB STUDENT ID FIELDS ===== -->
+1854:         <section id="regStep2" class="reg-step-card rounded-2xl">
+1855:           <div class="reg-step-header">
+1856:             <div class="flex items-center gap-2.5">
+1857:               <span class="reg-step-badge">Step 2</span>
+1858:               <div>
+1859:                 <h4 class="text-sm font-extrabold text-slate-900 leading-tight">Student Information</h4>
+1860:                 <p class="text-[11px] text-slate-500 font-medium">Auto-filled from your NUB ID card (review &amp; confirm)</p>
+1861:               </div>
+1862:             </div>
+1863:             <span id="autoFillStatusBadge" class="reg-autofill-chip">
+1864:               <i class="fa-solid fa-sparkles text-[10px]"></i>
+1865:               <span>Auto-Fill Ready</span>
+1866:             </span>
+1867:           </div>
+1868: 
+1869:           <!-- Extracted Face / Card Photo Avatar Preview -->
+1870:           <div id="regAvatarPreviewContainer" class="nub-avatar-banner">
+1871:             <input type="file" id="regAvatarInput" accept="image/*" class="sr-only" />
+1872:             <div class="nub-avatar-ring">
+1873:               <img id="userAvatarPreview" 
+1874:                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80" 
+1875:                    alt="Student Avatar Preview" 
+1876:                    class="nub-avatar-img rounded-full" />
+1877:               <label for="regAvatarInput" class="reg-avatar-edit-btn" title="Update avatar preview">
+1878:                 <i class="fa-solid fa-camera text-[10px]"></i>
+1879: =======
+1880:             <div class="flex-1">
+1881:               <label for="regName" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-0.5">
+1882:                 Full Name <span class="text-rose-500">*</span> <span class="text-[10px] font-normal text-slate-400">(from card)</span>
+1883: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1884:               </label>
+1885:               <input type="text" 
+1886:                      id="regName" 
+
+========== .\index.html | Line 1897 ==========
+1894:           <!-- Student ID & Department Grid -->
+1895:           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+1896:             <div>
+1897: <<<<<<< HEAD
+1898:               <label for="studentNameInput" class="reg-field-label">
+1899:                 Full Name <span class="text-rose-500">*</span>
+1900:               </label>
+1901:               <div class="relative">
+1902:                 <span class="reg-input-icon">
+1903:                   <i class="fa-solid fa-user"></i>
+1904:                 </span>
+1905:                 <input type="text" 
+1906:                        id="studentNameInput" 
+1907:                        required 
+1908:                        placeholder="e.g. Rifat Hasan" 
+1909:                        class="reg-input reg-input-with-icon" />
+1910:               </div>
+1911:             </div>
+1912: 
+1913:             <!-- Student ID (11-digit, readonly once scanned) -->
+1914:             <div>
+1915:               <div class="flex items-center justify-between gap-1.5 mb-1">
+1916:                 <label for="studentIdInput" class="reg-field-label mb-0">
+1917:                   Student ID <span class="text-rose-500">*</span>
+1918:                 </label>
+1919:                 <span id="studentIdLockTag" class="nub-readonly-tag">11-Digit NUB ID</span>
+1920:               </div>
+1921:               <div class="relative">
+1922:                 <span class="reg-input-icon">
+1923:                   <i class="fa-solid fa-id-badge text-xs"></i>
+1924:                 </span>
+1925:                 <input type="text" 
+1926:                        id="studentIdInput" 
+1927:                        required 
+1928:                        inputmode="numeric"
+1929:                        maxlength="11"
+1930:                        pattern="\d{11}"
+1931:                        placeholder="e.g. 41230100987" 
+1932:                        data-readonly-on-scan="true"
+1933:                        class="reg-input reg-input-with-icon" />
+1934: =======
+1935:               <div class="flex items-center justify-between gap-1 mb-0.5">
+1936:                 <label for="regStudentId" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+1937:                   Student ID <span class="text-rose-500">*</span>
+1938:                 </label>
+1939:                 <span class="text-[9px] font-mono text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-bold">11-Digit NUB</span>
+1940: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1941:               </div>
+1942:               <input type="text" 
+1943:                      id="regStudentId" 
+
+========== .\index.html | Line 1951 ==========
+1948:                      class="w-full text-xs font-mono font-bold px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+1949:             </div>
+1950:             <div>
+1951: <<<<<<< HEAD
+1952:               <label for="programInput" class="reg-field-label">
+1953:                 Department / Program <span class="text-rose-500">*</span>
+1954:               </label>
+1955:               <div class="relative">
+1956:                 <span class="reg-input-icon">
+1957:                   <i class="fa-solid fa-building-columns text-xs"></i>
+1958:                 </span>
+1959:                 <input type="text" 
+1960:                        id="programInput" 
+1961:                        required 
+1962:                        list="nubProgramOptions"
+1963:                        placeholder="e.g. ECSE / CSE / BBA / English" 
+1964:                        class="reg-input reg-input-with-icon" />
+1965:                 <datalist id="nubProgramOptions">
+1966:                   <option value="ECSE"></option>
+1967:                   <option value="CSE"></option>
+1968:                   <option value="BBA"></option>
+1969:                   <option value="English"></option>
+1970:                   <option value="EEE"></option>
+1971:                   <option value="Textile Engineering"></option>
+1972:                   <option value="Pharmacy"></option>
+1973:                   <option value="Law"></option>
+1974:                 </datalist>
+1975:               </div>
+1976: =======
+1977:               <label for="regDepartment" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-0.5">
+1978:                 Program / Dept <span class="text-rose-500">*</span>
+1979:               </label>
+1980:               <input type="text" 
+1981:                      id="regDepartment" 
+1982:                      required 
+1983:                      readonly
+1984:                      placeholder="e.g. ECSE / CSE" 
+1985:                      class="w-full text-xs font-semibold px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+1986: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+1987:             </div>
+1988:           </div>
+1989: 
+
+========== .\index.html | Line 1993 ==========
+1990:           <!-- Blood Group, Semester Enrolled, Valid Until Grid -->
+1991:           <div class="grid grid-cols-3 gap-2">
+1992:             <div>
+1993: <<<<<<< HEAD
+1994:               <div class="flex items-center justify-between gap-1.5 mb-1">
+1995:                 <label for="bloodGroupInput" class="reg-field-label mb-0">
+1996:                   Blood Group
+1997:                 </label>
+1998:                 <span id="bloodGroupBadge" class="hidden nub-blood-badge"></span>
+1999:               </div>
+2000:               <div class="relative">
+2001:                 <span class="reg-input-icon">
+2002:                   <i class="fa-solid fa-droplet text-xs"></i>
+2003:                 </span>
+2004:                 <input type="text" 
+2005:                        id="bloodGroupInput" 
+2006:                        list="nubBloodGroupOptions"
+2007:                        placeholder="e.g. A+, B+, AB+, O+" 
+2008:                        class="reg-input reg-input-with-icon" />
+2009:                 <datalist id="nubBloodGroupOptions">
+2010:                   <option value="A+"></option>
+2011:                   <option value="A-"></option>
+2012:                   <option value="B+"></option>
+2013:                   <option value="B-"></option>
+2014:                   <option value="AB+"></option>
+2015:                   <option value="AB-"></option>
+2016:                   <option value="O+"></option>
+2017:                   <option value="O-"></option>
+2018:                 </datalist>
+2019:               </div>
+2020: =======
+2021:               <label for="regBloodGroup" class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-0.5">
+2022:                 Blood Group
+2023:               </label>
+2024:               <input type="text" 
+2025:                      id="regBloodGroup" 
+2026:                      readonly
+2027:                      placeholder="e.g. A+ / B+" 
+2028:                      value="" 
+2029:                      class="w-full text-xs font-semibold px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+2030: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+2031:             </div>
+2032:             <div>
+2033:               <label for="regSemesterEnrolled" class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-0.5">
+
+========== .\index.html | Line 2057 ==========
+2054:           </div>
+2055:         </div>
+2056: 
+2057: <<<<<<< HEAD
+2058:             <!-- Academic Session Summary (Enrolled & Valid Until Tags) -->
+2059:             <div class="nub-field-full nub-session-card">
+2060:               <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+2061:                 <label for="sessionInput" class="reg-field-label mb-0">
+2062:                   Academic Session &amp; Validity
+2063:                 </label>
+2064:                 <div id="sessionTagsContainer" class="nub-session-tags-row">
+2065:                   <span id="sessionEnrolledTag" class="hidden nub-session-tag nub-session-tag-enrolled"></span>
+2066:                   <span id="sessionValidUntilTag" class="hidden nub-session-tag nub-session-tag-valid"></span>
+2067:                 </div>
+2068:               </div>
+2069:               <div class="relative">
+2070:                 <span class="reg-input-icon">
+2071:                   <i class="fa-solid fa-calendar-days text-xs"></i>
+2072:                 </span>
+2073:                 <input type="text" 
+2074:                        id="sessionInput" 
+2075:                        readonly
+2076:                        placeholder="Auto-filled from Enrolled & Valid Until (e.g. Summer 2024 → Spring 2028)" 
+2077:                        class="reg-input reg-input-with-icon" />
+2078:               </div>
+2079:             </div>
+2080: 
+2081:             <!-- Student Email (prefilled with {id}@nub.ac.bd, editable for personal OTP email) -->
+2082:             <div class="nub-field-full">
+2083:               <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+2084:                 <label for="regEmail" class="reg-field-label mb-0">
+2085:                   Student Email <span class="text-rose-500">*</span>
+2086:                 </label>
+2087:                 <span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 flex items-center gap-1">
+2088:                   <i class="fa-solid fa-envelope text-[9px]"></i> {id}@nub.ac.bd / Personal OTP
+2089:                 </span>
+2090:               </div>
+2091:               <div class="relative">
+2092:                 <span class="reg-input-icon">
+2093:                   <i class="fa-solid fa-envelope"></i>
+2094: =======
+2095:         <!-- STEP 2: MANDATORY EMAIL OTP VERIFICATION (SUPABASE AUTH) -->
+2096:         <div class="p-3.5 bg-gradient-to-r from-blue-50/80 to-indigo-50/80 rounded-2xl border border-indigo-200/90 space-y-2.5">
+2097:           <div class="flex items-center justify-between">
+2098:             <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-950 flex items-center gap-1.5">
+2099:               <i class="fa-solid fa-envelope-circle-check text-indigo-600"></i>
+2100:               <span>Step 2: Email Verification (Mandatory)</span> <span class="text-rose-500">*</span>
+2101:             </span>
+2102:             <div class="flex items-center gap-1.5">
+2103:               <span class="text-[9px] font-bold text-emerald-800 bg-emerald-100/90 border border-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+2104:                 <i class="fa-solid fa-bolt text-[9px] text-emerald-600"></i> Supabase Auth
+2105:               </span>
+2106:               <span id="emailVerifiedBadge" class="hidden text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+2107:                 <i class="fa-solid fa-circle-check"></i> Email Verified ✓
+2108:               </span>
+2109:             </div>
+2110:           </div>
+2111: 
+2112:           <!-- Mandatory Email Input + Send Verification Code Button -->
+2113:           <div>
+2114:             <label for="regEmail" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+2115:               University or Personal Email <span class="text-rose-500">* (Mandatory)</span>
+2116:             </label>
+2117:             <div class="flex gap-2">
+2118:               <div class="relative flex-1">
+2119:                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+2120:                   <i class="fa-solid fa-envelope text-xs"></i>
+2121: >>>>>>> 8d26b170fc19c594a381bb9eaded258d1e91d900
+2122:                 </span>
+2123:                 <input type="email" 
+2124:                        id="regEmail" 

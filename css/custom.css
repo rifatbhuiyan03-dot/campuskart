@@ -2156,3 +2156,30 @@ html, body {
 #passwordSetupCard input:focus {
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
 }
+
+/* ==========================================================================
+   6. ASYNC BUTTON LOADING & SPINNER FEEDBACK STATES
+   ========================================================================== */
+
+.btn-loading {
+  opacity: 0.75 !important;
+  cursor: not-allowed !important;
+  pointer-events: none;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  animation: btnSpin 0.75s linear infinite;
+}
+
+@keyframes btnSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
