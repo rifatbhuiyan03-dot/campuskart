@@ -1,4 +1,4 @@
-﻿/**
+/**
  * CampusKart - Main Application Logic
  * Powers search, filtering, item rendering, posting new items, and interactions.
  * Features:
@@ -1510,21 +1510,6 @@ async function handlePasswordSetupSubmit() {
       console.warn('SupabaseService signUp notice (continuing with local session):', sbErr);
     }
   }
-
-  const newUser = {
-    id: `nub-user-${Date.now().toString().slice(-5)}`,
-    name,
-    email,
-    studentId,
-    department,
-    bloodGroup,
-    semesterEnrolled,
-    validUntil,
-    password,
-    avatar: avatarUrl,
-    user_metadata: userMetadata,
-    createdAt: new Date().toISOString()
-  };
 
   if (saveBtn) saveBtn.disabled = true;
   if (saveBtnText) saveBtnText.textContent = 'Saving & Verifying...';
