@@ -878,7 +878,56 @@ function switchAuthTab(mode) {
 
     formRegister?.classList.remove('hidden');
     formLogin?.classList.add('hidden');
+    setRegistrationOtpGateUI(Boolean(isEmailVerified));
     goToRegStep(1, true);
+  }
+}
+
+function setRegistrationOtpGateUI(verified) {
+  const nextBtn = document.getElementById('regNextStepBtn');
+  const ind2 = document.getElementById('regStepIndicator2');
+  const badge = document.getElementById('emailVerifiedBadge');
+  const inlineErr = document.getElementById('otpInlineError');
+
+  if (verified) {
+    if (nextBtn) {
+      nextBtn.disabled = false;
+      nextBtn.style.opacity = '1';
+      nextBtn.style.cursor = 'pointer';
+      nextBtn.style.pointerEvents = 'auto';
+      nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      nextBtn.classList.add('cursor-pointer');
+    }
+    if (ind2) {
+      ind2.removeAttribute('aria-disabled');
+      ind2.classList.remove('pointer-events-none', 'opacity-60', 'cursor-not-allowed', 'select-none');
+      ind2.classList.add('cursor-pointer');
+      ind2.onclick = () => goToRegStep(2);
+    }
+    if (badge) {
+      badge.textContent = '✓ Email Verified Successfully';
+      badge.classList.remove('hidden');
+    }
+    if (inlineErr) {
+      inlineErr.classList.add('hidden');
+      inlineErr.textContent = '';
+    }
+  } else {
+    if (nextBtn) {
+      nextBtn.disabled = true;
+      nextBtn.style.opacity = '0.5';
+      nextBtn.style.cursor = 'not-allowed';
+      nextBtn.classList.remove('cursor-pointer');
+    }
+    if (ind2) {
+      ind2.setAttribute('aria-disabled', 'true');
+      ind2.classList.add('pointer-events-none', 'opacity-60', 'cursor-not-allowed', 'select-none');
+      ind2.classList.remove('cursor-pointer');
+      ind2.onclick = null;
+    }
+    if (badge) {
+      badge.classList.add('hidden');
+    }
   }
 }
 
@@ -891,6 +940,21 @@ function goToRegStep(step = 1, skipValidation = false) {
   if (alertBox) alertBox.classList.add('hidden');
 
   if (step === 2 && !skipValidation) {
+    // Strict OTP Verification Gatekeeper
+    if (!isEmailVerified) {
+      setRegistrationOtpGateUI(false);
+      const otpMsg = 'Please enter the valid OTP sent to your email to continue.';
+      const inlineErr = document.getElementById('otpInlineError');
+      if (inlineErr) {
+        inlineErr.textContent = otpMsg;
+        inlineErr.classList.remove('hidden');
+      }
+      showAuthAlert(otpMsg, 'error');
+      showToast(otpMsg, 'error');
+      document.getElementById('regOtpInput')?.focus();
+      return;
+    }
+
     const email = document.getElementById('regEmail')?.value.trim().toLowerCase() || '';
     const pwd = document.getElementById('regPassword')?.value || '';
     const confirmPwd = document.getElementById('regConfirmPassword')?.value || '';
@@ -916,10 +980,11 @@ function goToRegStep(step = 1, skipValidation = false) {
     step1El?.classList.add('hidden');
     step2El?.classList.remove('hidden');
     if (ind1) {
-      ind1.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-center';
+      ind1.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-center cursor-pointer';
+      ind1.onclick = () => goToRegStep(1, true);
     }
     if (ind2) {
-      ind2.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center';
+      ind2.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center cursor-pointer';
     }
   } else {
     step2El?.classList.add('hidden');
@@ -928,7 +993,8 @@ function goToRegStep(step = 1, skipValidation = false) {
       ind1.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center';
     }
     if (ind2) {
-      ind2.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-slate-50 text-gray-400 border border-gray-200 font-semibold text-center';
+      const gateClasses = isEmailVerified ? 'cursor-pointer' : 'pointer-events-none opacity-60 cursor-not-allowed select-none';
+      ind2.className = `reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-slate-50 text-gray-400 border border-gray-200 font-semibold text-center ${gateClasses}`;
     }
   }
 }
@@ -964,6 +1030,11 @@ function bindAuthEvents() {
   if (regEmailInput) {
     regEmailInput.addEventListener('input', (e) => {
       const val = e.target.value.trim().toLowerCase();
+      if (isEmailVerified && verifiedEmailAddress && val !== verifiedEmailAddress) {
+        isEmailVerified = false;
+        verifiedEmailAddress = null;
+        setRegistrationOtpGateUI(false);
+      }
       if (!val) {
         regEmailInput.classList.remove('input-valid', 'input-invalid');
         if (emailMsg) {
@@ -1360,25 +1431,46 @@ function startOtpCooldownTimer() {
   if (resendBtn) resendBtn.disabled = false;
 }
 
-// 3. Complete Registration & Password Setup (Verify Code)
+// 3. Complete Registration & Password Setup (Verify OTP Gatekeeper)
 async function verifyEmailOtp(e) {
   if (e && typeof e.preventDefault === 'function') {
     e.preventDefault();
   }
 
   const emailInput = document.getElementById('regEmail');
+  const pwdInput = document.getElementById('regPassword');
+  const confirmInput = document.getElementById('regConfirmPassword');
   const otpInput = document.getElementById('regOtpInput');
+  const verifyBtn = document.getElementById('verifyOtpBtn');
+  const inlineErr = document.getElementById('otpInlineError');
+
   const enteredEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
   const enteredOtp = otpInput ? otpInput.value.trim().replace(/\s+/g, '') : '';
 
+  const showOtpInlineError = (msg) => {
+    if (inlineErr) {
+      inlineErr.textContent = msg;
+      inlineErr.classList.remove('hidden');
+    }
+    showAuthAlert(msg, 'error');
+    showToast(msg, 'error');
+  };
+
+  if (inlineErr) {
+    inlineErr.classList.add('hidden');
+    inlineErr.textContent = '';
+  }
+
   if (!enteredEmail) {
+    setRegistrationOtpGateUI(false);
     showAuthAlert('Please enter your email address.', 'error');
     if (emailInput) emailInput.focus();
     return;
   }
 
-  if (!enteredOtp) {
-    showAuthAlert('Please enter the 6-digit verification code.', 'error');
+  if (!enteredOtp || !/^\d{6,8}$/.test(enteredOtp)) {
+    setRegistrationOtpGateUI(false);
+    showOtpInlineError('Please enter the valid OTP sent to your email to continue.');
     if (otpInput) otpInput.focus();
     return;
   }
@@ -1389,66 +1481,88 @@ async function verifyEmailOtp(e) {
         ? window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY)
         : null);
 
-  const verifyBtn = document.getElementById('verifyOtpBtn');
-  if (verifyBtn) verifyBtn.disabled = true;
+  // Disable email, password & OTP inputs while OTP verification is in progress
+  if (emailInput) emailInput.disabled = true;
+  if (pwdInput) pwdInput.disabled = true;
+  if (confirmInput) confirmInput.disabled = true;
+  if (otpInput) otpInput.disabled = true;
+  if (verifyBtn) {
+    verifyBtn.disabled = true;
+    verifyBtn.textContent = 'Verifying...';
+  }
 
   let verifiedSession = null;
   let isVerified = false;
+  let verifyErrorMessage = '';
 
-  if (client) {
-    try {
-      // Call Supabase verifyOtp with type 'email'
-      const { data, error } = await client.auth.verifyOtp({
+  try {
+    if (!client || !client.auth) {
+      throw new Error('Authentication client unavailable. Please check your connection.');
+    }
+
+    // Call Supabase verifyOtp with type 'email' (guarded by 8s timeout)
+    const { data, error } = await withTimeout(
+      client.auth.verifyOtp({
         email: enteredEmail,
         token: enteredOtp,
         type: 'email'
-      });
+      }),
+      8000,
+      'OTP verification'
+    );
 
-      if (!error) {
-        isVerified = true;
-        verifiedSession = data && data.session ? data.session : null;
-      } else {
-        console.warn("Supabase OTP verify error:", error);
-        if (verifyBtn) verifyBtn.disabled = false;
-        const errorMsg = error.message || 'Invalid or expired verification code. Please check your email or resend.';
-        showToast(errorMsg, 'error');
-        showAuthAlert(errorMsg, 'error');
-        return;
-      }
-    } catch (err) {
-      console.warn("Supabase verifyOtp exception:", err);
-      if (verifyBtn) verifyBtn.disabled = false;
-      const errorMsg = err.message || 'Error verifying code. Please try again.';
-      showToast(errorMsg, 'error');
-      showAuthAlert(errorMsg, 'error');
-      return;
+    if (!error && (data?.user || data?.session)) {
+      isVerified = true;
+      verifiedSession = data.session || null;
+    } else if (error) {
+      console.warn('Supabase OTP verify error:', error);
+      verifyErrorMessage = error.message || 'Please enter the valid OTP sent to your email to continue.';
     }
+  } catch (err) {
+    console.warn('Supabase verifyOtp exception:', err);
+    verifyErrorMessage = err.message || 'Please enter the valid OTP sent to your email to continue.';
+  } finally {
+    if (verifyBtn) {
+      verifyBtn.disabled = false;
+      verifyBtn.textContent = 'Verify OTP';
+    }
+    if (otpInput) otpInput.disabled = false;
+    if (pwdInput) pwdInput.disabled = false;
+    if (confirmInput) confirmInput.disabled = false;
   }
-
-  if (verifyBtn) verifyBtn.disabled = false;
 
   if (isVerified) {
     isEmailVerified = true;
     verifiedEmailAddress = enteredEmail;
     activeSupabaseSession = verifiedSession;
 
-    const badge = document.getElementById('emailVerifiedBadge');
-    if (badge) badge.classList.remove('hidden');
+    // Keep verified email locked read-only while allowing Step 2 progression
+    if (emailInput) {
+      emailInput.disabled = false;
+      emailInput.readOnly = true;
+    }
+
+    setRegistrationOtpGateUI(true);
 
     const otpSection = document.getElementById('otpInputSection');
     if (otpSection) otpSection.classList.add('hidden');
 
-    showToast('Email verified! Set your password and continue to Student ID scan.', 'success');
+    showToast('✓ Email Verified Successfully! You can now continue to ID Verification.', 'success');
 
-    const pwd = document.getElementById('regPassword')?.value || '';
-    const confirmPwd = document.getElementById('regConfirmPassword')?.value || '';
+    const pwd = pwdInput ? pwdInput.value : '';
+    const confirmPwd = confirmInput ? confirmInput.value : '';
     if (pwd.length >= 6 && pwd === confirmPwd) {
       goToRegStep(2);
     }
   } else {
-    const errorMsg = 'Invalid or expired verification code. Please check your email or resend.';
-    showToast(errorMsg, 'error');
-    showAuthAlert(errorMsg, 'error');
+    isEmailVerified = false;
+    if (emailInput) {
+      emailInput.disabled = false;
+      emailInput.readOnly = false;
+    }
+    setRegistrationOtpGateUI(false);
+    showOtpInlineError(verifyErrorMessage || 'Please enter the valid OTP sent to your email to continue.');
+    if (otpInput) otpInput.focus();
   }
 }
 
@@ -2179,6 +2293,12 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
 
     isEmailVerified = false;
     verifiedEmailAddress = null;
+    const regEmailReset = document.getElementById('regEmail');
+    if (regEmailReset) {
+      regEmailReset.disabled = false;
+      regEmailReset.readOnly = false;
+    }
+    setRegistrationOtpGateUI(false);
     uploadedIdFront = null;
     uploadedIdBack = null;
     extractedAvatarDataUrl = null;

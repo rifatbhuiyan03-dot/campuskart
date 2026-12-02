@@ -12,6 +12,9 @@
   let pendingOtpRegistration = null;
   let verifyOtpCooldownInterval = null;
   let verifyOtpCooldownRemaining = 0;
+  let pendingEditAvatarBlob = null;
+  let pendingEditAvatarPreviewUrl = null;
+  let pendingEditAvatarThumbUrl = null;
 
   function resolveSupabaseClient() {
     if (typeof getSupabaseClient === 'function') {
@@ -588,6 +591,79 @@
     }
   }
 
+  /**
+   * Resizes a selected avatar File to max 120x120 JPEG (quality 0.5) on an off-screen canvas,
+   * returning a compact Blob for Supabase Storage upload and a tiny fallback data URL (< 2KB).
+   */
+  function compressEditProfileAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        reject(new Error('Please select a valid image file (PNG, JPG, or WEBP).'));
+        return;
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+
+      img.onload = () => {
+        try {
+          const MAX_DIM = 120;
+          const srcW = img.naturalWidth || img.width;
+          const srcH = img.naturalHeight || img.height;
+          const minSide = Math.min(srcW, srcH);
+          const cropX = Math.max(0, (srcW - minSide) / 2);
+          const cropY = Math.max(0, (srcH - minSide) / 2);
+
+          const canvas = document.createElement('canvas');
+          canvas.width = MAX_DIM;
+          canvas.height = MAX_DIM;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, MAX_DIM, MAX_DIM);
+          ctx.drawImage(img, cropX, cropY, minSide, minSide, 0, 0, MAX_DIM, MAX_DIM);
+
+          const previewUrl = canvas.toDataURL('image/jpeg', 0.5);
+
+          // Ensure lightweight fallback is strictly <= 2048 bytes to avoid header overflow
+          let thumbUrl = previewUrl;
+          if (thumbUrl.length > 2048) {
+            const smallCanvas = document.createElement('canvas');
+            smallCanvas.width = 64;
+            smallCanvas.height = 64;
+            const sCtx = smallCanvas.getContext('2d');
+            sCtx.drawImage(canvas, 0, 0, 64, 64);
+            thumbUrl = smallCanvas.toDataURL('image/jpeg', 0.4);
+            if (thumbUrl.length > 2048) {
+              thumbUrl = smallCanvas.toDataURL('image/jpeg', 0.25);
+            }
+            if (thumbUrl.length > 2048) {
+              thumbUrl = null;
+            }
+          }
+
+          canvas.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(objectUrl);
+              resolve({ previewUrl, thumbUrl, blob: blob || null });
+            },
+            'image/jpeg',
+            0.5
+          );
+        } catch (err) {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        }
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('Could not read the selected image file.'));
+      };
+
+      img.src = objectUrl;
+    });
+  }
+
   function openEditProfileModal() {
     const userObj = typeof currentUser !== 'undefined' ? currentUser : null;
     if (!userObj) {
@@ -599,13 +675,30 @@
     const modal = document.getElementById('editProfileModal');
     if (!modal) return;
 
+    pendingEditAvatarBlob = null;
+    pendingEditAvatarPreviewUrl = null;
+    pendingEditAvatarThumbUrl = null;
+
+    const avatarPreview = document.getElementById('editProfileAvatarPreview');
+    const avatarInput = document.getElementById('editProfileAvatarInput');
     const fullNameInput = document.getElementById('editProfileFullName');
+    const phoneInput = document.getElementById('editProfilePhone');
     const studentIdInput = document.getElementById('editProfileStudentId');
     const departmentSelect = document.getElementById('editProfileDepartment');
     const semesterInput = document.getElementById('editProfileSemester');
     const bloodGroupSelect = document.getElementById('editProfileBloodGroup');
 
+    if (avatarInput) avatarInput.value = '';
+    if (avatarPreview) {
+      const currentAvatar = userObj.avatar || userObj.avatar_url || '';
+      const safePreview = (typeof safeAvatarUrl === 'function')
+        ? safeAvatarUrl(currentAvatar, userObj.name || 'Student')
+        : (currentAvatar || (typeof getStudentAvatarFallback === 'function' ? getStudentAvatarFallback(userObj.name || 'Student') : 'assets/default-avatar.png'));
+      avatarPreview.src = safePreview;
+    }
+
     if (fullNameInput) fullNameInput.value = userObj.name || userObj.full_name || '';
+    if (phoneInput) phoneInput.value = userObj.phone || '';
     if (studentIdInput) studentIdInput.value = userObj.studentId || userObj.student_id || '';
 
     if (departmentSelect) {
@@ -640,52 +733,146 @@
   function closeEditProfileModal() {
     const modal = document.getElementById('editProfileModal');
     if (modal) modal.classList.add('hidden');
+    pendingEditAvatarBlob = null;
+    pendingEditAvatarPreviewUrl = null;
+    pendingEditAvatarThumbUrl = null;
     setEditProfileAlert('');
+    document.body.classList.remove('overflow-hidden');
+    document.body.style.overflow = 'auto';
     if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
   }
 
-  async function updateProfile(data) {
+  async function saveProfile(data) {
     const supabase = resolveSupabaseClient();
+    const userObj = typeof currentUser !== 'undefined' ? currentUser : null;
+
+    let resolvedDbAvatarUrl = null;
+    let resolvedUiAvatarUrl = data.avatarPreviewUrl || (userObj && (userObj.avatar || userObj.avatar_url)) || null;
+
+    const existingRemoteAvatar = (userObj && typeof (userObj.avatar_url || userObj.avatar) === 'string')
+      ? (userObj.avatar_url || userObj.avatar)
+      : '';
+    if (/^https?:\/\//i.test(existingRemoteAvatar)) {
+      resolvedDbAvatarUrl = existingRemoteAvatar;
+    } else if (existingRemoteAvatar.startsWith('data:image/') && existingRemoteAvatar.length <= 2048) {
+      resolvedDbAvatarUrl = existingRemoteAvatar;
+    }
 
     if (supabase && supabase.auth) {
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await withAuthTimeout(
+        supabase.auth.getUser(),
+        8000,
+        'Session check'
+      );
       if (userError) {
         throw new Error(formatFriendlySupabaseError(userError, 'Could not verify your session.'));
       }
 
       if (user) {
-        const { error } = await supabase
-          .from('profiles')
-          .update({
-            full_name: data.fullName,
-            student_id: data.studentId,
-            department: data.department,
-            semester: data.semester,
-            blood_group: data.bloodGroup,
-            updated_at: new Date()
-          })
-          .eq('id', user.id);
+        // Upload compressed 120x120 JPEG Blob to Supabase Storage 'avatars' bucket if selected
+        if (data.avatarBlob && supabase.storage) {
+          try {
+            const fileName = `${user.id}-${Date.now()}.jpg`;
+            const { data: uploadData, error: uploadErr } = await withAuthTimeout(
+              supabase.storage
+                .from('avatars')
+                .upload(fileName, data.avatarBlob, {
+                  contentType: 'image/jpeg',
+                  upsert: true
+                }),
+              8000,
+              'Avatar upload'
+            );
+
+            if (!uploadErr && uploadData) {
+              const { data: publicUrlData } = supabase.storage
+                .from('avatars')
+                .getPublicUrl(fileName);
+              if (publicUrlData && publicUrlData.publicUrl) {
+                resolvedDbAvatarUrl = publicUrlData.publicUrl;
+                resolvedUiAvatarUrl = publicUrlData.publicUrl;
+              }
+            } else if (uploadErr) {
+              console.warn('Supabase avatars upload notice:', uploadErr.message);
+            }
+          } catch (uploadException) {
+            console.warn('Avatar upload fallback notice:', uploadException.message);
+          }
+        }
+
+        // Never store large uncompressed Base64 strings inside profiles.avatar_url
+        if ((!resolvedDbAvatarUrl || !/^https?:\/\//i.test(resolvedDbAvatarUrl)) && data.avatarBlob) {
+          if (typeof data.lightweightAvatarUrl === 'string' && data.lightweightAvatarUrl.length <= 2048) {
+            resolvedDbAvatarUrl = data.lightweightAvatarUrl;
+          } else {
+            resolvedDbAvatarUrl = null;
+          }
+        }
+
+        const profileUpsertPayload = {
+          id: user.id,
+          email: user.email || (userObj && userObj.email) || '',
+          full_name: data.fullName,
+          student_id: data.studentId,
+          department: data.department,
+          semester: data.semester || null,
+          blood_group: data.bloodGroup || null,
+          phone: data.phone || null,
+          avatar_url: resolvedDbAvatarUrl,
+          updated_at: new Date().toISOString()
+        };
+
+        let { error } = await withAuthTimeout(
+          supabase
+            .from('profiles')
+            .upsert(profileUpsertPayload, { onConflict: 'id' }),
+          8000,
+          'Save profile'
+        );
+
+        // Adjust cleanly if optional column (e.g. phone/semester) does not exist in schema
+        if (error && error.message && (/column/i.test(error.message) || /schema cache/i.test(error.message))) {
+          const retryPayload = Object.assign({}, profileUpsertPayload);
+          ['phone', 'semester'].forEach((col) => {
+            if (error.message.includes(col)) delete retryPayload[col];
+          });
+          const retryRes = await withAuthTimeout(
+            supabase.from('profiles').upsert(retryPayload, { onConflict: 'id' }),
+            8000,
+            'Save profile retry'
+          );
+          error = retryRes.error;
+        }
 
         if (error) {
-          throw new Error(formatFriendlySupabaseError(error, 'Failed to update profile in database.'));
+          throw new Error(formatFriendlySupabaseError(error, 'Failed to save profile to database.'));
         }
 
-        // Keep auth user metadata in sync silently
+        // Sync lightweight JWT metadata silently (only pass HTTP(S) URLs, never Base64)
+        const safeJwtAvatar = (typeof resolvedDbAvatarUrl === 'string' && /^https?:\/\//i.test(resolvedDbAvatarUrl))
+          ? resolvedDbAvatarUrl
+          : undefined;
         try {
-          await supabase.auth.updateUser({
-            data: {
-              full_name: data.fullName,
-              student_id: data.studentId,
-              department: data.department,
-              semester: data.semester,
-              blood_group: data.bloodGroup
-            }
-          });
+          await withAuthTimeout(
+            supabase.auth.updateUser({
+              data: {
+                full_name: data.fullName,
+                student_id: data.studentId,
+                department: data.department,
+                semester: data.semester,
+                blood_group: data.bloodGroup,
+                phone: data.phone || null,
+                ...(safeJwtAvatar ? { avatar_url: safeJwtAvatar } : {})
+              }
+            }),
+            6000,
+            'Auth metadata sync'
+          );
         } catch (metaErr) {
-          console.warn('Metadata sync notice:', metaErr);
+          console.warn('Metadata sync notice:', metaErr.message || metaErr);
         }
       } else if (typeof currentUser !== 'undefined' && currentUser && currentUser.isDemoUser) {
-        // Local demo session without Supabase auth user: allow local profile preview
+        // Local demo session: update local preview avatar cleanly
       } else {
         throw new Error('Your login session has expired. Please sign in again to save profile changes.');
       }
@@ -705,7 +892,9 @@
         semester: data.semester,
         semesterEnrolled: data.semester,
         bloodGroup: data.bloodGroup,
-        blood_group: data.bloodGroup
+        blood_group: data.bloodGroup,
+        phone: data.phone || currentUser.phone || '',
+        ...(resolvedUiAvatarUrl ? { avatar: resolvedUiAvatarUrl, avatar_url: resolvedDbAvatarUrl || resolvedUiAvatarUrl } : {})
       });
 
       if (typeof registeredUsers !== 'undefined' && Array.isArray(registeredUsers)) {
@@ -738,6 +927,9 @@
             item.seller.department = data.department;
             item.seller.semesterEnrolled = data.semester;
             item.seller.bloodGroup = data.bloodGroup;
+            if (resolvedUiAvatarUrl) {
+              item.seller.avatar = resolvedUiAvatarUrl;
+            }
           }
         });
         if (typeof saveItemsToStorage === 'function') saveItemsToStorage();
@@ -753,12 +945,18 @@
     }
     if (typeof renderItems === 'function') renderItems();
     if (typeof renderSellersSection === 'function') renderSellersSection();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('auth-state-changed'));
+    }
   }
+
+  const updateProfile = saveProfile;
 
   async function handleEditProfileSubmit(e) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
     const fullName = (document.getElementById('editProfileFullName')?.value || '').trim();
+    const phone = (document.getElementById('editProfilePhone')?.value || '').trim();
     const studentId = (document.getElementById('editProfileStudentId')?.value || '').trim();
     const department = (document.getElementById('editProfileDepartment')?.value || '').trim();
     const semester = (document.getElementById('editProfileSemester')?.value || '').trim();
@@ -793,12 +991,16 @@
     if (btnText) btnText.textContent = 'Saving...';
 
     try {
-      await updateProfile({
+      await saveProfile({
         fullName,
+        phone,
         studentId,
         department,
         semester,
-        bloodGroup
+        bloodGroup,
+        avatarBlob: pendingEditAvatarBlob,
+        lightweightAvatarUrl: pendingEditAvatarThumbUrl,
+        avatarPreviewUrl: pendingEditAvatarPreviewUrl
       });
 
       closeEditProfileModal();
@@ -815,6 +1017,31 @@
   }
 
   function bindAuthModuleEvents() {
+    const editProfileAvatarInput = document.getElementById('editProfileAvatarInput');
+    if (editProfileAvatarInput && !editProfileAvatarInput.dataset.bound) {
+      editProfileAvatarInput.dataset.bound = 'true';
+      editProfileAvatarInput.addEventListener('change', async function () {
+        const file = this.files && this.files[0];
+        if (!file) return;
+        setEditProfileAlert('');
+        try {
+          const compressed = await compressEditProfileAvatarFile(file);
+          pendingEditAvatarBlob = compressed.blob;
+          pendingEditAvatarPreviewUrl = compressed.previewUrl;
+          pendingEditAvatarThumbUrl = compressed.thumbUrl;
+
+          const previewEl = document.getElementById('editProfileAvatarPreview');
+          if (previewEl && compressed.previewUrl) {
+            previewEl.src = compressed.previewUrl;
+          }
+        } catch (err) {
+          const msg = (err && err.message) || 'Could not process selected photo.';
+          setEditProfileAlert(msg);
+          notifyToast(msg, 'error');
+        }
+      });
+    }
+
     const editProfileForm = document.getElementById('editProfileForm');
     if (editProfileForm && !editProfileForm.dataset.bound) {
       editProfileForm.dataset.bound = 'true';
@@ -862,6 +1089,7 @@
     window.resendSignupOtp = resendSignupOtp;
     window.openEditProfileModal = openEditProfileModal;
     window.closeEditProfileModal = closeEditProfileModal;
+    window.saveProfile = saveProfile;
     window.updateProfile = updateProfile;
     window.handleEditProfileSubmit = handleEditProfileSubmit;
   }
