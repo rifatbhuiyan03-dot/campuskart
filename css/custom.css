@@ -295,6 +295,12 @@ html.dark .auth-tab.active {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
 }
 
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .chat-bubble-seller {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
 /* ==========================================================================
    OCR SCANNER ANIMATION & DROPZONE
    ========================================================================== */
@@ -426,6 +432,23 @@ html.dark .auth-tab.active {
 .toast-info .toast-icon-box { background-color: #f8fafc; color: #475569; }
 .toast-info .toast-badge { background-color: #f1f5f9; color: #334155; }
 .toast-info .toast-progress-bar { background: linear-gradient(90deg, #94a3b8, #475569); }
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .campuskart-toast {
+  background: rgba(15, 23, 42, 0.96) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 18px 36px -6px rgba(0, 0, 0, 0.55) !important;
+}
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-success { border-color: rgba(52, 211, 153, 0.35) !important; }
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-primary { border-color: rgba(129, 140, 248, 0.35) !important; }
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-accent { border-color: rgba(167, 139, 250, 0.35) !important; }
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-status { border-color: rgba(45, 212, 191, 0.35) !important; }
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-warning { border-color: rgba(251, 191, 36, 0.35) !important; }
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-info { border-color: #334155 !important; }
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-info .toast-icon-box,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-info .toast-badge {
+  background-color: #1e293b !important;
+  color: #cbd5e1 !important;
+}
 
 /* Custom scrollbars */
 .no-scrollbar::-webkit-scrollbar { display: none !important; }

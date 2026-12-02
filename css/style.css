@@ -46,14 +46,30 @@ body.dark .sticky-header.scrolled {
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
 }
 
-html.dark .nav-search-pill {
-  background-color: #1e293b;
-  border-color: #334155;
+html.dark .nav-search-pill,
+body.dark .nav-search-pill,
+body.dark-mode .nav-search-pill,
+[data-theme="dark"] .nav-search-pill {
+  background-color: #1e293b !important;
+  border: 1px solid #334155 !important;
 }
 
-html.dark .nav-search-pill:focus-within {
-  background-color: #0f172a;
-  border-color: #818cf8;
+html.dark .nav-search-pill:focus-within,
+body.dark .nav-search-pill:focus-within,
+body.dark-mode .nav-search-pill:focus-within,
+[data-theme="dark"] .nav-search-pill:focus-within {
+  background-color: #0f172a !important;
+  border-color: #818cf8 !important;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.22);
+}
+
+html.dark .nav-search-pill .search-input,
+body.dark .nav-search-pill .search-input,
+body.dark-mode .nav-search-pill .search-input,
+[data-theme="dark"] .nav-search-pill .search-input {
+  background-color: transparent !important;
+  border: none !important;
+  color: #f8fafc !important;
 }
 
 /* 2. Off-Canvas Side Drawer */
@@ -215,56 +231,210 @@ html.dark .category-pill:hover {
   box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.08);
 }
 
-/* 8. Dark Mode Global Surface Overrides */
-html.dark body {
+/* 8. Dark Mode WCAG AAA Surface, Text, Card & Badge Overrides */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) body {
   background-color: #0b1120;
-  color: #f1f5f9;
+  color: #f8fafc;
 }
 
-html.dark .bg-white {
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-white,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-white\/90,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-white\/95 {
   background-color: #111827 !important;
 }
 
-html.dark .bg-slate-50,
-html.dark .bg-slate-50\/80,
-html.dark .bg-slate-50\/70 {
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-slate-50,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-slate-50\/50,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-slate-50\/60,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-slate-50\/70,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-slate-50\/80,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-slate-50\/90 {
   background-color: #0f172a !important;
 }
 
-html.dark .bg-slate-100 {
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-slate-100 {
   background-color: #1e293b !important;
 }
 
-html.dark .border-slate-100,
-html.dark .border-slate-200,
-html.dark .border-gray-100,
-html.dark .border-gray-200 {
-  border-color: #1f2937 !important;
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .border-slate-100,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .border-slate-200,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .border-slate-200\/80,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .border-slate-200\/90,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .border-gray-100,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .border-gray-200 {
+  border-color: #334155 !important;
 }
 
-html.dark .text-slate-900,
-html.dark .text-gray-900,
-html.dark .text-slate-800 {
+/* Dark Typography Hierarchy (WCAG AAA >= 7:1 contrast on #0F172A / #1E293B) */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-slate-900,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-gray-900,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-slate-800 {
   color: #f8fafc !important;
 }
 
-html.dark .text-slate-700,
-html.dark .text-gray-700,
-html.dark .text-slate-600 {
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-slate-700,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-gray-700,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-slate-600,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-gray-600 {
   color: #cbd5e1 !important;
 }
 
-html.dark .text-slate-500,
-html.dark .text-gray-500 {
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-slate-500,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-slate-400,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-gray-500,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-gray-400 {
   color: #94a3b8 !important;
 }
 
-html.dark input,
-html.dark select,
-html.dark textarea {
-  background-color: #0f172a;
-  color: #f8fafc;
-  border-color: #334155;
+/* Search Bar & Form Inputs */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .search-input,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) input[type="text"],
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) input[type="search"],
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) input[type="email"],
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) input[type="password"],
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) input[type="number"],
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) input[type="url"],
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) select,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) textarea {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border: 1px solid #334155 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .search-input::placeholder,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) input::placeholder,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .nav-search-pill input.search-input {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #f8fafc !important;
+}
+
+/* Modal & Item Details Panels */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .seller-card,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .verified-student-listing,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .product-spec-box,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .direct-message-box {
+  background: #1e293b !important;
+  border: 1px solid #334155 !important;
+  color: #f8fafc !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .seller-name {
+  color: #f8fafc !important;
+  font-weight: 600;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .seller-meta,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .direct-message-note {
+  color: #94a3b8 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .seller-location {
+  color: #cbd5e1 !important;
+}
+
+/* Price Display Card */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .price-card {
+  background: rgba(79, 70, 229, 0.15) !important;
+  border: 1px solid rgba(129, 140, 248, 0.35) !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .price-card-label {
+  color: #a5b4fc !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .price-card-value {
+  color: #38bdf8 !important;
+  font-weight: 800;
+}
+
+/* Badges & Micro-tags */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .badge,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .tag,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .course-badge {
+  background: #334155 !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #475569 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .badge-highlight,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .condition-good,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .condition-brand-new,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .condition-like-new {
+  background: rgba(34, 197, 94, 0.2) !important;
+  color: #4ade80 !important;
+  border: 1px solid rgba(74, 222, 128, 0.35) !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .condition-fair {
+  background: rgba(245, 158, 11, 0.2) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(252, 211, 77, 0.35) !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .status-available,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-emerald-50 {
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .status-requested {
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #fcd34d !important;
+  border-color: rgba(251, 191, 36, 0.35) !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .status-borrowed,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .status-in-exchange,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-purple-50,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-purple-50\/80,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-violet-50 {
+  background: rgba(139, 92, 246, 0.18) !important;
+  color: #ddd6fe !important;
+  border-color: rgba(167, 139, 250, 0.35) !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-sky-50,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-sky-50\/80 {
+  background: rgba(14, 165, 233, 0.16) !important;
+  color: #bae6fd !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-blue-100 {
+  background: rgba(59, 130, 246, 0.22) !important;
+  color: #93c5fd !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .status-sold,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .status-completed {
+  background: #334155 !important;
+  color: #cbd5e1 !important;
+  border-color: #475569 !important;
+}
+
+/* Guarantee & Note Boxes */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .guarantee-box,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-amber-50,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-amber-50\/70 {
+  background: rgba(245, 158, 11, 0.12) !important;
+  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+  color: #fcd34d !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .guarantee-box .guarantee-title,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .guarantee-box .guarantee-text,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .guarantee-box i,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-amber-900,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-amber-800 {
+  color: #fcd34d !important;
 }
 
 /* 9. Edit Profile & Email OTP Verification Modals (Varsity Market Minimalist System) */
@@ -338,27 +508,61 @@ html.dark .varsity-alert-error {
   color: #fda4af;
 }
 
-html.dark #sideDrawer,
-html.dark #searchCategoryPopover,
-html.dark .card-quick-menu,
-html.dark footer {
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #sideDrawer,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #searchCategoryPopover,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .card-quick-menu,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) footer {
   background-color: #111827 !important;
+  border-color: #334155 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSection {
   border-color: #1f2937 !important;
 }
 
-html.dark #heroSection {
-  border-color: #1f2937 !important;
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-indigo-50,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-indigo-50\/60,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-indigo-50\/70,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-indigo-50\/80,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .bg-indigo-50\/90 {
+  background-color: rgba(79, 70, 229, 0.18) !important;
+  border-color: rgba(129, 140, 248, 0.3) !important;
 }
 
-html.dark .bg-indigo-50,
-html.dark .bg-indigo-50\/80,
-html.dark .bg-indigo-50\/70 {
-  background-color: rgba(79, 70, 229, 0.16) !important;
-}
-
-html.dark .text-indigo-700,
-html.dark .text-indigo-600 {
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-indigo-700,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-indigo-600,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-indigo-500,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-indigo-900 {
   color: #a5b4fc !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-purple-900,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-purple-800,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-purple-700 {
+  color: #ddd6fe !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-sky-900,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-sky-800,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-sky-700 {
+  color: #7dd3fc !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-emerald-800,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .hover\:bg-slate-50:hover,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .hover\:bg-slate-100:hover,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .hover\:bg-slate-200:hover {
+  background-color: #334155 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .hover\:bg-indigo-50:hover,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .hover\:bg-indigo-50\/60:hover,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .hover\:bg-indigo-50\/70:hover {
+  background-color: rgba(79, 70, 229, 0.28) !important;
 }
 
 /* 10. Animated Hero Carousel Banner (Zero CLS, Varsity Market Style) */

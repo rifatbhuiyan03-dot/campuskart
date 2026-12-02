@@ -4598,10 +4598,12 @@ function initTheme() {
 function applyTheme(isDark) {
   if (isDark) {
     document.documentElement.classList.add('dark');
-    document.body.classList.add('dark');
+    document.documentElement.setAttribute('data-theme', 'dark');
+    document.body.classList.add('dark', 'dark-mode');
   } else {
     document.documentElement.classList.remove('dark');
-    document.body.classList.remove('dark');
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.body.classList.remove('dark', 'dark-mode');
   }
   const toggleBtn = document.getElementById('darkModeToggle');
   if (toggleBtn) {
@@ -5592,7 +5594,7 @@ function renderSellersSection() {
     const avatarSrc = seller.avatar ? safeAvatarUrl(seller.avatar, seller.name) : '';
 
     return `
-      <div class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-indigo-200 transition">
+      <div class="seller-card surface-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-indigo-200 transition">
         <div class="flex items-start gap-3.5">
           <div class="relative w-12 h-12 rounded-full shrink-0 bg-indigo-50 text-indigo-700 font-bold text-sm flex items-center justify-center overflow-hidden ring-2 ring-indigo-100">
             ${avatarSrc
@@ -5602,11 +5604,11 @@ function renderSellersSection() {
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5">
-              <h3 class="text-sm font-bold text-slate-900 truncate">${seller.name}</h3>
+              <h3 class="seller-name text-sm font-bold text-slate-900 truncate">${seller.name}</h3>
               <i class="fa-solid fa-circle-check text-indigo-600 text-[11px] shrink-0" title="Verified NUB Student"></i>
             </div>
-            <p class="text-xs text-gray-500 truncate mt-0.5">${shortDept}</p>
-            <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+            <p class="seller-meta text-xs text-gray-500 truncate mt-0.5">${shortDept}</p>
+            <div class="badge mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
               <span>${seller.activeListings} Active Listing${seller.activeListings === 1 ? '' : 's'}</span>
             </div>
           </div>
@@ -5947,7 +5949,7 @@ function openDetailsModal(itemId) {
           <div class="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
               <!-- Condition Badge -->
-              <span class="${conditionClass} px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold shadow-md flex items-center gap-1">
+              <span class="badge ${item.condition === 'Good' || item.condition === 'Like New' || item.condition === 'Brand New' ? 'badge-highlight' : ''} ${conditionClass} px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold shadow-md flex items-center gap-1">
                 <i class="fa-solid ${conditionIcon} text-[10px]"></i>
                 Condition: ${item.condition}
               </span>
@@ -5955,7 +5957,7 @@ function openDetailsModal(itemId) {
               <!-- Course Code Badge -->
               <button type="button" 
                       onclick="closeDetailsModal(); filterByCourseTag('${item.courseCode}');" 
-                      class="course-badge px-2.5 sm:px-3 py-1 rounded-xl text-xs font-black bg-white/95 text-slate-900 hover:text-indigo-600 hover:bg-white shadow-md flex items-center gap-1 transition cursor-pointer" 
+                      class="tag course-badge px-2.5 sm:px-3 py-1 rounded-xl text-xs font-black bg-white/95 text-slate-900 hover:text-indigo-600 hover:bg-white shadow-md flex items-center gap-1 transition cursor-pointer" 
                       title="Filter listings by ${item.courseCode}">
                 <i class="fa-solid fa-book-open text-indigo-600 text-[10px]"></i>
                 ${item.courseCode}
@@ -5983,10 +5985,10 @@ function openDetailsModal(itemId) {
         </div>
 
         <!-- Pricing Tag -->
-        <div class="p-3 sm:p-4 rounded-2xl bg-indigo-50/90 border border-indigo-100 shrink-0 self-start md:self-auto text-left md:text-right min-w-[150px]">
-          <span class="text-[10px] text-indigo-500 font-extrabold uppercase tracking-wider block">Price / Borrow Fee</span>
-          <div class="flex items-baseline gap-2 mt-0.5">
-            <span class="text-2xl sm:text-3xl font-black text-indigo-700">${item.priceLabel}</span>
+        <div class="price-card p-3 sm:p-4 rounded-2xl bg-indigo-50/90 border border-indigo-100 shrink-0 self-start md:self-auto text-left md:text-right min-w-[150px]">
+          <span class="price-card-label text-[10px] text-indigo-500 font-extrabold uppercase tracking-wider block">Price / Borrow Fee</span>
+          <div class="flex items-baseline gap-2 mt-0.5 md:justify-end">
+            <span class="price-card-value text-2xl sm:text-3xl font-black text-indigo-700">${item.priceLabel}</span>
             ${item.originalPrice ? `<span class="text-xs text-slate-400 line-through">${item.originalPrice}</span>` : ''}
           </div>
           ${item.borrowRate ? `<span class="text-[11px] text-purple-700 font-semibold block mt-0.5"><i class="fa-solid fa-clock mr-1"></i>${item.borrowRate}</span>` : ''}
@@ -6006,14 +6008,14 @@ function openDetailsModal(itemId) {
               <i class="fa-solid fa-align-left text-indigo-500"></i>
               <span>Item & Syllabus Details</span>
             </h4>
-            <div class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50/70 p-4 rounded-2xl border border-slate-100 whitespace-pre-line shadow-sm">
+            <div class="product-spec-box text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50/70 p-4 rounded-2xl border border-slate-100 whitespace-pre-line shadow-sm">
               ${item.description}
             </div>
           </div>
 
           <!-- Borrow Terms Banner if available -->
           ${item.borrowTerms ? `
-            <div class="p-3.5 bg-purple-50/80 border border-purple-200/80 rounded-2xl text-xs text-purple-900 space-y-1 shadow-sm">
+            <div class="product-spec-box p-3.5 bg-purple-50/80 border border-purple-200/80 rounded-2xl text-xs text-purple-900 space-y-1 shadow-sm">
               <div class="font-bold flex items-center gap-1.5 text-purple-800">
                 <i class="fa-solid fa-calendar-check text-purple-600"></i>
                 <span>Borrow & Return Guidelines</span>
@@ -6024,7 +6026,7 @@ function openDetailsModal(itemId) {
 
           <!-- Exchange Preference if available -->
           ${item.exchangeFor ? `
-            <div class="p-3.5 bg-sky-50/80 border border-sky-200/80 rounded-2xl text-xs text-sky-900 space-y-1 shadow-sm">
+            <div class="product-spec-box p-3.5 bg-sky-50/80 border border-sky-200/80 rounded-2xl text-xs text-sky-900 space-y-1 shadow-sm">
               <div class="font-bold flex items-center gap-1.5 text-sky-800">
                 <i class="fa-solid fa-arrows-rotate text-sky-600"></i>
                 <span>Open for Peer Exchange</span>
@@ -6034,11 +6036,11 @@ function openDetailsModal(itemId) {
           ` : ''}
 
           <!-- Campus Safety Policy -->
-          <div class="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start space-x-3 text-xs text-amber-900 shadow-sm">
+          <div class="guarantee-box p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start space-x-3 text-xs text-amber-900 shadow-sm">
             <i class="fa-solid fa-shield-halved text-amber-600 text-base mt-0.5 shrink-0"></i>
             <div class="space-y-0.5">
-              <p class="font-bold">NUB Campus Handover Guarantee</p>
-              <p class="text-amber-800 text-[11px] leading-relaxed">Meet only at designated NUB campus zones (Central Library, Student Cafeteria, CSE Department). Inspect items before concluding trades.</p>
+              <p class="font-bold guarantee-title">NUB Campus Handover Guarantee</p>
+              <p class="guarantee-text text-amber-800 text-[11px] leading-relaxed">Meet only at designated NUB campus zones (Central Library, Student Cafeteria, CSE Department). Inspect items before concluding trades.</p>
             </div>
           </div>
 
@@ -6051,7 +6053,7 @@ function openDetailsModal(itemId) {
               </h4>
               <div class="space-y-2">
                 ${sellerReviews.map(r => `
-                  <div class="text-xs p-2.5 bg-slate-50/90 rounded-xl border border-slate-100 shadow-sm">
+                  <div class="product-spec-box text-xs p-2.5 bg-slate-50/90 rounded-xl border border-slate-100 shadow-sm">
                     <div class="flex items-center justify-between font-semibold text-slate-700">
                       <span>${r.reviewerName}</span>
                       <span class="text-amber-500">${'★'.repeat(r.rating)}</span>
@@ -6068,7 +6070,7 @@ function openDetailsModal(itemId) {
         <div class="lg:col-span-5 space-y-4">
           
           <!-- SELLER INFO CARD (Name, Masked ID, Dept, Rating, Pickup Point) -->
-          <div class="p-4 sm:p-5 bg-slate-50/90 rounded-2xl border border-slate-200 space-y-3.5 shadow-sm">
+          <div class="seller-card verified-student-listing p-4 sm:p-5 bg-slate-50/90 rounded-2xl border border-slate-200 space-y-3.5 shadow-sm">
             <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
               Verified Student Listing
             </div>
@@ -6082,19 +6084,19 @@ function openDetailsModal(itemId) {
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
-                  <h4 class="text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
-                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0">
+                  <h4 class="seller-name text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
+                  <span class="badge inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0">
                     <i class="fa-solid fa-circle-check text-[9px]"></i>Verified
                   </span>
                 </div>
                 
                 <!-- Masked Student ID for Privacy -->
-                <p class="text-[11px] text-slate-500 font-mono mt-0.5">
+                <p class="seller-meta text-[11px] text-slate-500 font-mono mt-0.5">
                   <i class="fa-solid fa-id-card text-indigo-500 mr-1 text-[10px]"></i>ID: ${maskStudentId(item.seller.studentId)}
                 </p>
 
                 <!-- Department -->
-                <p class="text-[11px] text-slate-600 font-medium truncate mt-0.5">
+                <p class="seller-meta text-[11px] text-slate-600 font-medium truncate mt-0.5">
                   <i class="fa-solid fa-graduation-cap text-indigo-500 mr-1 text-[10px]"></i>${item.seller.department || item.seller.major || 'Computer Science & Engineering (CSE)'}
                 </p>
               </div>
@@ -6105,9 +6107,9 @@ function openDetailsModal(itemId) {
               <div class="flex items-center gap-1">
                 <div class="flex text-xs">${renderStarRating(item.seller.rating || 5.0)}</div>
                 <span class="font-bold text-slate-800 ml-1">${item.seller.rating || 5.0}</span>
-                <span class="text-slate-400 text-[11px]">(${item.seller.reviewsCount || 1} reviews)</span>
+                <span class="seller-meta text-slate-400 text-[11px]">(${item.seller.reviewsCount || 1} reviews)</span>
               </div>
-              <span class="text-[11px] font-semibold text-slate-500">
+              <span class="seller-meta text-[11px] font-semibold text-slate-500">
                 <i class="fa-regular fa-clock mr-1 text-indigo-500"></i>${item.seller.responseTime || '< 10 mins'}
               </span>
             </div>
@@ -6117,7 +6119,7 @@ function openDetailsModal(itemId) {
               <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
               <div>
                 <span class="font-bold text-slate-800 block text-[11px]">Campus Pickup Point:</span>
-                <span class="text-slate-600 text-xs">${item.location}</span>
+                <span class="seller-location text-slate-600 text-xs">${item.location}</span>
               </div>
             </div>
           </div>
@@ -6128,7 +6130,7 @@ function openDetailsModal(itemId) {
           </div>
 
           <!-- DIRECT INLINE CHAT MESSAGE BOX -->
-          <div class="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-2">
+          <div class="direct-message-box product-spec-box p-3.5 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-2">
             <label for="studentChatInput" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
               <span><i class="fa-solid fa-paper-plane text-indigo-600 mr-1"></i>Direct Message to ${item.seller.name.split(' ')[0]}</span>
               <span class="text-[10px] text-slate-400 font-normal">@nub.ac.bd</span>
@@ -6146,7 +6148,7 @@ function openDetailsModal(itemId) {
                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
               </button>
             </div>
-            <p class="text-[10px] text-slate-400">Direct notifications are securely routed to the student's campus email.</p>
+            <p class="direct-message-note text-[10px] text-slate-400">Direct notifications are securely routed to the student's campus email.</p>
           </div>
 
         </div>
