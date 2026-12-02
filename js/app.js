@@ -440,7 +440,7 @@ function updateAuthUI() {
         <div class="relative">
           <button type="button" 
                   id="userDropdownBtn" 
-                  class="flex items-center gap-2 py-1 pl-1.5 pr-3 rounded-full hover:bg-indigo-50/70 transition border border-gray-200 bg-white shadow-2xs group cursor-pointer"
+                  class="flex items-center gap-2 py-1 pl-1.5 pr-3 rounded-full hover:bg-indigo-50/70 transition border border-gray-200 bg-white shadow-sm group cursor-pointer"
                   title="${currentUser.name} (${currentUser.studentId})">
             <div class="relative w-7 h-7 rounded-full shrink-0 ring-2 ring-indigo-500/30">
               <img src="${userAvatarUrl}" 
@@ -2868,7 +2868,7 @@ function renderDashboardListingsPanel() {
               <div class="flex items-center gap-1.5 flex-wrap">
                 ${statusBadge}
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${txColor}">${txLabel}</span>
-                <span class="text-[10px] font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.2 rounded">${it.courseCode || 'General'}</span>
+                <span class="text-[10px] font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded">${it.courseCode || 'General'}</span>
               </div>
 
               <h4 class="text-sm font-bold text-slate-900 truncate ${isSold ? 'line-through text-slate-500' : ''}" title="${it.title}">
@@ -2880,7 +2880,7 @@ function renderDashboardListingsPanel() {
                 <span class="text-slate-300">&bull;</span>
                 <span class="text-slate-500">${it.category}</span>
                 <span class="text-slate-300">&bull;</span>
-                <span class="text-[10px] px-1.5 py-0.2 rounded font-semibold border ${condColor}">${it.condition}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold border ${condColor}">${it.condition}</span>
               </div>
             </div>
           </div>
@@ -3309,8 +3309,8 @@ function renderDashboardBorrowedPanel() {
             <div class="min-w-0 space-y-1">
               <div class="flex items-center gap-1.5 flex-wrap">
                 ${statusPill}
-                <span class="text-[10px] font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.2 rounded">${it.courseCode || 'General'}</span>
-                <span class="text-[10px] text-purple-700 font-bold bg-purple-50 px-2 py-0.2 rounded-full border border-purple-200">${it.priceLabel}</span>
+                <span class="text-[10px] font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded">${it.courseCode || 'General'}</span>
+                <span class="text-[10px] text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">${it.priceLabel}</span>
               </div>
               
               <h4 class="text-sm font-bold text-slate-900 leading-snug truncate" title="${it.title}">
@@ -3463,7 +3463,7 @@ function renderDashboardReviewsPanel() {
             <div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h5 class="text-xs sm:text-sm font-bold text-slate-900">${r.reviewerName}</h5>
-                <span class="bg-blue-100 text-blue-800 text-[9px] font-bold px-1.5 py-0.2 rounded-full">Verified Student</span>
+                <span class="bg-blue-100 text-blue-800 text-[9px] font-bold px-1.5 py-0.5 rounded-full">Verified Student</span>
                 ${txPill}
               </div>
               <p class="text-[11px] text-slate-500">${r.reviewerDept || 'NUB Student'} &bull; <span class="text-slate-400 font-mono">${r.date || 'Recently'}</span></p>
@@ -3511,7 +3511,7 @@ function renderDashboardReviewsPanel() {
           </div>
           <p class="text-xs font-bold text-slate-800 mt-1">${total} Verified Peer Review${total === 1 ? '' : 's'}</p>
           <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-            <i class="fa-solid fa-shield-check text-[9px]"></i> 100% Verified NUB Student Reviews
+            <i class="fa-solid fa-shield-halved text-[9px]"></i> 100% Verified NUB Student Reviews
           </div>
         </div>
 
@@ -5870,7 +5870,7 @@ function openDetailsModal(itemId) {
   let actionButtonsHtml = '';
   if (isOwner) {
     actionButtonsHtml = `
-      <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between text-xs w-full shadow-2xs">
+      <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between text-xs w-full shadow-sm">
         <span class="text-indigo-900 font-bold flex items-center gap-1.5">
           <i class="fa-solid fa-user-shield text-indigo-600 text-sm"></i>
           <span>You own this listing</span>
@@ -6006,14 +6006,14 @@ function openDetailsModal(itemId) {
               <i class="fa-solid fa-align-left text-indigo-500"></i>
               <span>Item & Syllabus Details</span>
             </h4>
-            <div class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50/70 p-4 rounded-2xl border border-slate-100 whitespace-pre-line shadow-2xs">
+            <div class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50/70 p-4 rounded-2xl border border-slate-100 whitespace-pre-line shadow-sm">
               ${item.description}
             </div>
           </div>
 
           <!-- Borrow Terms Banner if available -->
           ${item.borrowTerms ? `
-            <div class="p-3.5 bg-purple-50/80 border border-purple-200/80 rounded-2xl text-xs text-purple-900 space-y-1 shadow-2xs">
+            <div class="p-3.5 bg-purple-50/80 border border-purple-200/80 rounded-2xl text-xs text-purple-900 space-y-1 shadow-sm">
               <div class="font-bold flex items-center gap-1.5 text-purple-800">
                 <i class="fa-solid fa-calendar-check text-purple-600"></i>
                 <span>Borrow & Return Guidelines</span>
@@ -6024,7 +6024,7 @@ function openDetailsModal(itemId) {
 
           <!-- Exchange Preference if available -->
           ${item.exchangeFor ? `
-            <div class="p-3.5 bg-sky-50/80 border border-sky-200/80 rounded-2xl text-xs text-sky-900 space-y-1 shadow-2xs">
+            <div class="p-3.5 bg-sky-50/80 border border-sky-200/80 rounded-2xl text-xs text-sky-900 space-y-1 shadow-sm">
               <div class="font-bold flex items-center gap-1.5 text-sky-800">
                 <i class="fa-solid fa-arrows-rotate text-sky-600"></i>
                 <span>Open for Peer Exchange</span>
@@ -6034,7 +6034,7 @@ function openDetailsModal(itemId) {
           ` : ''}
 
           <!-- Campus Safety Policy -->
-          <div class="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start space-x-3 text-xs text-amber-900 shadow-2xs">
+          <div class="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start space-x-3 text-xs text-amber-900 shadow-sm">
             <i class="fa-solid fa-shield-halved text-amber-600 text-base mt-0.5 shrink-0"></i>
             <div class="space-y-0.5">
               <p class="font-bold">NUB Campus Handover Guarantee</p>
@@ -6051,7 +6051,7 @@ function openDetailsModal(itemId) {
               </h4>
               <div class="space-y-2">
                 ${sellerReviews.map(r => `
-                  <div class="text-xs p-2.5 bg-slate-50/90 rounded-xl border border-slate-100 shadow-2xs">
+                  <div class="text-xs p-2.5 bg-slate-50/90 rounded-xl border border-slate-100 shadow-sm">
                     <div class="flex items-center justify-between font-semibold text-slate-700">
                       <span>${r.reviewerName}</span>
                       <span class="text-amber-500">${'★'.repeat(r.rating)}</span>
@@ -6068,7 +6068,7 @@ function openDetailsModal(itemId) {
         <div class="lg:col-span-5 space-y-4">
           
           <!-- SELLER INFO CARD (Name, Masked ID, Dept, Rating, Pickup Point) -->
-          <div class="p-4 sm:p-5 bg-slate-50/90 rounded-2xl border border-slate-200 space-y-3.5 shadow-2xs">
+          <div class="p-4 sm:p-5 bg-slate-50/90 rounded-2xl border border-slate-200 space-y-3.5 shadow-sm">
             <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
               Verified Student Listing
             </div>
@@ -6083,7 +6083,7 @@ function openDetailsModal(itemId) {
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
-                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0">
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0">
                     <i class="fa-solid fa-circle-check text-[9px]"></i>Verified
                   </span>
                 </div>
@@ -6128,7 +6128,7 @@ function openDetailsModal(itemId) {
           </div>
 
           <!-- DIRECT INLINE CHAT MESSAGE BOX -->
-          <div class="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-2">
+          <div class="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-2">
             <label for="studentChatInput" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
               <span><i class="fa-solid fa-paper-plane text-indigo-600 mr-1"></i>Direct Message to ${item.seller.name.split(' ')[0]}</span>
               <span class="text-[10px] text-slate-400 font-normal">@nub.ac.bd</span>
@@ -6503,7 +6503,7 @@ function showToast(msgOrConfig, type = 'info', title = null, actionType = null) 
       </div>
       <div class="flex-1 min-w-0 pr-4">
         <div class="flex items-center gap-1.5 mb-0.5">
-          <span class="toast-badge text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded font-mono">
+          <span class="toast-badge text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded font-mono">
             ${categoryLabel}
           </span>
           <span class="text-[10px] text-slate-400 font-medium">&bull; Just now</span>

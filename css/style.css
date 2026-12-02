@@ -337,3 +337,26 @@ html.dark .varsity-alert-error {
   border-color: rgba(244, 63, 94, 0.35);
   color: #fda4af;
 }
+
+html.dark #sideDrawer,
+html.dark #searchCategoryPopover,
+html.dark .card-quick-menu,
+html.dark footer {
+  background-color: #111827 !important;
+  border-color: #1f2937 !important;
+}
+
+html.dark #heroSection {
+  border-color: #1f2937 !important;
+}
+
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/80,
+html.dark .bg-indigo-50\/70 {
+  background-color: rgba(79, 70, 229, 0.16) !important;
+}
+
+html.dark .text-indigo-700,
+html.dark .text-indigo-600 {
+  color: #a5b4fc !important;
+}
