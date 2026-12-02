@@ -4527,7 +4527,7 @@ function bindDemoAndOfferEvents() {
  */
 let currentHeroSlide = 0;
 let heroCarouselTimer = null;
-const HERO_SLIDE_INTERVAL = 3500; // 3.5 seconds
+const HERO_SLIDE_INTERVAL = 3000; // 3 seconds auto-play interval
 
 function showCampusInfoToast(topic) {
   if (topic === 'how') {
@@ -4564,28 +4564,33 @@ function handleHeaderSearch() {
 }
 
 function initHeroCarousel() {
-  const container = document.getElementById('heroCarouselContainer');
+  const container = document.getElementById('heroCarousel') || document.getElementById('heroCarouselContainer');
   const track = document.getElementById('heroCarouselTrack');
   const prevBtn = document.getElementById('carouselPrevBtn');
   const nextBtn = document.getElementById('carouselNextBtn');
   const dotsContainer = document.getElementById('carouselDots');
 
   if (!container || !track) return;
+  if (container.dataset.carouselInitialized === 'true') return;
+  container.dataset.carouselInitialized = 'true';
 
   const slides = track.querySelectorAll('.carousel-slide');
   const totalSlides = slides.length;
   if (totalSlides === 0) return;
 
-  // Render dots
+  // Render or sync indicator dots
   if (dotsContainer) {
-    dotsContainer.innerHTML = Array.from({ length: totalSlides }).map((_, i) => `
-      <button type="button" 
-              class="carousel-dot ${i === 0 ? 'active' : ''}" 
-              data-slide="${i}" 
-              aria-label="Go to slide ${i + 1}"></button>
-    `).join('');
+    const existingDots = dotsContainer.querySelectorAll('.carousel-dot');
+    if (existingDots.length !== totalSlides) {
+      dotsContainer.innerHTML = Array.from({ length: totalSlides }).map((_, i) => `
+        <button type="button"
+                class="carousel-dot ${i === 0 ? 'active' : ''}"
+                data-slide="${i}"
+                aria-label="Go to slide ${i + 1}"${i === 0 ? ' aria-current="true"' : ''}></button>
+      `).join('');
+    }
 
-    dotsContainer.querySelectorAll('.carousel-dot').forEach(dot => {
+    dotsContainer.querySelectorAll('.carousel-dot').forEach((dot) => {
       dot.addEventListener('click', (e) => {
         const idx = parseInt(e.currentTarget.getAttribute('data-slide') || '0', 10);
         goToHeroSlide(idx);
@@ -4596,12 +4601,21 @@ function initHeroCarousel() {
 
   function updateSlidePosition() {
     track.style.transform = `translateX(-${currentHeroSlide * 100}%)`;
+
+    slides.forEach((slide, idx) => {
+      const isActive = idx === currentHeroSlide;
+      slide.classList.toggle('is-active', isActive);
+      slide.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+    });
+
     if (dotsContainer) {
       dotsContainer.querySelectorAll('.carousel-dot').forEach((dot, idx) => {
-        if (idx === currentHeroSlide) {
-          dot.classList.add('active');
+        const isActive = idx === currentHeroSlide;
+        dot.classList.toggle('active', isActive);
+        if (isActive) {
+          dot.setAttribute('aria-current', 'true');
         } else {
-          dot.classList.remove('active');
+          dot.removeAttribute('aria-current');
         }
       });
     }
@@ -4618,12 +4632,14 @@ function initHeroCarousel() {
   }
 
   function goToHeroSlide(index) {
+    if (index < 0 || index >= totalSlides) return;
     currentHeroSlide = index;
     updateSlidePosition();
   }
 
   function startAutoPlay() {
     stopAutoPlay();
+    if (document.hidden) return;
     heroCarouselTimer = setInterval(nextHeroSlide, HERO_SLIDE_INTERVAL);
   }
 
@@ -4634,7 +4650,7 @@ function initHeroCarousel() {
     }
   }
 
-  // Button clicks
+  // Chevron button clicks
   nextBtn?.addEventListener('click', () => {
     nextHeroSlide();
     startAutoPlay();
@@ -4645,33 +4661,67 @@ function initHeroCarousel() {
     startAutoPlay();
   });
 
-  // Pause on hover
+  // Pause on hover / resume on leave
   container.addEventListener('mouseenter', stopAutoPlay);
   container.addEventListener('mouseleave', startAutoPlay);
 
-  // Mobile Touch Swipe support
+  // Mobile Touch Swipe & tap-to-pause support
   let touchStartX = 0;
-  let touchEndX = 0;
+  let touchStartY = 0;
+  let controlsHideTimer = null;
 
   container.addEventListener('touchstart', (e) => {
     touchStartX = e.changedTouches[0].screenX;
+    touchStartY = e.changedTouches[0].screenY;
     stopAutoPlay();
+    container.classList.add('is-controls-visible');
+    if (controlsHideTimer) clearTimeout(controlsHideTimer);
   }, { passive: true });
 
   container.addEventListener('touchend', (e) => {
-    touchEndX = e.changedTouches[0].screenX;
-    const diff = touchStartX - touchEndX;
-    if (Math.abs(diff) > 40) {
-      if (diff > 0) {
+    const touchEndX = e.changedTouches[0].screenX;
+    const touchEndY = e.changedTouches[0].screenY;
+    const diffX = touchStartX - touchEndX;
+    const diffY = touchStartY - touchEndY;
+
+    if (Math.abs(diffX) > 40 && Math.abs(diffX) > Math.abs(diffY)) {
+      if (diffX > 0) {
         nextHeroSlide();
       } else {
         prevHeroSlide();
       }
     }
+
+    controlsHideTimer = setTimeout(() => {
+      container.classList.remove('is-controls-visible');
+    }, 2500);
     startAutoPlay();
   }, { passive: true });
 
-  // Start auto slide
+  container.addEventListener('touchcancel', startAutoPlay, { passive: true });
+
+  // Keyboard arrow navigation when carousel has focus
+  container.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') {
+      nextHeroSlide();
+      startAutoPlay();
+    } else if (e.key === 'ArrowLeft') {
+      prevHeroSlide();
+      startAutoPlay();
+    }
+  });
+
+  // Pause autoplay when tab is backgrounded
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopAutoPlay();
+    } else {
+      startAutoPlay();
+    }
+  });
+
+  // Initialize first slide state & start 3s auto-play
+  updateSlidePosition();
   startAutoPlay();
 }
 
