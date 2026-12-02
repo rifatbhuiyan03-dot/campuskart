@@ -24,6 +24,22 @@ const SUPABASE_ANON_KEY = (typeof window !== 'undefined' && window.DEFAULT_SUPAB
 let supabaseClientInstance = null;
 let isSupabaseActive = false;
 
+const PENDING_REG_STORAGE_KEY = 'campuskart_pending_reg_data';
+const regData = {
+  email: '',
+  fullName: '',
+  studentId: '',
+  department: 'ECSE',
+  bloodGroup: '',
+  semester: '',
+  validUntil: '',
+  phone: '',
+  avatarUrl: ''
+};
+if (typeof window !== 'undefined') {
+  window.regData = regData;
+}
+
 /**
  * Initializes the Supabase client safely with direct configuration.
  * Uses window.supabaseClient or creates client with DEFAULT_SUPABASE_URL & DEFAULT_SUPABASE_ANON_KEY.
@@ -959,6 +975,7 @@ function bindAuthEvents() {
 
   document.getElementById('loginForm')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('registerForm')?.addEventListener('submit', handleRegisterSubmit);
+  bindRegDataInputs();
 
   window.addEventListener('auth-state-changed', () => {
     updateAuthUI();
@@ -1469,80 +1486,251 @@ function resolveSafeStudentName(extractedStudentName, user = null, fallbackEmail
   return resolvedName;
 }
 
+function persistPendingRegData() {
+  try {
+    sessionStorage.setItem(PENDING_REG_STORAGE_KEY, JSON.stringify(regData));
+  } catch (e) {
+    try {
+      const compact = Object.assign({}, regData, { avatarUrl: '' });
+      sessionStorage.setItem(PENDING_REG_STORAGE_KEY, JSON.stringify(compact));
+    } catch (_) {}
+  }
+}
+
+function restorePendingRegData() {
+  try {
+    const raw = sessionStorage.getItem(PENDING_REG_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      Object.assign(regData, parsed);
+    }
+    return regData;
+  } catch (_) {
+    return null;
+  }
+}
+
+function getLiveFieldVal(primaryId, fallbackId) {
+  const el = document.getElementById(primaryId) || (fallbackId ? document.getElementById(fallbackId) : null);
+  return el && typeof el.value === 'string' ? el.value.trim() : '';
+}
+
 /**
- * Syncs verified student profile and ID verification record to Supabase tables:
- * - public.profiles
- * - public.id_verifications
+ * Reads all Step 1 & Step 2 registration fields cleanly into central regData state.
  */
-async function syncVerificationRecordsToSupabase(registrationData = {}, explicitUser = null) {
-  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
-  if (!client || !client.auth) return { success: false, reason: 'not_configured' };
+function syncRegDataFromInputs() {
+  const emailVal = getLiveFieldVal('regEmail', 'reg-email').toLowerCase();
+  const fullNameVal = getLiveFieldVal('regName', 'reg-full-name');
+  const studentIdVal = getLiveFieldVal('regStudentId', 'reg-student-id');
+  const deptVal = getLiveFieldVal('regDepartment', 'reg-dept');
+  const bloodVal = getLiveFieldVal('regBloodGroup', 'reg-blood-group');
+  const semesterVal = getLiveFieldVal('regSemesterEnrolled', 'reg-semester');
+  const validUntilVal = getLiveFieldVal('regValidUntil', 'reg-valid-until');
+  const phoneVal = getLiveFieldVal('regPhone', 'reg-phone');
+  const avatarVal =
+    (window.currentRegistrationData && (window.currentRegistrationData.avatarUrl || window.currentRegistrationData.avatar_url)) ||
+    extractedAvatarDataUrl ||
+    uploadedIdFront ||
+    regData.avatarUrl ||
+    '';
+
+  if (emailVal) regData.email = emailVal;
+  else if (typeof verifiedEmailAddress === 'string' && verifiedEmailAddress) regData.email = verifiedEmailAddress;
+
+  if (fullNameVal) regData.fullName = fullNameVal;
+  if (studentIdVal) regData.studentId = studentIdVal;
+  if (deptVal) regData.department = deptVal;
+  else if (!regData.department) regData.department = 'ECSE';
+
+  if (bloodVal) regData.bloodGroup = bloodVal;
+  if (semesterVal) regData.semester = semesterVal;
+  if (validUntilVal) regData.validUntil = validUntilVal;
+  if (phoneVal) regData.phone = phoneVal;
+  if (avatarVal) regData.avatarUrl = avatarVal;
+
+  window.currentRegistrationData = Object.assign({}, window.currentRegistrationData || {}, {
+    email: regData.email,
+    fullName: regData.fullName,
+    studentId: regData.studentId,
+    department: regData.department,
+    bloodGroup: regData.bloodGroup,
+    semester: regData.semester,
+    semesterEnrolled: regData.semester,
+    validUntil: regData.validUntil,
+    phone: regData.phone,
+    avatarUrl: regData.avatarUrl || null,
+    avatar_url: regData.avatarUrl || null
+  });
+
+  persistPendingRegData();
+  return Object.assign({}, regData);
+}
+
+function bindRegDataInputs() {
+  const fieldIds = [
+    'regEmail', 'regPhone', 'regName', 'regStudentId',
+    'regDepartment', 'regBloodGroup', 'regSemesterEnrolled', 'regValidUntil',
+    'reg-full-name', 'reg-student-id', 'reg-dept', 'reg-blood-group',
+    'reg-semester', 'reg-valid-until', 'reg-phone'
+  ];
+  fieldIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.regDataBound) return;
+    el.dataset.regDataBound = 'true';
+    el.addEventListener('input', syncRegDataFromInputs);
+    el.addEventListener('change', syncRegDataFromInputs);
+  });
+}
+
+/**
+ * Executes comprehensive upsert to Supabase public.profiles & public.id_verifications
+ * using live DOM inputs + regData + user metadata.
+ */
+async function completeRegistration(explicitUser = null, explicitClient = null, registrationOverrides = {}) {
+  const supabase = explicitClient || getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (!supabase || !supabase.auth) return { success: false, reason: 'not_configured' };
+
+  restorePendingRegData();
+  syncRegDataFromInputs();
+  const merged = Object.assign({}, regData, registrationOverrides || {});
 
   let user = explicitUser;
   if (!user) {
     try {
-      const res = await withTimeout(client.auth.getUser(), 8000, 'Session verification');
-      user = res?.data?.user || (await withTimeout(client.auth.getSession(), 8000, 'Session check'))?.data?.session?.user;
-    } catch (authErr) {
-      console.warn('Supabase auth.getUser notice:', authErr.message);
+      const { data: { user: fetchedUser }, error: authError } = await withTimeout(
+        supabase.auth.getUser(),
+        8000,
+        'Auth session lookup'
+      );
+      if (authError) console.warn('auth.getUser notice:', authError.message);
+      user = fetchedUser || (await withTimeout(supabase.auth.getSession(), 8000, 'Session check'))?.data?.session?.user || null;
+    } catch (authCheckErr) {
+      console.warn('Supabase getUser notice:', authCheckErr.message);
     }
   }
   if (!user || !user.id) return { success: false, reason: 'no_user' };
 
-  const email = registrationData.email || user.email || '';
-  const rawName = registrationData.fullName || registrationData.full_name || user.user_metadata?.full_name || currentUser?.name || '';
-  const fullName = resolveSafeStudentName(rawName, user, email);
-  const studentId = registrationData.studentId || registrationData.student_id || user.user_metadata?.student_id || currentUser?.studentId || '42240201669';
-  const department = registrationData.department || user.user_metadata?.department || currentUser?.department || 'ECSE';
-  const bloodGroup = registrationData.bloodGroup || registrationData.blood_group || user.user_metadata?.blood_group || 'A+';
-  const semester = registrationData.semester || registrationData.semesterEnrolled || user.user_metadata?.semester || 'Summer 2024';
-  const validUntil = registrationData.validUntil || registrationData.valid_until || user.user_metadata?.valid_until || 'Spring 2028';
-  const avatarUrl = registrationData.avatarUrl || registrationData.avatar_url || user.user_metadata?.avatar_url || null;
+  const liveEmail = user.email || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || merged.email || '';
+  const rawFullName =
+    getLiveFieldVal('regName', 'reg-full-name') ||
+    merged.fullName ||
+    merged.full_name ||
+    user.user_metadata?.full_name ||
+    '';
+  const resolvedFullName = resolveSafeStudentName(rawFullName, user, liveEmail);
 
-  // 1. Sync public.profiles (non-fatal on schema/network notice)
+  const studentIdVal =
+    getLiveFieldVal('regStudentId', 'reg-student-id') ||
+    merged.studentId ||
+    merged.student_id ||
+    user.user_metadata?.student_id ||
+    currentUser?.studentId ||
+    '';
+  const departmentVal =
+    getLiveFieldVal('regDepartment', 'reg-dept') ||
+    merged.department ||
+    user.user_metadata?.department ||
+    currentUser?.department ||
+    'ECSE';
+  const bloodGroupVal =
+    getLiveFieldVal('regBloodGroup', 'reg-blood-group') ||
+    merged.bloodGroup ||
+    merged.blood_group ||
+    user.user_metadata?.blood_group ||
+    'A+';
+  const semesterVal =
+    getLiveFieldVal('regSemesterEnrolled', 'reg-semester') ||
+    merged.semester ||
+    merged.semesterEnrolled ||
+    user.user_metadata?.semester ||
+    'Summer 2024';
+  const validUntilVal =
+    getLiveFieldVal('regValidUntil', 'reg-valid-until') ||
+    merged.validUntil ||
+    merged.valid_until ||
+    user.user_metadata?.valid_until ||
+    'Spring 2028';
+  const phoneVal =
+    getLiveFieldVal('regPhone', 'reg-phone') ||
+    merged.phone ||
+    user.user_metadata?.phone ||
+    null;
+  const avatarVal =
+    merged.avatarUrl ||
+    merged.avatar_url ||
+    regData.avatarUrl ||
+    user.user_metadata?.avatar_url ||
+    null;
+
+  const profilePayload = {
+    id: user.id,
+    email: liveEmail,
+    full_name: resolvedFullName,
+    student_id: studentIdVal || null,
+    department: departmentVal || 'ECSE',
+    blood_group: bloodGroupVal || null,
+    semester: semesterVal || null,
+    valid_until: validUntilVal || null,
+    phone: phoneVal || null,
+    avatar_url: avatarVal || null,
+    is_verified: true,
+    updated_at: new Date().toISOString()
+  };
+
+  let profileSyncResult = { success: true, profile: profilePayload };
   try {
-    const { error: profileError } = await withTimeout(
-      client
+    let { data, error } = await withTimeout(
+      supabase
         .from('profiles')
-        .upsert({
-          id: user.id,
-          email: email,
-          full_name: fullName,
-          student_id: studentId,
-          department: department,
-          blood_group: bloodGroup,
-          semester: semester,
-          valid_until: validUntil,
-          avatar_url: avatarUrl,
-          phone: registrationData.phone || null,
-          is_verified: true,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'id' }),
+        .upsert(profilePayload, { onConflict: 'id' }),
       8000,
       'Profile sync'
     );
 
-    if (profileError) {
-      console.warn('Non-fatal profile sync error:', profileError);
+    // If schema lacks an optional column (e.g., is_verified), retry cleanly without breaking core student fields
+    if (error && error.message && (/column/i.test(error.message) || /schema cache/i.test(error.message))) {
+      console.warn('Profile schema column adjustment needed:', error.message);
+      const retryPayload = Object.assign({}, profilePayload);
+      ['is_verified', 'valid_until', 'phone', 'semester'].forEach(col => {
+        if (error.message.includes(col)) delete retryPayload[col];
+      });
+      const retryRes = await withTimeout(
+        supabase.from('profiles').upsert(retryPayload, { onConflict: 'id' }),
+        8000,
+        'Profile sync retry'
+      );
+      data = retryRes.data;
+      error = retryRes.error;
+    }
+
+    if (error) {
+      console.error('Profile sync failed:', error);
+      profileSyncResult = { success: false, error };
+      showToast('Failed to save student profile: ' + error.message, 'error');
+    } else {
+      profileSyncResult = { success: true, data, profile: profilePayload };
     }
   } catch (err) {
-    console.warn('Non-fatal profile sync exception:', err.message);
+    console.error('Profile sync failed:', err);
+    profileSyncResult = { success: false, error: err };
+    showToast('Failed to save student profile: ' + (err.message || 'Network timeout'), 'error');
   }
 
-  // 2. Sync public.id_verifications
-  if (studentId) {
+  // Sync public.id_verifications
+  if (studentIdVal) {
     try {
       const { error: idVerifError } = await withTimeout(
-        client
+        supabase
           .from('id_verifications')
           .upsert({
             user_id: user.id,
-            student_id: studentId,
-            full_name: fullName,
-            department: department,
-            blood_group: bloodGroup,
-            semester_enrolled: semester,
-            valid_until: validUntil,
+            student_id: studentIdVal,
+            full_name: resolvedFullName,
+            department: departmentVal,
+            blood_group: bloodGroupVal,
+            semester_enrolled: semesterVal,
+            valid_until: validUntilVal,
             status: 'verified',
             verified_at: new Date().toISOString()
           }, { onConflict: 'user_id' }),
@@ -1558,7 +1746,16 @@ async function syncVerificationRecordsToSupabase(registrationData = {}, explicit
     }
   }
 
-  return { success: true };
+  return profileSyncResult;
+}
+
+/**
+ * Syncs verified student profile and ID verification record to Supabase tables:
+ * - public.profiles
+ * - public.id_verifications
+ */
+async function syncVerificationRecordsToSupabase(registrationData = {}, explicitUser = null) {
+  return completeRegistration(explicitUser, null, registrationData);
 }
 
 /**
@@ -1651,34 +1848,22 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
   if (saveBtnText) saveBtnText.textContent = 'Saving profile...';
 
   try {
-    const rawAvatar = (window.currentRegistrationData && (window.currentRegistrationData.avatar_url || window.currentRegistrationData.avatarUrl)) || extractedAvatarDataUrl || uploadedIdFront || '';
+    const synced = syncRegDataFromInputs();
+    const rawAvatar = synced.avatarUrl || extractedAvatarDataUrl || uploadedIdFront || '';
 
-    const registrationData = window.currentRegistrationData || {
-      fullName: document.getElementById('regName')?.value.trim() || 'Student',
-      studentId: document.getElementById('regStudentId')?.value.trim() || '',
-      department: document.getElementById('regDepartment')?.value.trim() || 'ECSE',
-      bloodGroup: document.getElementById('regBloodGroup')?.value.trim() || 'A+',
-      semester: document.getElementById('regSemesterEnrolled')?.value.trim() || 'Summer 2024',
-      semesterEnrolled: document.getElementById('regSemesterEnrolled')?.value.trim() || 'Summer 2024',
-      validUntil: document.getElementById('regValidUntil')?.value.trim() || 'Spring 2028',
-      email: verifiedEmailAddress || document.getElementById('regEmail')?.value.trim().toLowerCase() || '',
+    const registrationData = {
+      fullName: getLiveFieldVal('regName', 'reg-full-name') || synced.fullName || 'Student',
+      studentId: getLiveFieldVal('regStudentId', 'reg-student-id') || synced.studentId || '',
+      department: getLiveFieldVal('regDepartment', 'reg-dept') || synced.department || 'ECSE',
+      bloodGroup: getLiveFieldVal('regBloodGroup', 'reg-blood-group') || synced.bloodGroup || 'A+',
+      semester: getLiveFieldVal('regSemesterEnrolled', 'reg-semester') || synced.semester || 'Summer 2024',
+      semesterEnrolled: getLiveFieldVal('regSemesterEnrolled', 'reg-semester') || synced.semester || 'Summer 2024',
+      validUntil: getLiveFieldVal('regValidUntil', 'reg-valid-until') || synced.validUntil || 'Spring 2028',
+      email: verifiedEmailAddress || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || synced.email || '',
       avatarUrl: rawAvatar || null,
       avatar_url: rawAvatar || null,
-      phone: document.getElementById('regPhone')?.value.trim() || null
+      phone: getLiveFieldVal('regPhone', 'reg-phone') || synced.phone || null
     };
-
-    if (!registrationData.semester && registrationData.semesterEnrolled) {
-      registrationData.semester = registrationData.semesterEnrolled;
-    }
-    if (!registrationData.email) {
-      registrationData.email = verifiedEmailAddress || document.getElementById('regEmail')?.value.trim().toLowerCase() || '';
-    }
-    if (!registrationData.avatarUrl && rawAvatar) {
-      registrationData.avatarUrl = rawAvatar;
-    }
-    if (!registrationData.phone) {
-      registrationData.phone = document.getElementById('regPhone')?.value.trim() || null;
-    }
 
     const supabaseClient = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
     let user = (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user : null;
@@ -6677,6 +6862,8 @@ if (typeof window !== 'undefined') {
   window.handlePasswordSetupSubmit = handlePasswordSetupSubmit;
   window.completeVerifiedRegistration = completeVerifiedRegistration;
   window.handleRegisterSubmit = handleRegisterSubmit;
+  window.completeRegistration = completeRegistration;
+  window.syncRegDataFromInputs = syncRegDataFromInputs;
   window.handleLogout = handleLogout;
   window.openDashboard = openDashboard;
   window.closeDashboardModal = closeDashboardModal;

@@ -237,25 +237,31 @@
       'regDepartment',
       'regBloodGroup',
       'regSemesterEnrolled',
-      'regValidUntil',
-      'regEmail'
+      'regValidUntil'
     ];
 
     fields.forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.value = '';
-        if (id === 'regEmail') {
-          el.placeholder = 'name@nub.ac.bd or personal email';
-          el.readOnly = false;
-        } else {
-          el.readOnly = true;
-        }
+        el.readOnly = false;
         el.classList.remove('is-autofilled');
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
       }
     });
+
+    if (window.regData && typeof window.regData === 'object') {
+      Object.assign(window.regData, {
+        fullName: '',
+        studentId: '',
+        department: 'ECSE',
+        bloodGroup: '',
+        semester: '',
+        validUntil: '',
+        avatarUrl: ''
+      });
+    }
 
     window.currentRegistrationData = null;
     window.isFrontCardVerified = false;
@@ -601,7 +607,7 @@
       if (regName) regName.value = fullName;
       if (regStudentId) {
         regStudentId.value = studentId;
-        regStudentId.readOnly = true;
+        regStudentId.readOnly = false;
       }
       if (regDepartment) regDepartment.value = program;
       if (regBloodGroup) regBloodGroup.value = bloodGroup;
@@ -617,19 +623,40 @@
       window.extractedAvatarDataUrl = realAvatar;
       window.uploadedIdFront = realAvatar;
 
-      // Set window.currentRegistrationData.avatarUrl to this cropped base64 string so Supabase user profile saves this exact photo
+      const phoneVal = document.getElementById('regPhone')?.value?.trim() || '';
+
+      // Populate central regData state & window.currentRegistrationData
       window.currentRegistrationData = {
         fullName: fullName,
         studentId: studentId,
         department: program,
         bloodGroup: bloodGroup,
+        semester: semester,
         semesterEnrolled: semester,
         validUntil: validUntil,
         email: email,
+        phone: phoneVal,
         avatarUrl: realAvatar,
         avatar_url: realAvatar,
         rawText: raw
       };
+
+      if (window.regData && typeof window.regData === 'object') {
+        Object.assign(window.regData, {
+          email: email || window.regData.email || '',
+          fullName: fullName,
+          studentId: studentId,
+          department: program,
+          bloodGroup: bloodGroup,
+          semester: semester,
+          validUntil: validUntil,
+          phone: phoneVal || window.regData.phone || '',
+          avatarUrl: realAvatar
+        });
+      }
+      if (typeof global.syncRegDataFromInputs === 'function') {
+        global.syncRegDataFromInputs();
+      }
 
       global.dispatchEvent(
         new CustomEvent('idCardScanned', { detail: window.currentRegistrationData })

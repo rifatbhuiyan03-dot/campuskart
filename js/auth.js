@@ -295,70 +295,65 @@
     const userId = (verifiedUser && verifiedUser.id) || (regInfo && regInfo.userId) || ('nub-user-' + Date.now().toString().slice(-5));
     const userMeta = (verifiedUser && verifiedUser.user_metadata) || {};
 
-    const email = (verifiedUser && verifiedUser.email) || (regInfo && regInfo.email) || '';
-    const fullName = resolveSafeName((regInfo && regInfo.fullName) || userMeta.full_name, verifiedUser, email);
-    const studentId = (regInfo && regInfo.studentId) || userMeta.student_id || '42240201669';
-    const department = (regInfo && regInfo.department) || userMeta.department || 'ECSE';
-    const bloodGroup = (regInfo && regInfo.bloodGroup) || userMeta.blood_group || 'A+';
-    const semester = (regInfo && regInfo.semester) || userMeta.semester || 'Summer 2024';
-    const validUntil = (regInfo && regInfo.validUntil) || userMeta.valid_until || 'Spring 2028';
-    const avatarUrl = (regInfo && regInfo.avatarUrl) || userMeta.avatar_url || '';
-    const phone = (regInfo && regInfo.phone) || userMeta.phone || '+8801712345678';
+    let storedPending = {};
+    try {
+      const rawPending = sessionStorage.getItem('campuskart_pending_reg_data');
+      if (rawPending) storedPending = JSON.parse(rawPending) || {};
+    } catch (_) {}
+
+    const globalReg = (typeof window !== 'undefined' && window.regData) ? window.regData : {};
+    const mergedInfo = Object.assign({}, storedPending, globalReg, regInfo || {});
+
+    const email = (verifiedUser && verifiedUser.email) || mergedInfo.email || '';
+    const fullName = resolveSafeName(mergedInfo.fullName || userMeta.full_name, verifiedUser, email);
+    const studentId = mergedInfo.studentId || userMeta.student_id || '';
+    const department = mergedInfo.department || userMeta.department || 'ECSE';
+    const bloodGroup = mergedInfo.bloodGroup || userMeta.blood_group || 'A+';
+    const semester = mergedInfo.semester || mergedInfo.semesterEnrolled || userMeta.semester || 'Summer 2024';
+    const validUntil = mergedInfo.validUntil || userMeta.valid_until || 'Spring 2028';
+    const avatarUrl = mergedInfo.avatarUrl || userMeta.avatar_url || '';
+    const phone = mergedInfo.phone || userMeta.phone || null;
 
     if (supabase && verifiedUser && verifiedUser.id) {
-      const profilePayload = {
-        id: verifiedUser.id,
-        full_name: fullName,
-        student_id: studentId,
-        email,
-        department,
-        blood_group: bloodGroup,
-        semester,
-        valid_until: validUntil,
-        avatar_url: avatarUrl || null,
-        phone,
-        is_verified: true,
-        updated_at: new Date().toISOString()
-      };
+      if (typeof window !== 'undefined' && typeof window.completeRegistration === 'function') {
+        await window.completeRegistration(verifiedUser, supabase, {
+          email,
+          fullName,
+          studentId,
+          department,
+          bloodGroup,
+          semester,
+          validUntil,
+          avatarUrl,
+          phone
+        });
+      } else {
+        const profilePayload = {
+          id: verifiedUser.id,
+          email,
+          full_name: fullName,
+          student_id: studentId || null,
+          department,
+          blood_group: bloodGroup || null,
+          semester: semester || null,
+          valid_until: validUntil || null,
+          phone: phone || null,
+          avatar_url: avatarUrl || null,
+          is_verified: true,
+          updated_at: new Date().toISOString()
+        };
 
-      try {
-        const { error: profileError } = await withAuthTimeout(
-          supabase
-            .from('profiles')
-            .upsert(profilePayload, { onConflict: 'id' }),
-          8000,
-          'Profile sync'
-        );
-
-        if (profileError) {
-          console.warn('Non-fatal profile sync error:', profileError);
-        }
-      } catch (profileSyncErr) {
-        console.warn('Non-fatal profile sync timeout/exception:', profileSyncErr.message);
-      }
-
-      if (typeof syncVerificationRecordsToSupabase === 'function') {
         try {
-          await withAuthTimeout(
-            syncVerificationRecordsToSupabase(
-              {
-                fullName,
-                studentId,
-                email,
-                department,
-                bloodGroup,
-                semester,
-                validUntil,
-                avatarUrl,
-                phone
-              },
-              verifiedUser
-            ),
+          const { error: profileError } = await withAuthTimeout(
+            supabase.from('profiles').upsert(profilePayload, { onConflict: 'id' }),
             8000,
-            'ID verification sync'
+            'Profile sync'
           );
-        } catch (syncErr) {
-          console.warn('Non-fatal verification sync notice:', syncErr.message);
+          if (profileError) {
+            console.error('Profile sync failed:', profileError);
+          }
+        } catch (profileSyncErr) {
+          console.error('Profile sync failed:', profileSyncErr);
         }
       }
     }
