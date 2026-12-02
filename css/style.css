@@ -360,3 +360,146 @@ html.dark .text-indigo-700,
 html.dark .text-indigo-600 {
   color: #a5b4fc !important;
 }
+
+/* 10. Animated Hero Carousel Banner (Zero CLS, Varsity Market Style) */
+.hero-carousel-container {
+  position: relative;
+  width: 100%;
+  height: 265px;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  border: 1px solid #f3f4f6;
+  background-color: #0f172a;
+  box-shadow: 0 20px 45px -12px rgba(79, 70, 229, 0.22), 0 8px 24px -4px rgba(15, 23, 42, 0.12);
+  touch-action: pan-y;
+  user-select: none;
+}
+
+@media (min-width: 640px) {
+  .hero-carousel-container {
+    height: 320px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-carousel-container {
+    height: 380px;
+  }
+}
+
+html.dark .hero-carousel-container {
+  border-color: #1f2937;
+  box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(129, 140, 248, 0.12);
+}
+
+.hero-carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+.hero-carousel-slide {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.hero-carousel-slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 6s ease-out;
+}
+
+.hero-carousel-slide.is-active img {
+  transform: scale(1.04);
+}
+
+.hero-carousel-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(15, 23, 42, 0.9) 0%,
+    rgba(15, 23, 42, 0.52) 52%,
+    rgba(15, 23, 42, 0.16) 100%
+  );
+  pointer-events: none;
+}
+
+.hero-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  transition: opacity 0.22s ease, background-color 0.2s ease, transform 0.2s ease;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (min-width: 768px) {
+  .hero-carousel-arrow {
+    opacity: 0;
+  }
+  .hero-carousel-container:hover .hero-carousel-arrow,
+  .hero-carousel-container:focus-within .hero-carousel-arrow {
+    opacity: 1;
+  }
+}
+
+.hero-carousel-arrow:hover {
+  background-color: rgba(79, 70, 229, 0.85);
+  border-color: rgba(199, 210, 254, 0.5);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.hero-carousel-dots {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background-color: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.hero-carousel-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.45);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s ease;
+}
+
+.hero-carousel-dot:hover {
+  background-color: rgba(255, 255, 255, 0.8);
+}
+
+.hero-carousel-dot.active {
+  width: 24px;
+  background-color: #ffffff;
+}

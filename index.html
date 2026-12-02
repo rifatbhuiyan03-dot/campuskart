@@ -308,24 +308,221 @@
           </div>
         </div>
 
-        <!-- Right Column: Rounded Campus Architecture Card with Ambient Shadow -->
+        <!-- Right Column: Animated Hero Carousel / Campus Ads Banner -->
         <div class="lg:col-span-6">
-          <div class="relative max-w-lg lg:max-w-none mx-auto">
+          <div class="hero-image-wrapper relative max-w-lg lg:max-w-none mx-auto">
             <div class="absolute -inset-3 rounded-[2rem] bg-gradient-to-tr from-indigo-500/20 via-violet-400/15 to-purple-400/20 blur-2xl pointer-events-none"></div>
-            <div class="relative rounded-3xl overflow-hidden bg-white border border-gray-100 hero-card-glow aspect-[16/10]">
-              <img src="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80"
-                   alt="Northern University Bangladesh Campus Architecture"
-                   class="w-full h-full object-cover" />
-              <div class="absolute inset-0 bg-gradient-to-t from-slate-900/55 via-transparent to-transparent"></div>
-              <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white">
-                <div class="flex items-center gap-2 bg-white/15 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20 text-xs font-medium">
-                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                  <span>Northern University Bangladesh • Ashkona</span>
+
+            <div class="hero-carousel-container" id="heroCarousel" role="region" aria-roledescription="carousel" aria-label="Featured Campus Deals" tabindex="0">
+              <div class="hero-carousel-track" id="heroCarouselTrack">
+
+                <!-- Slide 1: Engineering Calculators & Lab Kits -->
+                <div class="hero-carousel-slide is-active" data-slide-index="0">
+                  <img src="https://images.unsplash.com/photo-1517077304055-6e89abbf09b0?auto=format&fit=crop&w=1200&q=80"
+                       alt="Engineering Calculators and Lab Kits"
+                       onerror="this.src='https://images.unsplash.com/photo-1594980596870-8aa52a78d8cd?auto=format&fit=crop&w=1200&q=80'" />
+                  <div class="hero-carousel-overlay"></div>
+                  <div class="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-7 z-10 flex flex-col items-start gap-2 sm:gap-2.5 text-white">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/90 backdrop-blur-md text-[11px] font-bold tracking-wide uppercase shadow-sm">
+                      <i class="fa-solid fa-bolt text-[10px]"></i>
+                      <span>Hot Campus Ad</span>
+                    </span>
+                    <h2 class="text-lg sm:text-2xl font-extrabold leading-tight tracking-tight max-w-md drop-shadow-sm">
+                      Engineering Calculators &amp; Lab Kits
+                    </h2>
+                    <div class="flex items-center justify-between gap-3 w-full flex-wrap">
+                      <p class="text-xs sm:text-sm text-slate-200 font-medium">
+                        Casio fx-991MS, Breadboards &amp; IC kits from <span class="text-white font-bold">৳50 / wk</span>
+                      </p>
+                      <button type="button" onclick="heroCarouselAction('category', 'Electronics')" class="px-4 py-1.5 sm:py-2 rounded-full bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>View Deal</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <span class="hidden sm:inline-flex items-center gap-1.5 bg-indigo-600/90 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-semibold">
-                  <i class="fa-solid fa-shield-halved text-[11px]"></i>
-                  <span>Student ID Verified</span>
-                </span>
+
+                <!-- Slide 2: Semester Clearance: Textbooks up to 70% off -->
+                <div class="hero-carousel-slide" data-slide-index="1">
+                  <img src="https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=1200&q=80"
+                       alt="Semester Clearance Textbooks up to 70% off"
+                       onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=1200&q=80'" />
+                  <div class="hero-carousel-overlay"></div>
+                  <div class="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-7 z-10 flex flex-col items-start gap-2 sm:gap-2.5 text-white">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/90 backdrop-blur-md text-[11px] font-bold tracking-wide uppercase shadow-sm">
+                      <i class="fa-solid fa-book-open text-[10px]"></i>
+                      <span>Semester Clearance</span>
+                    </span>
+                    <h2 class="text-lg sm:text-2xl font-extrabold leading-tight tracking-tight max-w-md drop-shadow-sm">
+                      Semester Clearance: Textbooks up to 70% off
+                    </h2>
+                    <div class="flex items-center justify-between gap-3 w-full flex-wrap">
+                      <p class="text-xs sm:text-sm text-slate-200 font-medium">
+                        CSE, EEE &amp; BBA course editions starting at <span class="text-white font-bold">৳30 / wk</span>
+                      </p>
+                      <button type="button" onclick="heroCarouselAction('category', 'Textbooks')" class="px-4 py-1.5 sm:py-2 rounded-full bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>Explore Category</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Slide 3: Hostel & Room Essentials -->
+                <div class="hero-carousel-slide" data-slide-index="2">
+                  <img src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80"
+                       alt="Hostel and Dorm Room Essentials"
+                       onerror="this.src='https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=80'" />
+                  <div class="hero-carousel-overlay"></div>
+                  <div class="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-7 z-10 flex flex-col items-start gap-2 sm:gap-2.5 text-white">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/90 backdrop-blur-md text-[11px] font-bold tracking-wide uppercase shadow-sm">
+                      <i class="fa-solid fa-star text-[10px]"></i>
+                      <span>Student Pick</span>
+                    </span>
+                    <h2 class="text-lg sm:text-2xl font-extrabold leading-tight tracking-tight max-w-md drop-shadow-sm">
+                      Hostel &amp; Room Essentials
+                    </h2>
+                    <div class="flex items-center justify-between gap-3 w-full flex-wrap">
+                      <p class="text-xs sm:text-sm text-slate-200 font-medium">
+                        Study desk lamps, kettles &amp; fans from <span class="text-white font-bold">৳250</span>
+                      </p>
+                      <button type="button" onclick="heroCarouselAction('category', 'Appliances')" class="px-4 py-1.5 sm:py-2 rounded-full bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>Explore Category</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Slide 4: Electronics & Gadgets Exchange -->
+                <div class="hero-carousel-slide" data-slide-index="3">
+                  <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80"
+                       alt="Electronics and Gadgets Exchange"
+                       onerror="this.src='https://images.unsplash.com/photo-1588508065123-287b28e013da?auto=format&fit=crop&w=1200&q=80'" />
+                  <div class="hero-carousel-overlay"></div>
+                  <div class="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-7 z-10 flex flex-col items-start gap-2 sm:gap-2.5 text-white">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/90 backdrop-blur-md text-[11px] font-bold tracking-wide uppercase shadow-sm">
+                      <i class="fa-solid fa-arrows-rotate text-[10px]"></i>
+                      <span>Featured Deal</span>
+                    </span>
+                    <h2 class="text-lg sm:text-2xl font-extrabold leading-tight tracking-tight max-w-md drop-shadow-sm">
+                      Electronics &amp; Gadgets Exchange
+                    </h2>
+                    <div class="flex items-center justify-between gap-3 w-full flex-wrap">
+                      <p class="text-xs sm:text-sm text-slate-200 font-medium">
+                        Swap Arduino kits, USB hubs &amp; headphones peer-to-peer
+                      </p>
+                      <button type="button" onclick="heroCarouselAction('transaction', 'Exchange')" class="px-4 py-1.5 sm:py-2 rounded-full bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>View Deal</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Slide 5: Official Northern University Varsity Merchandise -->
+                <div class="hero-carousel-slide" data-slide-index="4">
+                  <img src="https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=1200&q=80"
+                       alt="Official Northern University Varsity Merchandise and Stationery"
+                       onerror="this.src='https://images.unsplash.com/photo-1456735190827-d1262f71b8a3?auto=format&fit=crop&w=1200&q=80'" />
+                  <div class="hero-carousel-overlay"></div>
+                  <div class="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-7 z-10 flex flex-col items-start gap-2 sm:gap-2.5 text-white">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-600/90 backdrop-blur-md text-[11px] font-bold tracking-wide uppercase shadow-sm">
+                      <i class="fa-solid fa-graduation-cap text-[10px]"></i>
+                      <span>Varsity Pride</span>
+                    </span>
+                    <h2 class="text-lg sm:text-2xl font-extrabold leading-tight tracking-tight max-w-md drop-shadow-sm">
+                      Official Northern University Varsity Merchandise
+                    </h2>
+                    <div class="flex items-center justify-between gap-3 w-full flex-wrap">
+                      <p class="text-xs sm:text-sm text-slate-200 font-medium">
+                        Drafting sets, campus bags &amp; NUB stationery from <span class="text-white font-bold">৳150</span>
+                      </p>
+                      <button type="button" onclick="heroCarouselAction('category', 'Stationery & Supplies')" class="px-4 py-1.5 sm:py-2 rounded-full bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>Explore Category</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Slide 6: Peer-to-Peer Bicycle & Transit Deals -->
+                <div class="hero-carousel-slide" data-slide-index="5">
+                  <img src="https://images.unsplash.com/photo-1485965120184-e220f721d03e?auto=format&fit=crop&w=1200&q=80"
+                       alt="Peer-to-Peer Bicycle and Transit Deals"
+                       onerror="this.src='https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=80'" />
+                  <div class="hero-carousel-overlay"></div>
+                  <div class="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-7 z-10 flex flex-col items-start gap-2 sm:gap-2.5 text-white">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/90 backdrop-blur-md text-[11px] font-bold tracking-wide uppercase shadow-sm">
+                      <i class="fa-solid fa-bicycle text-[10px]"></i>
+                      <span>Campus Commute</span>
+                    </span>
+                    <h2 class="text-lg sm:text-2xl font-extrabold leading-tight tracking-tight max-w-md drop-shadow-sm">
+                      Peer-to-Peer Bicycle &amp; Transit Deals
+                    </h2>
+                    <div class="flex items-center justify-between gap-3 w-full flex-wrap">
+                      <p class="text-xs sm:text-sm text-slate-200 font-medium">
+                        Commuter gear, locks &amp; campus backpacks from <span class="text-white font-bold">৳250</span>
+                      </p>
+                      <button type="button" onclick="heroCarouselAction('category', 'Accessories')" class="px-4 py-1.5 sm:py-2 rounded-full bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>Explore Category</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Slide 7: Verified Student Marketplace Promo -->
+                <div class="hero-carousel-slide" data-slide-index="6">
+                  <img src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80"
+                       alt="Verified Student Marketplace at Northern University Bangladesh"
+                       onerror="this.src='https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1200&q=80'" />
+                  <div class="hero-carousel-overlay"></div>
+                  <div class="absolute inset-x-0 bottom-12 sm:bottom-14 px-5 sm:px-7 z-10 flex flex-col items-start gap-2 sm:gap-2.5 text-white">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-600/95 backdrop-blur-md text-[11px] font-bold tracking-wide uppercase shadow-sm">
+                      <i class="fa-solid fa-shield-halved text-[10px]"></i>
+                      <span>NUB Verified</span>
+                    </span>
+                    <h2 class="text-lg sm:text-2xl font-extrabold leading-tight tracking-tight max-w-md drop-shadow-sm">
+                      Verified Student Marketplace Promo
+                    </h2>
+                    <div class="flex items-center justify-between gap-3 w-full flex-wrap">
+                      <p class="text-xs sm:text-sm text-slate-200 font-medium">
+                        100% Student ID verified &bull; Hand-to-hand pickup on campus
+                      </p>
+                      <button type="button" onclick="heroCarouselAction('browse', 'All Categories')" class="px-4 py-1.5 sm:py-2 rounded-full bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>View Deal</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- Left / Right Chevron Controls -->
+              <button type="button"
+                      id="heroCarouselPrev"
+                      aria-label="Previous slide"
+                      class="hero-carousel-arrow left-3">
+                <i class="fa-solid fa-chevron-left text-xs"></i>
+              </button>
+              <button type="button"
+                      id="heroCarouselNext"
+                      aria-label="Next slide"
+                      class="hero-carousel-arrow right-3">
+                <i class="fa-solid fa-chevron-right text-xs"></i>
+              </button>
+
+              <!-- Bottom Center Indicator Pills -->
+              <div class="hero-carousel-dots" id="heroCarouselDots" role="tablist" aria-label="Choose a featured slide">
+                <button type="button" class="hero-carousel-dot active" data-slide="0" role="tab" aria-selected="true" aria-label="Slide 1"></button>
+                <button type="button" class="hero-carousel-dot" data-slide="1" role="tab" aria-selected="false" aria-label="Slide 2"></button>
+                <button type="button" class="hero-carousel-dot" data-slide="2" role="tab" aria-selected="false" aria-label="Slide 3"></button>
+                <button type="button" class="hero-carousel-dot" data-slide="3" role="tab" aria-selected="false" aria-label="Slide 4"></button>
+                <button type="button" class="hero-carousel-dot" data-slide="4" role="tab" aria-selected="false" aria-label="Slide 5"></button>
+                <button type="button" class="hero-carousel-dot" data-slide="5" role="tab" aria-selected="false" aria-label="Slide 6"></button>
+                <button type="button" class="hero-carousel-dot" data-slide="6" role="tab" aria-selected="false" aria-label="Slide 7"></button>
               </div>
             </div>
           </div>
@@ -1471,6 +1668,7 @@
   <script src="js/supabase-config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/carousel.js"></script>
   <script src="js/ocr-scanner.js"></script>
 </body>
 </html>
