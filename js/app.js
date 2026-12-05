@@ -521,7 +521,7 @@ function updateAuthUI() {
                    alt="${currentUser.name}" 
                    class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
-              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+              <span class="verified-pulse-badge absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" title="Verified Student"></span>
             </div>
             <span class="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[110px] truncate group-hover:text-indigo-600 transition-colors">${currentUser.name}</span>
             <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
@@ -6166,7 +6166,9 @@ function renderSellersSection() {
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5">
               <h3 class="seller-name text-sm font-bold text-slate-900 truncate">${seller.name}</h3>
-              <i class="fa-solid fa-circle-check text-indigo-600 text-[11px] shrink-0" title="Verified NUB Student"></i>
+              <span class="verified-pulse-badge text-emerald-500 shrink-0" title="Verified NUB Student">
+                <i class="fa-solid fa-circle-check text-[11px]"></i>
+              </span>
             </div>
             <p class="seller-meta text-xs text-gray-500 truncate mt-0.5">${shortDept}</p>
             <div class="badge mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
@@ -6646,8 +6648,11 @@ function openDetailsModal(itemId) {
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <h4 class="seller-name text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
-                  <span class="badge inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0">
-                    <i class="fa-solid fa-circle-check text-[9px]"></i>Verified
+                  <span class="badge badge-highlight inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold shrink-0">
+                    <span class="verified-pulse-badge text-emerald-500">
+                      <i class="fa-solid fa-circle-check text-[9px]"></i>
+                    </span>
+                    <span>Verified</span>
                   </span>
                 </div>
                 

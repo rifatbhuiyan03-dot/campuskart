@@ -466,6 +466,10 @@ html.dark .category-pill:hover {
   box-shadow: 0 12px 22px -6px rgba(79, 70, 229, 0.58);
 }
 
+.varsity-btn-primary:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
 .varsity-btn-primary:disabled {
   opacity: 0.68;
   cursor: not-allowed;
