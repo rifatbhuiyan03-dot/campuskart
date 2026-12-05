@@ -498,3 +498,288 @@ html.dark .auth-tab.active {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ==========================================================================
+   BLENDY-INSPIRED MULTI-LAYERED HERO PRODUCT SLIDER (#heroSlider)
+   ========================================================================== */
+
+#heroSlider {
+  position: relative;
+  width: 100%;
+  height: 440px;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  border-bottom: 1px solid var(--border-light);
+}
+
+@media (min-width: 640px) {
+  #heroSlider {
+    height: 500px;
+  }
+}
+
+@media (min-width: 1024px) {
+  #heroSlider {
+    height: 560px;
+  }
+}
+
+/* Individual Full-Bleed Pastel Slides */
+#heroSlider .slide {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  will-change: clip-path;
+}
+
+#heroSlider .slide.is-active,
+#heroSlider .slide.is-entering,
+#heroSlider .slide.is-leaving {
+  display: block;
+}
+
+#heroSlider .slide[data-theme-slide="academic"] {
+  background-color: #ece7ff;
+}
+
+#heroSlider .slide[data-theme-slide="hardware"] {
+  background-color: #e0f2fe;
+}
+
+#heroSlider .slide[data-theme-slide="peripherals"] {
+  background-color: #fef3c7;
+}
+
+/* Proportional 1440x900 Design Frame Scaled to Viewport */
+.hero-design-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hero-design-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1440px;
+  height: 900px;
+  transform: translate(-50%, -50%) scale(var(--hero-frame-scale, 1));
+  transform-origin: center center;
+}
+
+/* 5-Layer Z-Index Hierarchy */
+.hero-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.layer-word { z-index: 1; display: flex; align-items: center; justify-content: center; }
+.layer-shadow { z-index: 2; }
+.layer-center { z-index: 3; display: flex; align-items: center; justify-content: center; }
+.layer-floating { z-index: 4; }
+.layer-corners { z-index: 5; }
+
+/* Layer 1: Giant Background Category Word (Poppins 700) */
+.hero-giant-word {
+  font-family: 'Poppins', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+  font-size: 235px;
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.72);
+  text-transform: uppercase;
+  white-space: nowrap;
+  user-select: none;
+  text-shadow: 0 20px 50px rgba(15, 23, 42, 0.04);
+}
+
+/* Layer 2: Soft Elliptical Radial Drop Shadows */
+.hero-radial-shadow {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.16) 0%, rgba(15, 23, 42, 0.05) 48%, transparent 74%);
+  filter: blur(8px);
+}
+
+/* Layer 4: Idle Vertical Bobbing Foreground Assets */
+.hero-float-item {
+  position: absolute;
+  animation: heroFloatBob var(--bob-duration, 3.8s) ease-in-out var(--bob-delay, -1.2s) infinite alternate;
+  will-change: transform;
+  filter: drop-shadow(0 18px 28px rgba(15, 23, 42, 0.12));
+}
+
+@keyframes heroFloatBob {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(var(--bob-rot-start, -2deg));
+  }
+  100% {
+    transform: translate3d(0, 12px, 0) rotate(var(--bob-rot-end, 2deg));
+  }
+}
+
+/* Layer 5: Blurred Foreground Camera Depth-of-Field Corner Assets */
+.hero-corner-asset {
+  position: absolute;
+  filter: blur(8px);
+  opacity: 0.88;
+  will-change: transform;
+}
+
+/* Top Interactive Bar (Brand Headline + Category Tabs with Sliding Underline) */
+.hero-top-overlay {
+  position: relative;
+  z-index: 25;
+}
+
+.hero-tabs-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 9999px;
+  box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.08);
+}
+
+.hero-tab-btn {
+  position: relative;
+  z-index: 2;
+  padding: 0.45rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #475569;
+  border-radius: 9999px;
+  transition: color 0.25s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hero-tab-btn.is-active {
+  color: #4f46e5;
+  font-weight: 700;
+}
+
+.hero-tab-underline {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #4f46e5, #818cf8);
+  transition: all 0.5s cubic-bezier(0.65, 0, 0.35, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Bottom Slide Info Card & CTA */
+.hero-bottom-overlay {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  pointer-events: none;
+}
+
+.hero-slide-cta-card {
+  pointer-events: auto;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.12);
+}
+
+/* Protect crisp slate contrast inside pastel slides even when dark mode is enabled */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-pastel-text-dark {
+  color: #0f172a !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-pastel-text-muted {
+  color: #475569 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-tabs-track,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-slide-cta-card {
+  background: rgba(15, 23, 42, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-tab-btn {
+  color: #cbd5e1 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-tab-btn.is-active {
+  color: #a5b4fc !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-slider-arrow {
+  background: rgba(15, 23, 42, 0.78) !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Corner Floating Arrow Controls */
+.hero-slider-arrow {
+  position: absolute;
+  bottom: 1.35rem;
+  z-index: 30;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  color: #1e293b;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, color 0.2s ease;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .hero-slider-arrow {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+  .hero-slider-arrow:hover {
+    transform: translateY(-50%) scale(1.07);
+  }
+  .hero-slider-arrow:active {
+    transform: translateY(-50%) scale(0.95);
+  }
+}
+
+.hero-slider-arrow:hover {
+  background: #4f46e5;
+  color: #ffffff;
+  border-color: #4f46e5;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .hero-float-item {
+    animation: none !important;
+  }
+  .hero-tab-underline {
+    transition: none !important;
+  }
+}
