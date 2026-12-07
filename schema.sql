@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS public.items (
     condition TEXT NOT NULL CHECK (condition IN ('Brand New', 'Like New', 'Good', 'Fair')),
     image_url TEXT,
     seller_id TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'borrowed', 'sold', 'requested')),
+    status TEXT NOT NULL DEFAULT 'Available' CHECK (status IN ('available', 'borrowed', 'sold', 'requested', 'completed', 'Available', 'Borrowed', 'Sold', 'Requested', 'Completed')),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     
     -- Additional helper columns for campus UI and metadata
@@ -357,3 +357,52 @@ INSERT INTO public.transactions (
     NULL
 )
 ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================================
+-- MIGRATION: ITEM STATUS & "LOOKING FOR / WANTED" REVERSE REQUEST BOARD
+-- ============================================================================
+
+-- 1. Ensure items table has status column with default 'Available'
+ALTER TABLE public.items
+ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Available';
+
+-- 2. Create the requests table for the "Wanted" feed
+CREATE TABLE IF NOT EXISTS public.requests (
+  id BIGSERIAL PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  student_name TEXT NOT NULL,
+  student_id TEXT NOT NULL,
+  department TEXT NOT NULL,
+  title TEXT NOT NULL,
+  course_code TEXT,
+  urgency TEXT DEFAULT 'Standard', -- 'Standard', 'Urgent (24h)', 'Exam Prep'
+  budget_range TEXT,
+  contact_note TEXT,
+  status TEXT DEFAULT 'Open', -- 'Open', 'Fulfilled'
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 3. Grants and RLS for requests
+GRANT ALL ON TABLE public.requests TO postgres, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.requests TO authenticated;
+GRANT SELECT ON TABLE public.requests TO anon;
+
+ALTER TABLE public.requests ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Requests viewable by all" ON public.requests;
+CREATE POLICY "Requests viewable by all"
+ON public.requests FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Authenticated users can create requests" ON public.requests;
+CREATE POLICY "Authenticated users can create requests"
+ON public.requests FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Owners can update or close requests" ON public.requests;
+CREATE POLICY "Owners can update or close requests"
+ON public.requests FOR UPDATE
+USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Owners can delete requests" ON public.requests;
+CREATE POLICY "Owners can delete requests"
+ON public.requests FOR DELETE
+USING (auth.uid() = user_id);

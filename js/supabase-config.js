@@ -399,6 +399,167 @@ const SupabaseService = {
   },
 
   /**
+   * Update a single item's availability status ('Available', 'Sold', 'Completed', etc.)
+   * Falls back automatically to lowercase legacy enum values if a CHECK constraint rejects mixed case.
+   */
+  async updateItemStatus(itemId, nextStatus) {
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'local', error: 'Supabase not configured' };
+    }
+
+    const candidates = [nextStatus];
+    const lower = String(nextStatus || 'available').toLowerCase();
+    if (!candidates.includes(lower)) candidates.push(lower);
+    if (lower === 'completed' && !candidates.includes('sold')) candidates.push('sold');
+
+    let lastErr = null;
+    for (const statusValue of candidates) {
+      try {
+        const { data, error } = await supabaseClient
+          .from('items')
+          .update({ status: statusValue })
+          .eq('id', itemId)
+          .select();
+
+        if (!error) {
+          return { success: true, mode: 'cloud', data: data?.[0] || null, status: statusValue };
+        }
+        lastErr = error;
+        // Only retry alternate status strings on PostgreSQL CHECK constraint violation (23514)
+        if (error.code !== '23514' && !String(error.message || '').toLowerCase().includes('check constraint')) {
+          break;
+        }
+      } catch (err) {
+        lastErr = err;
+        break;
+      }
+    }
+
+    console.warn('Supabase updateItemStatus fallback:', lastErr?.message || lastErr);
+    return { success: false, mode: 'local', error: lastErr?.message || 'Unable to update item status' };
+  },
+
+  /**
+   * Fetch all "Looking For / Wanted" requests from Supabase 'requests' table
+   */
+  async fetchRequests() {
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'local', data: [] };
+    }
+
+    try {
+      const { data, error } = await supabaseClient
+        .from('requests')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud', data: data || [] };
+    } catch (err) {
+      console.warn('Supabase fetchRequests notice:', err.message);
+      return { success: false, mode: 'local', data: [], error: err.message };
+    }
+  },
+
+  /**
+   * Insert a new "Looking For / Wanted" request into Supabase 'requests' table
+   */
+  async createRequest(requestPayload) {
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'local', error: 'Supabase not configured' };
+    }
+
+    try {
+      const { data: sessionRes } = await supabaseClient.auth.getSession();
+      const authUser = sessionRes?.session?.user || null;
+      if (!authUser || !authUser.id) {
+        return { success: false, mode: 'local', error: 'No authenticated Supabase user session' };
+      }
+
+      const dbRow = {
+        user_id: authUser.id,
+        student_name: requestPayload.student_name,
+        student_id: requestPayload.student_id,
+        department: requestPayload.department || 'ECSE',
+        title: requestPayload.title,
+        course_code: requestPayload.course_code || null,
+        urgency: requestPayload.urgency || 'Standard',
+        budget_range: requestPayload.budget_range || null,
+        contact_note: requestPayload.contact_note || null,
+        status: requestPayload.status || 'Open'
+      };
+
+      const { data, error } = await supabaseClient
+        .from('requests')
+        .insert([dbRow])
+        .select();
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud', data: data?.[0] || null };
+    } catch (err) {
+      console.warn('Supabase createRequest fallback:', err.message);
+      return { success: false, mode: 'local', error: err.message };
+    }
+  },
+
+  /**
+   * Update a Wanted request status ('Open' | 'Fulfilled') for the owning authenticated user
+   */
+  async updateRequestStatus(requestId, newStatus) {
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'local', error: 'Supabase not configured' };
+    }
+
+    try {
+      const { data: sessionRes } = await supabaseClient.auth.getSession();
+      const authUser = sessionRes?.session?.user || null;
+      if (!authUser || !authUser.id) {
+        return { success: false, mode: 'local', error: 'No authenticated Supabase user session' };
+      }
+
+      const { data, error } = await supabaseClient
+        .from('requests')
+        .update({ status: newStatus })
+        .eq('id', requestId)
+        .select();
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud', data: data?.[0] || null };
+    } catch (err) {
+      console.warn('Supabase updateRequestStatus fallback:', err.message);
+      return { success: false, mode: 'local', error: err.message };
+    }
+  },
+
+  /**
+   * Delete a Wanted request for the owning authenticated user
+   */
+  async deleteRequest(requestId) {
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'local', error: 'Supabase not configured' };
+    }
+
+    try {
+      const { data: sessionRes } = await supabaseClient.auth.getSession();
+      const authUser = sessionRes?.session?.user || null;
+      if (!authUser || !authUser.id) {
+        return { success: false, mode: 'local', error: 'No authenticated Supabase user session' };
+      }
+
+      const { error } = await supabaseClient
+        .from('requests')
+        .delete()
+        .eq('id', requestId);
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud' };
+    } catch (err) {
+      console.warn('Supabase deleteRequest fallback:', err.message);
+      return { success: false, mode: 'local', error: err.message };
+    }
+  },
+
+  /**
    * 1-Click Seed Tool: Push all 10 realistic NUB items and initial transaction to Supabase
    */
   async seedSampleDataToCloud(sampleItems) {

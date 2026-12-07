@@ -124,6 +124,52 @@ const STORAGE_WISHLIST_KEY = 'campuskart_wishlist_v2';
 const STORAGE_AUTH_KEY = 'campuskart_auth_session_v2';
 const STORAGE_USERS_KEY = 'campuskart_registered_users_v2';
 const STORAGE_REVIEWS_KEY = 'campuskart_reviews_v2';
+const STORAGE_REQUESTS_KEY = 'campuskart_wanted_requests_v1';
+
+const INITIAL_WANTED_REQUESTS = [
+  {
+    id: 'req-seed-101',
+    user_id: null,
+    student_name: 'Ruma Akter',
+    student_id: '202220015',
+    department: 'Computer Science & Engineering (CSE)',
+    title: 'Casio fx-991EX ClassWiz Scientific Calculator',
+    course_code: 'MATH 201',
+    urgency: 'Exam Prep',
+    budget_range: '৳650 - ৳900 (or Borrow)',
+    contact_note: 'Need for MATH 201 midterm next Wednesday. Can meet at NUB Ashkona Central Library.',
+    status: 'Open',
+    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+  },
+  {
+    id: 'req-seed-102',
+    user_id: null,
+    student_name: 'Afia Afrin',
+    student_id: '202210051',
+    department: 'Computer Science & Engineering (CSE)',
+    title: 'Arduino Uno R3 + Ultrasonic Sensor HC-SR04 Lab Kit',
+    course_code: 'CSE 123',
+    urgency: 'Urgent (24h)',
+    budget_range: 'Borrow 1 week or ৳550',
+    contact_note: 'Lab demo tomorrow afternoon in Hardware Lab 304. Will handle carefully with ID deposit.',
+    status: 'Open',
+    created_at: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()
+  },
+  {
+    id: 'req-seed-103',
+    user_id: null,
+    student_name: 'Bulbul Hasan',
+    student_id: '202110092',
+    department: 'Computer Science & Engineering (CSE)',
+    title: 'Discrete Mathematics & Its Applications (Rosen 7th Ed)',
+    course_code: 'CSE 103',
+    urgency: 'Standard',
+    budget_range: '৳220 - ৳350',
+    contact_note: 'Looking for a clean second-hand print copy around NUB Ashkona Campus.',
+    status: 'Open',
+    created_at: new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString()
+  }
+];
 
 // Pre-seeded verified NUB student accounts for peer testing
 const DEFAULT_NUB_USERS = [
@@ -151,6 +197,7 @@ const DEFAULT_NUB_USERS = [
 
 // State
 let items = [];
+let wantedRequests = [];
 let wishlist = new Set();
 let registeredUsers = [];
 let reviews = [];
@@ -158,6 +205,7 @@ let currentUser = null;
 let pendingAuthAction = null;
 let selectedApprovalDays = 7;
 let currentDashListingFilter = 'all';
+let currentWantedFilter = 'all';
 
 let activeFilters = {
   searchQuery: '',
@@ -313,6 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   try {
     renderItems();
+    renderWantedBoard();
     renderSellersSection();
   } catch (e) {
     console.error('Critical render error:', e);
@@ -345,6 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
     pruneOversizedAuthCookiesAndStorage();
     initSupabase();
     checkExistingSessionAndSyncProfile();
+    syncCloudMarketplaceData();
   } catch (e) {
     console.warn('Supabase init notice:', e);
   }
@@ -1090,6 +1140,7 @@ function bindAuthEvents() {
   window.addEventListener('auth-state-changed', () => {
     updateAuthUI();
     if (typeof renderSellersSection === 'function') renderSellersSection();
+    if (typeof renderWantedBoard === 'function') renderWantedBoard();
   });
 
   // Post-OTP Password Setup Handlers
@@ -1198,6 +1249,7 @@ async function handleLoginSubmit(e) {
   }
 
   updateAuthUI();
+  if (typeof renderWantedBoard === 'function') renderWantedBoard();
   closeAuthModal();
   showToast(`Welcome back, ${user.name}!`, 'success');
 
@@ -2366,6 +2418,7 @@ function handleLogout() {
   currentUser = null;
   saveSessionToStorage(null);
   updateAuthUI();
+  if (typeof renderWantedBoard === 'function') renderWantedBoard();
   closeDashboardModal();
   showToast('You have been signed out safely.', 'info');
 }
@@ -2439,6 +2492,7 @@ function openRequestModal(itemId) {
     </div>
   `;
 
+  modal.dataset.activeItemId = String(item.id);
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 }
@@ -2513,7 +2567,10 @@ function handleRequestFormSubmit(e) {
  * =========================================================================
  */
 let currentChatActiveItemId = null;
+let currentChatTargetMode = 'item'; // 'item' | 'wanted'
+let currentChatActiveRequestId = null;
 const CHAT_STORAGE_KEY = 'campuskart_chat_messages_v1';
+const WANTED_CHAT_STORAGE_KEY = 'campuskart_wanted_chat_messages_v1';
 
 function escapeHtml(str) {
   if (!str) return '';
@@ -2525,9 +2582,10 @@ function escapeHtml(str) {
     .split("'").join('&#039;');
 }
 
-function loadChatMessages(itemId) {
+function loadChatMessages(targetId, mode = 'item') {
   try {
-    const raw = localStorage.getItem(`${CHAT_STORAGE_KEY}_${itemId}`);
+    const prefix = mode === 'wanted' ? WANTED_CHAT_STORAGE_KEY : CHAT_STORAGE_KEY;
+    const raw = localStorage.getItem(`${prefix}_${targetId}`);
     if (raw) return JSON.parse(raw);
   } catch (e) {
     console.warn('Error reading chat messages', e);
@@ -2535,9 +2593,10 @@ function loadChatMessages(itemId) {
   return null;
 }
 
-function saveChatMessages(itemId, messages) {
+function saveChatMessages(targetId, messages, mode = 'item') {
   try {
-    localStorage.setItem(`${CHAT_STORAGE_KEY}_${itemId}`, JSON.stringify(messages));
+    const prefix = mode === 'wanted' ? WANTED_CHAT_STORAGE_KEY : CHAT_STORAGE_KEY;
+    localStorage.setItem(`${prefix}_${targetId}`, JSON.stringify(messages));
   } catch (e) {
     console.warn('Error saving chat messages', e);
   }
@@ -2564,7 +2623,9 @@ function openChatModal(itemId) {
     return;
   }
 
+  currentChatTargetMode = 'item';
   currentChatActiveItemId = item.id;
+  currentChatActiveRequestId = null;
   closeDetailsModal();
 
   const modal = document.getElementById('peerChatModal');
@@ -2573,6 +2634,7 @@ function openChatModal(itemId) {
   // 1. Populate Seller Profile Header
   const sellerAvatar = document.getElementById('chatSellerAvatar');
   const sellerName = document.getElementById('chatSellerName');
+  const sellerStatus = document.getElementById('chatSellerStatus');
   if (sellerAvatar) {
     sellerAvatar.src = safeAvatarUrl(item.seller.avatar, item.seller.name);
     sellerAvatar.alt = item.seller.name;
@@ -2582,6 +2644,7 @@ function openChatModal(itemId) {
     };
   }
   if (sellerName) sellerName.textContent = item.seller.name;
+  if (sellerStatus) sellerStatus.textContent = 'Verified NUB Student';
 
   // 2. Populate Item Context Strip
   const itemThumb = document.getElementById('chatItemThumb');
@@ -2591,6 +2654,7 @@ function openChatModal(itemId) {
   const backToDetailsBtn = document.getElementById('chatBackToDetailsBtn');
 
   if (itemThumb) {
+    itemThumb.classList.remove('hidden');
     itemThumb.src = item.image;
     itemThumb.alt = item.title;
     itemThumb.onerror = function() {
@@ -2602,6 +2666,8 @@ function openChatModal(itemId) {
   if (itemPrice) itemPrice.textContent = item.priceLabel || `৳${item.price || 0}`;
   if (itemCourse) itemCourse.textContent = item.courseCode || 'General';
   if (backToDetailsBtn) {
+    backToDetailsBtn.classList.remove('hidden');
+    backToDetailsBtn.textContent = 'Details';
     backToDetailsBtn.onclick = () => {
       closeChatModal();
       openDetailsModal(item.id);
@@ -2627,11 +2693,13 @@ function openChatModal(itemId) {
     };
   }
   if (quickOfferExchangeBtn) {
+    quickOfferExchangeBtn.textContent = 'Propose Exchange';
     quickOfferExchangeBtn.onclick = () => {
       sendChatMessage(`Hi! Would you be open to an exchange for other course materials, notes, or lab gear?`);
     };
   }
   if (quickOfferAvailBtn) {
+    quickOfferAvailBtn.textContent = 'Is this available?';
     quickOfferAvailBtn.onclick = () => {
       sendChatMessage(`Hi ${sellerFirstName}, is this item still available for pickup at NUB?`);
     };
@@ -2644,7 +2712,10 @@ function openChatModal(itemId) {
   const typingIndicator = document.getElementById('chatTypingIndicator');
   if (typingIndicator) typingIndicator.classList.add('hidden');
   const input = document.getElementById('peerChatInput');
-  if (input) input.value = '';
+  if (input) {
+    input.value = '';
+    input.placeholder = 'Write a message...';
+  }
 
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
@@ -2652,6 +2723,168 @@ function openChatModal(itemId) {
   setTimeout(() => {
     input?.focus();
   }, 100);
+}
+
+function respondToWantedRequest(requestId) {
+  const req = wantedRequests.find(r => String(r.id) === String(requestId));
+  if (!req) return;
+
+  if (!currentUser) {
+    pendingAuthAction = () => respondToWantedRequest(requestId);
+    openAuthModal('login', `Please sign in with your @nub.ac.bd account to respond to ${req.student_name}'s request.`);
+    return;
+  }
+
+  if (String(req.student_id || '') === String(currentUser.studentId || '')) {
+    showToast({
+      title: 'Your Wanted Request',
+      message: 'This is your own request! Use "Mark as Fulfilled" once a peer helps you out.',
+      type: 'info'
+    });
+    return;
+  }
+
+  currentChatTargetMode = 'wanted';
+  currentChatActiveRequestId = String(req.id);
+  currentChatActiveItemId = null;
+
+  const modal = document.getElementById('peerChatModal');
+  if (!modal) return;
+
+  const sellerAvatar = document.getElementById('chatSellerAvatar');
+  const sellerName = document.getElementById('chatSellerName');
+  const sellerStatus = document.getElementById('chatSellerStatus');
+  if (sellerAvatar) {
+    sellerAvatar.src = getStudentAvatarFallback(req.student_name || 'Student');
+    sellerAvatar.alt = req.student_name || 'Student';
+    sellerAvatar.onerror = function() {
+      this.onerror = null;
+      this.src = getStudentAvatarFallback(req.student_name || 'Student');
+    };
+  }
+  if (sellerName) sellerName.textContent = req.student_name || 'Verified Student';
+  if (sellerStatus) sellerStatus.textContent = `${req.department || 'NUB'} • Wanted Post`;
+
+  const itemThumb = document.getElementById('chatItemThumb');
+  const itemTitle = document.getElementById('chatItemTitle');
+  const itemPrice = document.getElementById('chatItemPrice');
+  const itemCourse = document.getElementById('chatItemCourse');
+  const backToDetailsBtn = document.getElementById('chatBackToDetailsBtn');
+
+  if (itemThumb) itemThumb.classList.add('hidden');
+  if (itemTitle) itemTitle.textContent = `Wanted: ${req.title}`;
+  if (itemPrice) itemPrice.textContent = req.budget_range || req.urgency || 'Open Request';
+  if (itemCourse) itemCourse.textContent = req.course_code || 'General';
+  if (backToDetailsBtn) {
+    backToDetailsBtn.classList.add('hidden');
+  }
+
+  const requesterFirst = (req.student_name || 'there').split(' ')[0];
+  const quickOffer10Btn = document.getElementById('quickOffer10Btn');
+  const quickOffer10Label = document.getElementById('quickOffer10Label');
+  const quickOfferExchangeBtn = document.getElementById('quickOfferExchangeBtn');
+  const quickOfferAvailBtn = document.getElementById('quickOfferAvailBtn');
+
+  if (quickOffer10Label) quickOffer10Label.textContent = 'I have this item!';
+  if (quickOffer10Btn) {
+    quickOffer10Btn.onclick = () => {
+      sendChatMessage(`Hi ${requesterFirst}! I saw your Wanted request for "${req.title}" and I have it ready on campus. When can you meet?`);
+    };
+  }
+  if (quickOfferExchangeBtn) {
+    quickOfferExchangeBtn.textContent = 'Offer to Lend';
+    quickOfferExchangeBtn.onclick = () => {
+      sendChatMessage(`Hi ${requesterFirst}, I can lend you my ${req.title} for your upcoming ${req.course_code || 'class/exam'}. Let's meet at NUB Library!`);
+    };
+  }
+  if (quickOfferAvailBtn) {
+    quickOfferAvailBtn.textContent = 'Meet at NUB Library';
+    quickOfferAvailBtn.onclick = () => {
+      sendChatMessage(`Hi ${requesterFirst}, can we meet near NUB Ashkona Central Library today around 2 PM?`);
+    };
+  }
+
+  renderChatMessagesForWanted(req);
+
+  const typingIndicator = document.getElementById('chatTypingIndicator');
+  if (typingIndicator) typingIndicator.classList.add('hidden');
+  const input = document.getElementById('peerChatInput');
+  if (input) {
+    input.value = `Hi ${requesterFirst}, I saw your Wanted post for "${req.title}" — I have one available!`;
+    input.placeholder = `Reply to ${requesterFirst}...`;
+  }
+
+  modal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+  setTimeout(() => input?.focus(), 100);
+}
+
+function renderChatMessagesForWanted(req) {
+  const container = document.getElementById('chatMessagesStream');
+  if (!container || !req) return;
+
+  let messages = loadChatMessages(req.id, 'wanted');
+  if (!messages || messages.length === 0) {
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    messages = [
+      {
+        sender: 'system',
+        text: `Wanted Request (${req.urgency || 'Standard'}): "${req.title}". Meet safely at NUB Ashkona campus zones.`,
+        time: nowTime
+      },
+      {
+        sender: 'seller',
+        senderName: req.student_name,
+        senderAvatar: getStudentAvatarFallback(req.student_name || 'Student'),
+        text: req.contact_note
+          ? `Looking for ${req.title}. Note: ${req.contact_note}`
+          : `Hi! I'm looking for "${req.title}"${req.budget_range ? ` (Budget: ${req.budget_range})` : ''}. Let me know if you have one!`,
+        time: nowTime
+      }
+    ];
+    saveChatMessages(req.id, messages, 'wanted');
+  }
+
+  container.innerHTML = messages.map(msg => {
+    if (msg.sender === 'system') {
+      return `
+        <div class="text-center my-2">
+          <span class="inline-block px-3 py-1 bg-slate-200/80 text-slate-600 rounded-full text-[10px] font-medium max-w-sm">
+            <i class="fa-solid fa-bullhorn text-violet-500 mr-1"></i>${escapeHtml(msg.text)}
+          </span>
+        </div>
+      `;
+    }
+    if (msg.sender === 'me') {
+      return `
+        <div class="flex flex-col items-end space-y-1">
+          <div class="chat-bubble-me max-w-[80%] px-3.5 py-2.5 text-xs text-white">
+            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
+          </div>
+          <div class="flex items-center gap-1 text-[10px] text-slate-400 pr-1">
+            <span>${msg.time || 'Just now'}</span>
+            <i class="fa-solid fa-check-double text-emerald-500 text-[9px]" title="Delivered"></i>
+          </div>
+        </div>
+      `;
+    }
+    const avatarSrc = getStudentAvatarFallback(msg.senderName || req.student_name || 'Student');
+    return `
+      <div class="flex items-start space-x-2 max-w-[85%]">
+        <div class="w-7 h-7 rounded-full shrink-0 overflow-hidden ring-1 ring-slate-200 mt-0.5">
+          <img src="${avatarSrc}" alt="${escapeHtml(msg.senderName || req.student_name)}" class="w-full h-full object-cover rounded-full" />
+        </div>
+        <div class="flex flex-col space-y-1">
+          <div class="chat-bubble-seller px-3.5 py-2.5 text-xs text-slate-800">
+            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
+          </div>
+          <span class="text-[10px] text-slate-400 pl-1">${msg.time || 'Just now'}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.scrollTop = container.scrollHeight;
 }
 
 function renderChatMessages(item) {
@@ -2724,7 +2957,61 @@ function renderChatMessages(item) {
 }
 
 function sendChatMessage(text) {
-  if (!text || !text.trim() || !currentChatActiveItemId) return;
+  if (!text || !text.trim()) return;
+
+  if (currentChatTargetMode === 'wanted' && currentChatActiveRequestId) {
+    const req = wantedRequests.find(r => String(r.id) === String(currentChatActiveRequestId));
+    if (!req) return;
+
+    const msgText = text.trim();
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const messages = loadChatMessages(req.id, 'wanted') || [];
+    messages.push({
+      sender: 'me',
+      senderName: currentUser ? currentUser.name : 'Student',
+      text: msgText,
+      time: nowTime
+    });
+    saveChatMessages(req.id, messages, 'wanted');
+
+    const input = document.getElementById('peerChatInput');
+    if (input) input.value = '';
+    renderChatMessagesForWanted(req);
+
+    showToast({
+      title: 'Response Sent!',
+      message: `Your message about "${req.title}" was sent to ${req.student_name}.`,
+      type: 'success',
+      icon: 'fa-solid fa-paper-plane'
+    });
+
+    const typingIndicator = document.getElementById('chatTypingIndicator');
+    const typingText = document.getElementById('chatTypingText');
+    if (typingIndicator) {
+      if (typingText) typingText.textContent = `${(req.student_name || 'Student').split(' ')[0]} is typing...`;
+      typingIndicator.classList.remove('hidden');
+      const container = document.getElementById('chatMessagesStream');
+      if (container) container.scrollTop = container.scrollHeight;
+    }
+
+    setTimeout(() => {
+      if (typingIndicator) typingIndicator.classList.add('hidden');
+      const replyTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const updated = loadChatMessages(req.id, 'wanted') || [];
+      updated.push({
+        sender: 'seller',
+        senderName: req.student_name,
+        senderAvatar: getStudentAvatarFallback(req.student_name || 'Student'),
+        text: `Thank you so much! I'll be near NUB Ashkona Central Library. Ping me when you're on campus!`,
+        time: replyTime
+      });
+      saveChatMessages(req.id, updated, 'wanted');
+      renderChatMessagesForWanted(req);
+    }, 650);
+    return;
+  }
+
+  if (!currentChatActiveItemId) return;
   const item = items.find(i => i.id === currentChatActiveItemId);
   if (!item) return;
 
@@ -2863,6 +3150,7 @@ function openApprovalModal(itemId) {
     </div>
   `;
 
+  modal.dataset.activeItemId = String(item.id);
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 }
@@ -3019,6 +3307,7 @@ function openReviewModal(itemId) {
   targetSub.textContent = `Rate ${item.seller.name} for "${item.title}"`;
   setStarRating(5);
 
+  modal.dataset.activeItemId = String(item.id);
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 }
@@ -3180,17 +3469,19 @@ function switchDashboardTab(tabName) {
   const btnListings = document.getElementById('dashTabListingsBtn');
   const btnBorrowed = document.getElementById('dashTabBorrowedBtn');
   const btnReviews = document.getElementById('dashTabReviewsBtn');
+  const btnWanted = document.getElementById('dashTabWantedBtn');
 
   const panelListings = document.getElementById('dashListingsPanel');
   const panelBorrowed = document.getElementById('dashBorrowedPanel');
   const panelReviews = document.getElementById('dashReviewsPanel');
+  const panelWanted = document.getElementById('dashWantedPanel');
 
-  [btnListings, btnBorrowed, btnReviews].forEach(b => {
+  [btnListings, btnBorrowed, btnReviews, btnWanted].forEach(b => {
     b?.classList.remove('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
     b?.classList.add('border-transparent', 'text-slate-600');
   });
 
-  [panelListings, panelBorrowed, panelReviews].forEach(p => p?.classList.add('hidden'));
+  [panelListings, panelBorrowed, panelReviews, panelWanted].forEach(p => p?.classList.add('hidden'));
 
   if (tabName === 'listings' || tabName === 'requests') {
     btnListings?.classList.add('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
@@ -3207,6 +3498,11 @@ function switchDashboardTab(tabName) {
     btnReviews?.classList.remove('border-transparent', 'text-slate-600');
     panelReviews?.classList.remove('hidden');
     renderDashboardReviewsPanel();
+  } else if (tabName === 'wanted') {
+    btnWanted?.classList.add('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
+    btnWanted?.classList.remove('border-transparent', 'text-slate-600');
+    panelWanted?.classList.remove('hidden');
+    renderDashboardWantedPanel();
   }
 }
 
@@ -3221,7 +3517,7 @@ function filterDashListings(status) {
     const text = b.textContent.toLowerCase();
     if (status === 'all') return text === 'all';
     if (status === 'Available') return text === 'available';
-    if (status === 'Sold') return text === 'sold';
+    if (status === 'Sold') return text.includes('sold') || text.includes('done');
     if (status === 'Requested') return text.includes('request');
     if (status === 'Borrowed') return text.includes('borrowed');
     return false;
@@ -3243,6 +3539,7 @@ function renderDashboard() {
     (it.activeRequest && it.activeRequest.requesterId === currentUser.studentId)
   );
   const myReviews = reviews.filter(r => r.sellerId === currentUser.studentId);
+  const myWanted = wantedRequests.filter(r => String(r.student_id || '') === String(currentUser.studentId || ''));
   const incomingRequests = myListings.filter(it => it.status === 'Requested');
 
   // Update Header Metric Strip
@@ -3264,10 +3561,12 @@ function renderDashboard() {
   const badgeListings = document.getElementById('dashListingsCountBadge');
   const badgeBorrowed = document.getElementById('dashBorrowedCountBadge');
   const badgeReviews = document.getElementById('dashReviewsCountBadge');
+  const badgeWanted = document.getElementById('dashWantedCountBadge');
 
   if (badgeListings) badgeListings.textContent = myListings.length;
   if (badgeBorrowed) badgeBorrowed.textContent = myBorrows.length;
   if (badgeReviews) badgeReviews.textContent = myReviews.length;
+  if (badgeWanted) badgeWanted.textContent = myWanted.length;
 
   // Render Pending Requests Banner inside Listings Tab
   const banner = document.getElementById('dashPendingRequestsBanner');
@@ -3301,6 +3600,7 @@ function renderDashboard() {
   const panelListings = document.getElementById('dashListingsPanel');
   const panelBorrowed = document.getElementById('dashBorrowedPanel');
   const panelReviews = document.getElementById('dashReviewsPanel');
+  const panelWanted = document.getElementById('dashWantedPanel');
 
   if (panelListings && !panelListings.classList.contains('hidden')) {
     renderDashboardListingsPanel();
@@ -3308,14 +3608,39 @@ function renderDashboard() {
     renderDashboardBorrowedPanel();
   } else if (panelReviews && !panelReviews.classList.contains('hidden')) {
     renderDashboardReviewsPanel();
+  } else if (panelWanted && !panelWanted.classList.contains('hidden')) {
+    renderDashboardWantedPanel();
   }
 
   updateNotificationBadges();
 }
 
+function isItemCompletedStatus(status) {
+  const s = String(status || '').trim().toLowerCase();
+  return s === 'sold' || s === 'completed';
+}
+
+function getCompletedTargetStatus(item) {
+  return (item?.transaction || 'Sell') === 'Sell' ? 'Sold' : 'Completed';
+}
+
+function getMarkCompletedButtonLabel(item) {
+  return (item?.transaction || 'Sell') === 'Sell' ? 'Mark as Sold' : 'Mark as Completed';
+}
+
+function normalizeItemStatusValue(rawStatus) {
+  const s = String(rawStatus || 'Available').trim().toLowerCase();
+  if (s === 'sold') return 'Sold';
+  if (s === 'completed') return 'Completed';
+  if (s === 'requested') return 'Requested';
+  if (s === 'borrowed') return 'Borrowed';
+  if (s === 'in exchange') return 'In Exchange';
+  return 'Available';
+}
+
 /**
  * =========================================================================
- * TAB 1: MY ACTIVE LISTINGS (with Edit, Delete & Mark as Sold)
+ * TAB 1: MY ACTIVE LISTINGS (with Edit, Delete & Mark as Sold / Completed)
  * =========================================================================
  */
 
@@ -3329,7 +3654,7 @@ function renderDashboardListingsPanel() {
   if (currentDashListingFilter === 'Available') {
     filtered = myListings.filter(it => it.status === 'Available');
   } else if (currentDashListingFilter === 'Sold') {
-    filtered = myListings.filter(it => it.status === 'Sold');
+    filtered = myListings.filter(it => isItemCompletedStatus(it.status));
   } else if (currentDashListingFilter === 'Requested') {
     filtered = myListings.filter(it => it.status === 'Requested');
   } else if (currentDashListingFilter === 'Borrowed') {
@@ -3372,10 +3697,11 @@ function renderDashboardListingsPanel() {
   container.innerHTML = filtered.map(it => {
     // Dynamic Status Badge
     let statusBadge = `<span class="status-pill status-available"><i class="fa-solid fa-circle-check text-[10px]"></i> Available</span>`;
-    let isSold = it.status === 'Sold';
+    const isSold = isItemCompletedStatus(it.status);
+    const completedLabel = it.status === 'Completed' ? 'Completed' : 'Sold';
 
-    if (it.status === 'Sold') {
-      statusBadge = `<span class="status-pill status-sold"><i class="fa-solid fa-bag-shopping text-[10px]"></i> Sold</span>`;
+    if (isSold) {
+      statusBadge = `<span class="status-pill ${it.status === 'Completed' ? 'status-completed' : 'status-sold'}"><i class="fa-solid ${it.status === 'Completed' ? 'fa-circle-check' : 'fa-bag-shopping'} text-[10px]"></i> ${completedLabel}</span>`;
     } else if (it.status === 'Requested') {
       statusBadge = `<span class="status-pill status-requested"><i class="fa-solid fa-clock text-[10px]"></i> Request Pending</span>`;
     } else if (it.status === 'Borrowed' || it.status === 'In Exchange') {
@@ -3395,15 +3721,16 @@ function renderDashboardListingsPanel() {
     // Condition Pill
     const condColor = it.condition === 'Brand New' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (it.condition === 'Like New' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200');
 
-    // Sold Toggle Button
+    // Sold / Completed Single-Click Toggle Button
+    const markBtnLabel = getMarkCompletedButtonLabel(it);
     const soldButtonHtml = isSold
-      ? `<button type="button" onclick="handleToggleSold('${it.id}')" title="Re-activate this listing on marketplace" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-xs font-bold transition flex items-center gap-1 active:scale-95">
+      ? `<button type="button" onclick="handleToggleSold('${it.id}')" title="Re-activate this listing on marketplace" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-xs font-bold transition flex items-center gap-1 active:scale-95 cursor-pointer">
            <i class="fa-solid fa-arrow-rotate-left text-[10px]"></i>
            <span>Relist as Available</span>
          </button>`
-      : `<button type="button" onclick="handleToggleSold('${it.id}')" title="Mark this item as sold/completed" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1 active:scale-95">
-           <i class="fa-solid fa-tag text-[10px]"></i>
-           <span>Mark as Sold</span>
+      : `<button type="button" onclick="handleToggleSold('${it.id}')" title="Mark this listing as sold or completed" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1 active:scale-95 cursor-pointer">
+           <i class="fa-solid fa-check-double text-[10px]"></i>
+           <span>${markBtnLabel}</span>
          </button>`;
 
     // Review Request Action if Requested
@@ -3422,7 +3749,7 @@ function renderDashboardListingsPanel() {
           <div class="flex items-start space-x-3.5 min-w-0">
             <div class="relative shrink-0">
               <img src="${it.image}" alt="${it.title}" class="w-16 h-16 rounded-xl object-cover ring-1 ring-slate-200 ${isSold ? 'grayscale-[50%]' : ''}" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80'" />
-              ${isSold ? '<span class="absolute inset-0 bg-slate-900/30 rounded-xl flex items-center justify-center text-white text-[9px] font-black uppercase tracking-wider">Sold</span>' : ''}
+              ${isSold ? `<span class="absolute inset-0 bg-slate-900/35 rounded-xl flex items-center justify-center text-white text-[9px] font-black uppercase tracking-wider">${completedLabel}</span>` : ''}
             </div>
 
             <div class="min-w-0 space-y-1">
@@ -3485,9 +3812,10 @@ function renderDashboardListingsPanel() {
 }
 
 /**
- * Handle Mark as Sold / Relist toggle
+ * Handle Single-Click Mark as Sold / Mark as Completed / Relist toggle
+ * Syncs local state, Dashboard, Details Modal, Grid, and Supabase PostgreSQL.
  */
-function handleToggleSold(itemId) {
+async function handleToggleSold(itemId) {
   const item = items.find(i => i.id === itemId);
   if (!item || !currentUser) return;
 
@@ -3496,30 +3824,49 @@ function handleToggleSold(itemId) {
     return;
   }
 
-  if (item.status === 'Sold') {
-    item.status = 'Available';
-    saveItemsToStorage();
-    renderItems();
+  const wasCompleted = isItemCompletedStatus(item.status);
+  const nextStatus = wasCompleted ? 'Available' : getCompletedTargetStatus(item);
+  item.status = nextStatus;
+
+  saveItemsToStorage();
+  renderItems();
+  renderSellersSection();
+
+  const dashModal = document.getElementById('dashboardModal');
+  if (dashModal && !dashModal.classList.contains('hidden')) {
     renderDashboard();
+  }
+
+  const detailsModal = document.getElementById('itemDetailsModal');
+  if (detailsModal && !detailsModal.classList.contains('hidden') && detailsModal.dataset.activeItemId === String(item.id)) {
+    openDetailsModal(item.id);
+  }
+
+  if (nextStatus === 'Available') {
     showToast({
-      title: 'Borrow Status Updated',
-      message: `Listing "${item.title}" relisted as Available on CampusKart!`,
+      title: 'Listing Relisted',
+      message: `"${item.title}" relisted as Available on CampusKart!`,
       type: 'success',
       actionType: 'status_updated',
       icon: 'fa-solid fa-rotate'
     });
   } else {
-    item.status = 'Sold';
-    saveItemsToStorage();
-    renderItems();
-    renderDashboard();
     showToast({
-      title: 'Borrow Status Updated',
-      message: `"${item.title}" marked as Sold! Great job on your campus sale.`,
+      title: nextStatus === 'Completed' ? 'Marked as Completed' : 'Marked as Sold',
+      message: `"${item.title}" marked as ${nextStatus}!`,
       type: 'success',
       actionType: 'status_updated',
       icon: 'fa-solid fa-bag-shopping'
     });
+  }
+
+  // Persist status change cleanly to Supabase PostgreSQL if configured
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.updateItemStatus === 'function') {
+    try {
+      await SupabaseService.updateItemStatus(item.id, nextStatus);
+    } catch (err) {
+      console.warn('Cloud item status sync fallback:', err);
+    }
   }
 }
 
@@ -4175,10 +4522,14 @@ function bindStateMachineEvents() {
     openPostModal();
   });
 
-  // Three Dashboard Tab Buttons
+  // Dashboard Tab Buttons (Listings, Borrowed, Reviews, Wanted)
   document.getElementById('dashTabListingsBtn')?.addEventListener('click', () => switchDashboardTab('listings'));
   document.getElementById('dashTabBorrowedBtn')?.addEventListener('click', () => switchDashboardTab('borrowed'));
   document.getElementById('dashTabReviewsBtn')?.addEventListener('click', () => switchDashboardTab('reviews'));
+  document.getElementById('dashTabWantedBtn')?.addEventListener('click', () => switchDashboardTab('wanted'));
+
+  // Wanted Request Form
+  document.getElementById('wantedRequestForm')?.addEventListener('submit', handleWantedRequestSubmit);
 
   // Dedicated Edit Listing Modal Events
   document.getElementById('closeEditListingModal')?.addEventListener('click', closeEditListingModal);
@@ -4264,11 +4615,14 @@ function resetDemoData() {
     localStorage.removeItem(STORAGE_ITEMS_KEY);
     localStorage.removeItem(STORAGE_WISHLIST_KEY);
     localStorage.removeItem(STORAGE_REVIEWS_KEY);
+    localStorage.removeItem(STORAGE_REQUESTS_KEY);
     localStorage.removeItem('campuskart_chat_messages_v1');
+    localStorage.removeItem('campuskart_wanted_chat_messages_v1');
     localStorage.removeItem('campuskart_peer_offers_v1');
 
-    // Instantly re-seed all 10 original default campus listings
+    // Instantly re-seed all 10 original default campus listings & Wanted requests
     items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+    wantedRequests = JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
     wishlist = new Set();
     reviews = typeof INITIAL_REVIEWS !== 'undefined' ? JSON.parse(JSON.stringify(INITIAL_REVIEWS)) : [];
 
@@ -4276,6 +4630,7 @@ function resetDemoData() {
     saveItemsToStorage();
     saveWishlistToStorage();
     saveReviewsToStorage();
+    saveWantedRequestsToStorage();
 
     // Reset all filter options
     activeFilters.searchQuery = '';
@@ -4310,6 +4665,7 @@ function resetDemoData() {
     updateCategoryPillsUI();
     updateQuickCourseChipsUI();
     renderItems();
+    renderWantedBoard();
     renderSellersSection();
     updateWishlistCount();
     updateNotificationBadges();
@@ -4457,7 +4813,7 @@ function loadData() {
       }
       it.transaction = it.transaction || it.transactionType || 'Sell';
       it.transactionType = it.transaction;
-      it.status = it.status || 'Available';
+      it.status = normalizeItemStatusValue(it.status || 'Available');
       if (!it.priceLabel) {
         if (it.transaction === 'Sell') {
           it.priceLabel = it.price ? `৳${it.price}` : 'FREE';
@@ -4478,6 +4834,22 @@ function loadData() {
       }
     });
   }
+  // Load "Looking For / Wanted" requests with initial seed fallback
+  try {
+    const savedRequests = localStorage.getItem(STORAGE_REQUESTS_KEY);
+    if (savedRequests) {
+      const parsed = JSON.parse(savedRequests);
+      wantedRequests = Array.isArray(parsed) && parsed.length > 0
+        ? parsed
+        : JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
+    } else {
+      wantedRequests = JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
+      saveWantedRequestsToStorage();
+    }
+  } catch (reqErr) {
+    console.warn('Error reading wantedRequests from localStorage:', reqErr);
+    wantedRequests = JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
+  }
 }
 
 function saveItemsToStorage() {
@@ -4485,6 +4857,100 @@ function saveItemsToStorage() {
     localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(items));
   } catch (e) {
     console.warn('Could not save items to localStorage', e);
+  }
+}
+
+function saveWantedRequestsToStorage() {
+  try {
+    localStorage.setItem(STORAGE_REQUESTS_KEY, JSON.stringify(wantedRequests));
+  } catch (e) {
+    console.warn('Could not save wanted requests to localStorage', e);
+  }
+}
+
+async function syncCloudMarketplaceData() {
+  if (typeof SupabaseService === 'undefined') return;
+
+  try {
+    // 1. Sync public.items status & cloud items
+    if (typeof SupabaseService.fetchItemsAndTransactions === 'function') {
+      const cloudRes = await SupabaseService.fetchItemsAndTransactions();
+      if (cloudRes && Array.isArray(cloudRes.items) && cloudRes.items.length > 0) {
+        let itemsChanged = false;
+        cloudRes.items.forEach(dbRow => {
+          const normalizedStatus = normalizeItemStatusValue(dbRow.status || 'Available');
+          const match = items.find(it =>
+            it.id === dbRow.id ||
+            ((it.title || '').toLowerCase().trim() === (dbRow.title || '').toLowerCase().trim() &&
+              String(it.seller?.studentId || '') === String(dbRow.seller_id || ''))
+          );
+          if (match) {
+            if (match.status !== normalizedStatus) {
+              match.status = normalizedStatus;
+              itemsChanged = true;
+            }
+          } else {
+            items.unshift({
+              id: dbRow.id,
+              title: dbRow.title,
+              category: dbRow.category || 'Textbooks',
+              courseCode: dbRow.course_code || 'General',
+              condition: dbRow.condition || 'Good',
+              transaction: dbRow.transaction_type || 'Sell',
+              transactionType: dbRow.transaction_type || 'Sell',
+              status: normalizedStatus,
+              price: Number(dbRow.price) || 0,
+              priceLabel: dbRow.price_label || (Number(dbRow.price) > 0 ? `৳${dbRow.price}` : 'FREE'),
+              exchangeFor: dbRow.exchange_for || null,
+              borrowTerms: dbRow.borrow_terms || null,
+              image: dbRow.image_url || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80',
+              image_url: dbRow.image_url || '',
+              description: dbRow.description || '',
+              location: dbRow.location || 'NUB Central Library (Ashkona)',
+              seller: {
+                name: dbRow.seller_name || 'Verified Student',
+                studentId: dbRow.seller_id || '202110045',
+                avatar: dbRow.seller_avatar || '',
+                major: dbRow.seller_major || 'NUB Student',
+                badge: 'NUB Verified Student',
+                rating: 5.0,
+                reviewsCount: 1,
+                responseTime: '< 15 mins'
+              },
+              postedAt: formatRelativeTimestamp(dbRow.created_at),
+              featured: Boolean(dbRow.featured !== false),
+              views: dbRow.views || 1
+            });
+            itemsChanged = true;
+          }
+        });
+
+        if (itemsChanged) {
+          saveItemsToStorage();
+          renderItems();
+          renderSellersSection();
+          const dashModal = document.getElementById('dashboardModal');
+          if (dashModal && !dashModal.classList.contains('hidden')) {
+            renderDashboard();
+          }
+        }
+      }
+    }
+
+    // 2. Sync public.requests ("Looking For / Wanted")
+    if (typeof SupabaseService.fetchRequests === 'function') {
+      const reqRes = await SupabaseService.fetchRequests();
+      if (reqRes && reqRes.success && Array.isArray(reqRes.data)) {
+        const cloudIds = new Set(reqRes.data.map(r => String(r.id)));
+        const localUnsynced = wantedRequests.filter(r => String(r.id).startsWith('req-') && !cloudIds.has(String(r.id)));
+        wantedRequests = [...reqRes.data, ...localUnsynced];
+        saveWantedRequestsToStorage();
+        renderWantedBoard();
+        updateNotificationBadges();
+      }
+    }
+  } catch (err) {
+    console.warn('syncCloudMarketplaceData fallback:', err);
   }
 }
 
@@ -5147,6 +5613,11 @@ function scrollToSellers(e) {
   document.getElementById('sellersSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function scrollToWantedBoard(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  document.getElementById('wantedBoardSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 // =========================================================================
 // DARK MODE, SIDE DRAWER & UTILITY MODAL
 // =========================================================================
@@ -5562,6 +6033,7 @@ function bindEvents() {
       closeMakeOfferModal();
       closeApprovalModal();
       closeReviewModal();
+      closeWantedRequestModal();
       if (typeof closeEditProfileModal === 'function') closeEditProfileModal();
       if (typeof closeVerifyEmailOtpModal === 'function') closeVerifyEmailOtpModal();
       document.getElementById('userDropdownMenu')?.classList.add('hidden');
@@ -5589,6 +6061,7 @@ function bindEvents() {
     { id: 'makeOfferModal', closeFn: closeMakeOfferModal },
     { id: 'approvalModal', closeFn: closeApprovalModal },
     { id: 'reviewModal', closeFn: closeReviewModal },
+    { id: 'wantedRequestModal', closeFn: closeWantedRequestModal },
     { id: 'editProfileModal', closeFn: () => { if (typeof closeEditProfileModal === 'function') closeEditProfileModal(); } },
     { id: 'verifyEmailOtpModal', closeFn: () => { if (typeof closeVerifyEmailOtpModal === 'function') closeVerifyEmailOtpModal(); } }
   ];
@@ -6004,10 +6477,11 @@ function generateCardHtml(item) {
   }
 
   // Clean Status Badge
+  const isCompleted = isItemCompletedStatus(item.status);
   let statusBadgeText = 'Cash accepted';
   let statusBadgeStyle = 'bg-emerald-50 text-emerald-700 border-emerald-100';
-  if (item.status === 'Sold') {
-    statusBadgeText = 'Sold';
+  if (isCompleted) {
+    statusBadgeText = item.status === 'Completed' ? 'Completed' : 'Sold';
     statusBadgeStyle = 'bg-slate-100 text-slate-600 border-slate-200';
   } else if (item.status === 'Requested') {
     statusBadgeText = 'Requested';
@@ -6030,7 +6504,7 @@ function generateCardHtml(item) {
   const quickActionFn = item.transaction === 'Sell' ? `openMakeOfferModal('${item.id}')` : `openRequestModal('${item.id}')`;
 
   return `
-    <article class="item-card rounded-2xl overflow-hidden flex flex-col justify-between group cursor-pointer relative" onclick="openDetailsModal('${item.id}')">
+    <article class="item-card ${isCompleted ? 'item-card-sold opacity-80' : ''} rounded-2xl overflow-hidden flex flex-col justify-between group cursor-pointer relative" onclick="openDetailsModal('${item.id}')">
       <!-- Aspect-Ratio Locked Image Preview -->
       <div class="item-card-media relative w-full aspect-[4/3] bg-slate-100 overflow-hidden shrink-0">
         <img src="${item.image}"
@@ -6038,6 +6512,7 @@ function generateCardHtml(item) {
              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
              loading="lazy"
              onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80'" />
+        ${isCompleted ? `<div class="pointer-events-none absolute inset-0 bg-slate-900/35 flex items-center justify-center"><span class="px-3.5 py-1 rounded-full bg-slate-900/90 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-md border border-white/20">${item.status === 'Completed' ? 'Completed' : 'Sold'}</span></div>` : ''}
 
         <!-- Top Controls: 3-Dot Quick Menu + Outlined Heart Toggle -->
         <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
@@ -6413,8 +6888,16 @@ function openDetailsModal(itemId) {
   }
 
   // Status Machine Message Banner
+  const isCompleted = isItemCompletedStatus(item.status);
   let statusBannerHtml = '';
-  if (item.status === 'Requested') {
+  if (isCompleted) {
+    statusBannerHtml = `
+      <div class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 flex items-center justify-between">
+        <span class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-bag-shopping text-slate-600"></i> This listing has been marked as ${item.status} by the seller</span>
+        <span class="text-[10px] bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full font-bold">${item.status}</span>
+      </div>
+    `;
+  } else if (item.status === 'Requested') {
     statusBannerHtml = `
       <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center justify-between">
         <span class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-clock text-amber-600"></i> Request currently pending owner review</span>
@@ -6431,19 +6914,45 @@ function openDetailsModal(itemId) {
     `;
   }
 
-  // Action Buttons Group: Primary "Chat / Make Offer" & Secondary "Request to Borrow"
+  // Action Buttons Group: Owner Single-Click Sold Toggle OR Peer Actions
   let actionButtonsHtml = '';
   if (isOwner) {
+    const toggleBtnLabel = isCompleted ? 'Relist as Available' : getMarkCompletedButtonLabel(item);
+    const toggleBtnClasses = isCompleted
+      ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+      : 'bg-slate-900 hover:bg-slate-800 text-white shadow-sm';
+    const toggleBtnIcon = isCompleted ? 'fa-arrow-rotate-left' : 'fa-check-double';
+
     actionButtonsHtml = `
-      <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between text-xs w-full shadow-sm">
+      <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs w-full shadow-sm">
         <span class="text-indigo-900 font-bold flex items-center gap-1.5">
           <i class="fa-solid fa-user-shield text-indigo-600 text-sm"></i>
           <span>You own this listing</span>
         </span>
-        <button type="button" 
-                onclick="closeDetailsModal(); openDashboard('listings');" 
-                class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs shadow-xs transition active:scale-95">
-          Manage in Dashboard
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button"
+                  id="detailsMarkSoldToggleBtn"
+                  onclick="handleToggleSold('${item.id}')"
+                  class="px-3.5 py-1.5 ${toggleBtnClasses} rounded-lg font-bold text-xs transition inline-flex items-center gap-1.5 active:scale-95 cursor-pointer">
+            <i class="fa-solid ${toggleBtnIcon} text-[10px]"></i>
+            <span>${toggleBtnLabel}</span>
+          </button>
+          <button type="button" 
+                  onclick="closeDetailsModal(); openDashboard('listings');" 
+                  class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer">
+            Dashboard
+          </button>
+        </div>
+      </div>
+    `;
+  } else if (isCompleted) {
+    actionButtonsHtml = `
+      <div class="flex flex-col sm:flex-row gap-2.5 w-full details-action-group">
+        <button type="button"
+                disabled
+                class="flex-1 py-3 px-4 bg-slate-100 border border-slate-200 text-slate-500 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
+          <i class="fa-solid fa-bag-shopping"></i>
+          <span>Listing Marked as ${item.status}</span>
         </button>
       </div>
     `;
@@ -6492,8 +7001,8 @@ function openDetailsModal(itemId) {
               <i class="fa-solid ${transactionIcon}"></i>
               ${transactionLabel}
             </span>
-            <span class="status-pill ${item.status === 'Requested' ? 'status-requested' : (item.status === 'Borrowed' ? 'status-borrowed' : 'status-available')} shadow-md">
-              <i class="fa-solid ${item.status === 'Requested' ? 'fa-clock' : (item.status === 'Borrowed' ? 'fa-arrows-spin' : 'fa-circle-check')} text-[10px]"></i>
+            <span class="status-pill ${isCompleted ? (item.status === 'Completed' ? 'status-completed' : 'status-sold') : (item.status === 'Requested' ? 'status-requested' : (item.status === 'Borrowed' ? 'status-borrowed' : 'status-available'))} shadow-md">
+              <i class="fa-solid ${isCompleted ? 'fa-bag-shopping' : (item.status === 'Requested' ? 'fa-clock' : (item.status === 'Borrowed' ? 'fa-arrows-spin' : 'fa-circle-check'))} text-[10px]"></i>
               ${item.status || 'Available'}
             </span>
           </div>
@@ -6744,6 +7253,7 @@ function openDetailsModal(itemId) {
     }, 150);
   });
 
+  modal.dataset.activeItemId = String(item.id);
   modal.classList.remove('hidden');
   document.body.classList.add('overflow-hidden');
 }
@@ -6970,6 +7480,436 @@ function handleNewListingSubmit(e) {
 
 /**
  * =========================================================================
+ * LOOKING FOR / WANTED REVERSE REQUEST BOARD
+ * =========================================================================
+ */
+
+function formatRelativeTimestamp(isoStr) {
+  if (!isoStr) return 'Just now';
+  const ts = new Date(isoStr).getTime();
+  if (!ts || Number.isNaN(ts)) return 'Just now';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHrs = Math.floor(diffMin / 60);
+  if (diffHrs < 24) return `${diffHrs}h ago`;
+  const diffDays = Math.floor(diffHrs / 24);
+  return `${diffDays}d ago`;
+}
+
+function getWantedUrgencyMeta(urgency) {
+  const u = String(urgency || 'Standard').trim();
+  if (u === 'Urgent (24h)') {
+    return { label: 'Urgent (24h)', badgeClass: 'urgency-urgent', icon: 'fa-solid fa-bolt' };
+  }
+  if (u === 'Exam Prep') {
+    return { label: 'Exam Prep', badgeClass: 'urgency-exam', icon: 'fa-solid fa-graduation-cap' };
+  }
+  return { label: 'Standard', badgeClass: 'urgency-standard', icon: 'fa-regular fa-clock' };
+}
+
+function openWantedRequestModal() {
+  if (!currentUser) {
+    pendingAuthAction = openWantedRequestModal;
+    openAuthModal('login', 'Please sign in with your @nub.ac.bd account to post a Wanted request.');
+    return;
+  }
+
+  const modal = document.getElementById('wantedRequestModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+  setTimeout(() => {
+    document.getElementById('wantedTitleInput')?.focus();
+  }, 80);
+}
+
+function closeWantedRequestModal() {
+  const modal = document.getElementById('wantedRequestModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+}
+
+async function handleWantedRequestSubmit(e) {
+  e.preventDefault();
+  if (!currentUser) {
+    pendingAuthAction = openWantedRequestModal;
+    closeWantedRequestModal();
+    openAuthModal('login', 'Please sign in to post a Wanted request.');
+    return;
+  }
+
+  const titleEl = document.getElementById('wantedTitleInput');
+  const courseEl = document.getElementById('wantedCourseInput');
+  const urgencyEl = document.getElementById('wantedUrgencySelect');
+  const budgetEl = document.getElementById('wantedBudgetInput');
+  const noteEl = document.getElementById('wantedNoteInput');
+  const submitBtn = document.getElementById('wantedSubmitBtn');
+  const spinner = document.getElementById('wantedSubmitSpinner');
+  const submitLabel = document.getElementById('wantedSubmitLabel');
+
+  const title = (titleEl?.value || '').trim();
+  if (!title) {
+    showToast('Please enter what item, book, or kit you are looking for.', 'warning');
+    titleEl?.focus();
+    return;
+  }
+
+  const courseCode = (courseEl?.value || '').trim().toUpperCase() || 'General';
+  const urgency = urgencyEl?.value || 'Standard';
+  const budgetRange = (budgetEl?.value || '').trim();
+  const contactNote = (noteEl?.value || '').trim();
+
+  if (submitBtn) submitBtn.disabled = true;
+  if (spinner) spinner.classList.remove('hidden');
+  if (submitLabel) submitLabel.textContent = 'Posting...';
+
+  const newRequest = {
+    id: `req-${Date.now()}`,
+    user_id: currentUser.id || null,
+    student_name: currentUser.name || 'Verified Student',
+    student_id: String(currentUser.studentId || '202110045'),
+    department: currentUser.department || 'Computer Science & Engineering (CSE)',
+    title,
+    course_code: courseCode,
+    urgency,
+    budget_range: budgetRange || null,
+    contact_note: contactNote || null,
+    status: 'Open',
+    created_at: new Date().toISOString()
+  };
+
+  wantedRequests.unshift(newRequest);
+  saveWantedRequestsToStorage();
+
+  // Attempt Supabase PostgreSQL insert in parallel/safely
+  try {
+    if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.createRequest === 'function') {
+      const res = await SupabaseService.createRequest(newRequest);
+      if (res && res.success && res.data && res.data.id) {
+        const idx = wantedRequests.findIndex(r => r.id === newRequest.id);
+        if (idx !== -1) {
+          wantedRequests[idx] = res.data;
+          saveWantedRequestsToStorage();
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Wanted request cloud sync fallback:', err);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+    if (spinner) spinner.classList.add('hidden');
+    if (submitLabel) submitLabel.textContent = 'Post Request';
+  }
+
+  e.target.reset();
+  closeWantedRequestModal();
+
+  currentWantedFilter = 'all';
+  filterWantedBoard('all');
+  renderDashboard();
+
+  showToast({
+    title: 'Wanted Request Posted!',
+    message: `Peers on CampusKart can now see your request for "${title}".`,
+    type: 'success',
+    actionType: 'item_posted',
+    icon: 'fa-solid fa-bullhorn'
+  });
+
+  document.getElementById('wantedBoardSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function filterWantedBoard(filterKey) {
+  currentWantedFilter = filterKey || 'all';
+  const chips = document.querySelectorAll('.wanted-filter-chip');
+  chips.forEach(chip => {
+    const val = chip.getAttribute('data-wanted-filter');
+    if (val === currentWantedFilter) {
+      chip.className = 'wanted-filter-chip active px-3.5 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold transition cursor-pointer';
+    } else {
+      chip.className = 'wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-indigo-300 text-xs font-semibold transition cursor-pointer';
+    }
+  });
+  renderWantedBoard();
+}
+
+function renderWantedBoard() {
+  const grid = document.getElementById('wantedRequestsGrid');
+  const openBadge = document.getElementById('wantedOpenCountBadge');
+  const summaryEl = document.getElementById('wantedBoardSummaryText');
+  const navBadge = document.getElementById('navWantedCount');
+  const drawerBadge = document.getElementById('drawerWantedBadge');
+
+  const openCount = wantedRequests.filter(r => (r.status || 'Open') === 'Open').length;
+
+  if (openBadge) {
+    openBadge.textContent = `${openCount} Open Request${openCount === 1 ? '' : 's'}`;
+  }
+  [navBadge, drawerBadge].forEach(el => {
+    if (!el) return;
+    el.textContent = openCount;
+    if (openCount > 0) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  });
+
+  if (!grid) return;
+
+  let filtered = [...wantedRequests];
+  if (currentWantedFilter === 'Open') {
+    filtered = filtered.filter(r => (r.status || 'Open') === 'Open');
+  } else if (currentWantedFilter === 'Urgent (24h)') {
+    filtered = filtered.filter(r => r.urgency === 'Urgent (24h)');
+  } else if (currentWantedFilter === 'Exam Prep') {
+    filtered = filtered.filter(r => r.urgency === 'Exam Prep');
+  } else if (currentWantedFilter === 'mine') {
+    if (currentUser) {
+      filtered = filtered.filter(r => String(r.student_id || '') === String(currentUser.studentId || ''));
+    } else {
+      filtered = [];
+    }
+  }
+
+  // Sort Open requests first, then newest
+  filtered.sort((a, b) => {
+    const aOpen = (a.status || 'Open') === 'Open' ? 0 : 1;
+    const bOpen = (b.status || 'Open') === 'Open' ? 0 : 1;
+    if (aOpen !== bOpen) return aOpen - bOpen;
+    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+  });
+
+  if (summaryEl) {
+    summaryEl.textContent = `Showing ${filtered.length} of ${wantedRequests.length} request${wantedRequests.length === 1 ? '' : 's'}`;
+  }
+
+  if (filtered.length === 0) {
+    const isMine = currentWantedFilter === 'mine';
+    grid.innerHTML = `
+      <div class="col-span-full py-12 px-6 text-center bg-white rounded-3xl border border-dashed border-gray-200">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-bullhorn"></i>
+        </div>
+        <h3 class="text-sm font-bold text-slate-900 mb-1">
+          ${isMine && !currentUser ? 'Sign in to see your Wanted requests' : 'No Wanted Requests Match'}
+        </h3>
+        <p class="text-xs text-gray-500 mb-4 max-w-md mx-auto">
+          ${isMine ? 'Post what textbooks, calculators, or lab kits you need and verified NUB peers will respond.' : 'Be the first to post a Wanted request for books or lab gear you need.'}
+        </p>
+        <button type="button" onclick="openWantedRequestModal()" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer">
+          + Post Wanted Request
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(req => {
+    const isFulfilled = (req.status || 'Open') === 'Fulfilled';
+    const isOwner = currentUser && String(req.student_id || '') === String(currentUser.studentId || '');
+    const urgencyMeta = getWantedUrgencyMeta(req.urgency);
+    const shortDept = (req.department || 'NUB').replace(/Computer Science & Engineering \(CSE\)/i, 'CSE');
+
+    const actionHtml = isOwner
+      ? `<div class="flex items-center gap-1.5">
+           <button type="button"
+                   onclick="handleToggleWantedStatus('${req.id}')"
+                   class="flex-1 py-2 px-3 rounded-full text-xs font-semibold transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer ${isFulfilled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'}">
+             <i class="fa-solid ${isFulfilled ? 'fa-arrow-rotate-left' : 'fa-circle-check'} text-[10px]"></i>
+             <span>${isFulfilled ? 'Reopen Request' : 'Mark as Fulfilled'}</span>
+           </button>
+           <button type="button"
+                   onclick="handleDeleteWantedRequest('${req.id}')"
+                   aria-label="Delete wanted request"
+                   title="Delete request"
+                   class="w-9 h-9 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-gray-200 flex items-center justify-center transition cursor-pointer shrink-0">
+             <i class="fa-solid fa-trash-can text-[11px]"></i>
+           </button>
+         </div>`
+      : (isFulfilled
+          ? `<button type="button" disabled class="w-full py-2 px-4 rounded-full bg-slate-100 border border-gray-200 text-slate-400 text-xs font-semibold cursor-not-allowed flex items-center justify-center gap-1.5">
+               <i class="fa-solid fa-circle-check text-[10px]"></i>
+               <span>Request Fulfilled</span>
+             </button>`
+          : `<button type="button"
+                     onclick="respondToWantedRequest('${req.id}')"
+                     class="w-full py-2 px-4 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+               <i class="fa-regular fa-comment-dots text-[11px]"></i>
+               <span>I Have This / Respond</span>
+             </button>`);
+
+    return `
+      <article class="wanted-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 ${isFulfilled ? 'opacity-75' : ''}">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="${urgencyMeta.badgeClass} inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold">
+              <i class="${urgencyMeta.icon} text-[9px]"></i>
+              <span>${urgencyMeta.label}</span>
+            </span>
+            <span class="status-pill ${isFulfilled ? 'status-completed' : 'status-available'}">
+              <i class="fa-solid ${isFulfilled ? 'fa-check' : 'fa-circle-dot'} text-[9px]"></i>
+              <span>${isFulfilled ? 'Fulfilled' : 'Open'}</span>
+            </span>
+          </div>
+
+          <div>
+            <div class="flex items-center gap-1.5 text-[11px] font-mono text-indigo-600 font-semibold mb-1">
+              <span>${escapeHtml(req.course_code || 'General')}</span>
+              <span class="text-gray-300">&bull;</span>
+              <span class="font-sans text-gray-400 font-normal">${formatRelativeTimestamp(req.created_at)}</span>
+            </div>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug ${isFulfilled ? 'line-through text-slate-500' : ''}">
+              ${escapeHtml(req.title)}
+            </h3>
+          </div>
+
+          ${req.budget_range ? `
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-gray-200/80 text-xs font-semibold text-slate-700">
+              <i class="fa-solid fa-wallet text-indigo-500 text-[10px]"></i>
+              <span>Budget: ${escapeHtml(req.budget_range)}</span>
+            </div>
+          ` : ''}
+
+          ${req.contact_note ? `
+            <p class="text-xs text-gray-600 leading-relaxed line-clamp-2">${escapeHtml(req.contact_note)}</p>
+          ` : ''}
+        </div>
+
+        <div class="pt-3 border-t border-gray-100 space-y-3">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="${getStudentAvatarFallback(req.student_name || 'Student')}" alt="${escapeHtml(req.student_name)}" class="w-7 h-7 rounded-full object-cover ring-1 ring-indigo-100 shrink-0" />
+              <div class="min-w-0">
+                <p class="font-semibold text-slate-800 truncate text-xs">${escapeHtml(req.student_name)}</p>
+                <p class="text-[10px] text-gray-500 truncate">${escapeHtml(shortDept)} &bull; ${maskStudentId(req.student_id)}</p>
+              </div>
+            </div>
+          </div>
+
+          ${actionHtml}
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function renderDashboardWantedPanel() {
+  if (!currentUser) return;
+  const panel = document.getElementById('dashWantedPanel');
+  if (!panel) return;
+
+  const myRequests = wantedRequests.filter(r => String(r.student_id || '') === String(currentUser.studentId || ''));
+  if (myRequests.length === 0) {
+    panel.innerHTML = `
+      <div class="py-12 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 p-6">
+        <div class="w-12 h-12 mx-auto mb-2 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center text-xl shadow-sm">
+          <i class="fa-solid fa-bullhorn"></i>
+        </div>
+        <h4 class="text-sm font-bold text-slate-800">No Wanted Requests Yet</h4>
+        <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">Looking for a textbook, calculator, or lab kit? Post a request so NUB peers can help.</p>
+        <button type="button" onclick="closeDashboardModal(); openWantedRequestModal();" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition inline-flex items-center gap-1.5 active:scale-95 cursor-pointer">
+          <i class="fa-solid fa-plus text-[10px]"></i>
+          <span>Post Wanted Request</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  panel.innerHTML = myRequests.map(req => {
+    const isFulfilled = (req.status || 'Open') === 'Fulfilled';
+    const urgencyMeta = getWantedUrgencyMeta(req.urgency);
+    return `
+      <div class="p-4 bg-white rounded-2xl border ${isFulfilled ? 'border-slate-200/70 bg-slate-50/40 opacity-85' : 'border-slate-200 shadow-xs'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0 space-y-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="${urgencyMeta.badgeClass} inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold">${urgencyMeta.label}</span>
+            <span class="status-pill ${isFulfilled ? 'status-completed' : 'status-available'}">${isFulfilled ? 'Fulfilled' : 'Open'}</span>
+            <span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold">${escapeHtml(req.course_code || 'General')}</span>
+          </div>
+          <h4 class="text-sm font-bold text-slate-900 truncate ${isFulfilled ? 'line-through text-slate-500' : ''}">${escapeHtml(req.title)}</h4>
+          <p class="text-xs text-slate-500 truncate">${req.budget_range ? `Budget: ${escapeHtml(req.budget_range)}` : 'Open budget'} &bull; ${formatRelativeTimestamp(req.created_at)}</p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+          <button type="button" onclick="handleToggleWantedStatus('${req.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 active:scale-95 cursor-pointer ${isFulfilled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+            <i class="fa-solid ${isFulfilled ? 'fa-arrow-rotate-left' : 'fa-circle-check'} text-[10px]"></i>
+            <span>${isFulfilled ? 'Reopen' : 'Mark as Fulfilled'}</span>
+          </button>
+          <button type="button" onclick="handleDeleteWantedRequest('${req.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer">
+            <i class="fa-solid fa-trash-can text-[10px]"></i>
+            <span>Delete</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function handleToggleWantedStatus(requestId) {
+  const req = wantedRequests.find(r => String(r.id) === String(requestId));
+  if (!req || !currentUser) return;
+
+  if (String(req.student_id || '') !== String(currentUser.studentId || '')) {
+    showToast('You can only update your own Wanted requests.', 'warning');
+    return;
+  }
+
+  const nextStatus = (req.status || 'Open') === 'Fulfilled' ? 'Open' : 'Fulfilled';
+  req.status = nextStatus;
+  saveWantedRequestsToStorage();
+  renderWantedBoard();
+  renderDashboard();
+
+  showToast({
+    title: nextStatus === 'Fulfilled' ? 'Request Fulfilled!' : 'Request Reopened',
+    message: `"${req.title}" marked as ${nextStatus}.`,
+    type: 'success',
+    actionType: 'status_updated',
+    icon: 'fa-solid fa-circle-check'
+  });
+
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.updateRequestStatus === 'function' && !String(req.id).startsWith('req-')) {
+    try {
+      await SupabaseService.updateRequestStatus(req.id, nextStatus);
+    } catch (err) {
+      console.warn('Wanted status cloud update fallback:', err);
+    }
+  }
+}
+
+async function handleDeleteWantedRequest(requestId) {
+  const idx = wantedRequests.findIndex(r => String(r.id) === String(requestId));
+  if (idx === -1 || !currentUser) return;
+  const req = wantedRequests[idx];
+
+  if (String(req.student_id || '') !== String(currentUser.studentId || '')) {
+    showToast('You can only delete your own Wanted requests.', 'warning');
+    return;
+  }
+
+  if (!confirm(`Delete your Wanted request for "${req.title}"?`)) return;
+
+  wantedRequests.splice(idx, 1);
+  saveWantedRequestsToStorage();
+  renderWantedBoard();
+  renderDashboard();
+
+  showToast(`🗑️ Wanted request "${req.title}" removed.`, 'info');
+
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.deleteRequest === 'function' && !String(req.id).startsWith('req-')) {
+    try {
+      await SupabaseService.deleteRequest(req.id);
+    } catch (err) {
+      console.warn('Wanted request cloud delete fallback:', err);
+    }
+  }
+}
+
+/**
+ * =========================================================================
  * MODERN TOAST NOTIFICATION SYSTEM
  * =========================================================================
  * Renders floating, animated, glassmorphic toast notifications with action badges,
@@ -7033,7 +7973,7 @@ function showToast(msgOrConfig, type = 'info', title = null, actionType = null) 
     toastTitle = toastTitle || 'Borrow request sent to owner! ⏳';
     toastIcon = toastIcon || 'fa-solid fa-hourglass-half';
     themeClass = 'toast-primary';
-  } else if (explicitAction === 'status_updated' || fullText.includes('status updated to returned') || fullText.includes('marked as returned') || fullText.includes('borrow status updated') || fullText.includes('returned') || fullText.includes('request declined') || fullText.includes('relisted as available')) {
+  } else if (explicitAction === 'status_updated' || fullText.includes('status updated to returned') || fullText.includes('marked as returned') || fullText.includes('marked as sold') || fullText.includes('marked as completed') || fullText.includes('marked as fulfilled') || fullText.includes('borrow status updated') || fullText.includes('returned') || fullText.includes('request declined') || fullText.includes('relisted as available')) {
     categoryLabel = 'STATUS UPDATED';
     toastTitle = toastTitle || 'Status updated to Returned! ⭐';
     toastIcon = toastIcon || 'fa-solid fa-circle-check';
@@ -7155,6 +8095,16 @@ if (typeof window !== 'undefined') {
   window.scrollToMarketplace = scrollToMarketplace;
   window.scrollToProducts = scrollToProducts;
   window.scrollToSellers = scrollToSellers;
+  window.scrollToWantedBoard = scrollToWantedBoard;
+  window.handleToggleSold = handleToggleSold;
+  window.openWantedRequestModal = openWantedRequestModal;
+  window.closeWantedRequestModal = closeWantedRequestModal;
+  window.filterWantedBoard = filterWantedBoard;
+  window.renderWantedBoard = renderWantedBoard;
+  window.renderDashboardWantedPanel = renderDashboardWantedPanel;
+  window.handleToggleWantedStatus = handleToggleWantedStatus;
+  window.handleDeleteWantedRequest = handleDeleteWantedRequest;
+  window.respondToWantedRequest = respondToWantedRequest;
   window.filterBySeller = filterBySeller;
   window.contactSellerFromDirectory = contactSellerFromDirectory;
   window.syncVerificationRecordsToSupabase = syncVerificationRecordsToSupabase;

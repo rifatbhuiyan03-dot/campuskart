@@ -119,6 +119,10 @@
           <nav class="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-600">
             <a href="#marketplace" onclick="scrollToMarketplace(event)" class="px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition">Browse</a>
             <a href="#marketplace" onclick="scrollToProducts(event)" class="px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition">Products</a>
+            <a href="#wantedBoardSection" onclick="scrollToWantedBoard(event)" class="px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition inline-flex items-center gap-1.5">
+              <span>Wanted</span>
+              <span id="navWantedCount" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold inline-flex items-center justify-center">0</span>
+            </a>
             <a href="#sellersSection" onclick="scrollToSellers(event)" class="px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition">Sellers</a>
             <button type="button"
                     id="navWishlistBtn"
@@ -216,6 +220,13 @@
         <a href="#marketplace" onclick="closeSideDrawer(); scrollToMarketplace(event);" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition">
           <i class="fa-solid fa-compass text-xs w-4 text-center text-indigo-500"></i>
           <span>Browse Marketplace</span>
+        </a>
+        <a href="#wantedBoardSection" onclick="closeSideDrawer(); scrollToWantedBoard(event);" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition">
+          <span class="flex items-center gap-3">
+            <i class="fa-solid fa-bullhorn text-xs w-4 text-center text-violet-500"></i>
+            <span>Looking For / Wanted</span>
+          </span>
+          <span id="drawerWantedBadge" class="hidden bg-violet-100 text-violet-700 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
         </a>
         <a href="#sellersSection" onclick="closeSideDrawer(); scrollToSellers(event);" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition">
           <i class="fa-solid fa-users text-xs w-4 text-center text-indigo-500"></i>
@@ -687,6 +698,49 @@
 
     <!-- Pagination Bar -->
     <div id="paginationControls" class="hidden mt-8 flex items-center justify-center gap-2"></div>
+
+    <!-- ================= 6B. LOOKING FOR / WANTED REVERSE REQUEST BOARD ================= -->
+    <section id="wantedBoardSection" class="mt-16 pt-10 border-t border-gray-200/80">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-600 mb-1">
+            <i class="fa-solid fa-bullhorn text-[11px]"></i>
+            <span>Reverse Marketplace</span>
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Looking For / Wanted Board</h2>
+          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Need a book, calculator, or lab kit before an exam or lab? Post what you need and verified peers can reply.</p>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+          <span id="wantedOpenCountBadge" class="px-3 py-1.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/80 text-xs font-semibold">
+            0 Open Requests
+          </span>
+          <button type="button"
+                  id="openWantedModalBtn"
+                  onclick="openWantedRequestModal()"
+                  class="px-4 py-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 transition inline-flex items-center gap-1.5 active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-plus text-[10px]"></i>
+            <span>Post Wanted Request</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Urgency / Status Filter Pills -->
+      <div class="flex items-center justify-between gap-3 flex-wrap mb-5">
+        <div id="wantedFilterChips" class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-wanted-filter="all" onclick="filterWantedBoard('all')" class="wanted-filter-chip active px-3.5 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold transition cursor-pointer">All Requests</button>
+          <button type="button" data-wanted-filter="Open" onclick="filterWantedBoard('Open')" class="wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-indigo-300 text-xs font-semibold transition cursor-pointer">Open</button>
+          <button type="button" data-wanted-filter="Urgent (24h)" onclick="filterWantedBoard('Urgent (24h)')" class="wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-rose-300 text-xs font-semibold transition cursor-pointer">Urgent (24h)</button>
+          <button type="button" data-wanted-filter="Exam Prep" onclick="filterWantedBoard('Exam Prep')" class="wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-amber-300 text-xs font-semibold transition cursor-pointer">Exam Prep</button>
+          <button type="button" data-wanted-filter="mine" onclick="filterWantedBoard('mine')" class="wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-indigo-300 text-xs font-semibold transition cursor-pointer">My Requests</button>
+        </div>
+        <span id="wantedBoardSummaryText" class="text-xs text-gray-500 font-medium"></span>
+      </div>
+
+      <div id="wantedRequestsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <!-- Rendered dynamically by renderWantedBoard() -->
+      </div>
+    </section>
 
     <!-- ================= 7. BROWSE SELLERS SECTION ================= -->
     <section id="sellersSection" class="mt-16 pt-10 border-t border-gray-200/80">
@@ -1321,6 +1375,10 @@
           <span>Reviews</span>
           <span id="dashReviewsCountBadge" class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
         </button>
+        <button type="button" id="dashTabWantedBtn" class="dash-tab px-4 py-2 text-xs sm:text-sm text-gray-600 rounded-xl flex items-center gap-2 cursor-pointer">
+          <span>Wanted</span>
+          <span id="dashWantedCountBadge" class="bg-violet-100 text-violet-700 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
       </div>
 
       <div class="flex-1 overflow-y-auto py-4 min-h-[280px] max-h-[55vh] pr-1">
@@ -1330,7 +1388,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <button type="button" onclick="filterDashListings('all')" class="dash-listing-filter px-3 py-1 rounded-full bg-indigo-600 text-white font-semibold">All</button>
               <button type="button" onclick="filterDashListings('Available')" class="dash-listing-filter px-3 py-1 rounded-full bg-slate-100 text-slate-700">Available</button>
-              <button type="button" onclick="filterDashListings('Sold')" class="dash-listing-filter px-3 py-1 rounded-full bg-slate-100 text-slate-700">Sold</button>
+              <button type="button" onclick="filterDashListings('Sold')" class="dash-listing-filter px-3 py-1 rounded-full bg-slate-100 text-slate-700">Sold / Done</button>
               <button type="button" onclick="filterDashListings('Requested')" class="dash-listing-filter px-3 py-1 rounded-full bg-slate-100 text-slate-700">Requested</button>
               <button type="button" onclick="filterDashListings('Borrowed')" class="dash-listing-filter px-3 py-1 rounded-full bg-slate-100 text-slate-700">Borrowed</button>
             </div>
@@ -1340,6 +1398,7 @@
         </div>
         <div id="dashBorrowedPanel" class="hidden space-y-3"></div>
         <div id="dashReviewsPanel" class="hidden space-y-3"></div>
+        <div id="dashWantedPanel" class="hidden space-y-3"></div>
       </div>
     </div>
   </div>
@@ -1721,6 +1780,92 @@
         </button>
         <span id="verifyOtpCooldownText" class="hidden font-mono text-[11px] text-slate-400">(01:00)</span>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= POST WANTED REQUEST MODAL ================= -->
+  <div id="wantedRequestModal" onclick="if(event.target === this) closeWantedRequestModal();" class="hidden fixed inset-0 z-[2040] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-gray-100 animate-pop my-8 relative">
+      <button type="button" id="closeWantedRequestModalBtn" onclick="closeWantedRequestModal()" aria-label="Close Wanted Request modal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer">
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+
+      <div class="flex items-center gap-3 pb-4 border-b border-gray-100">
+        <div class="w-10 h-10 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-bullhorn text-sm"></i>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Post a Wanted Request</h3>
+          <p class="text-xs text-gray-500">Ask NUB peers for textbooks, calculators, or lab hardware you need.</p>
+        </div>
+      </div>
+
+      <form id="wantedRequestForm" class="mt-5 space-y-4">
+        <div>
+          <label for="wantedTitleInput" class="block text-xs font-semibold text-slate-700 mb-1">
+            What do you need? <span class="text-rose-500">*</span>
+          </label>
+          <input type="text"
+                 id="wantedTitleInput"
+                 required
+                 maxlength="120"
+                 placeholder="e.g. Casio fx-991EX Calculator or Discrete Math 7th Ed"
+                 class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="wantedCourseInput" class="block text-xs font-semibold text-slate-700 mb-1">
+              Course Code <span class="text-gray-400 font-normal">(optional)</span>
+            </label>
+            <input type="text"
+                   id="wantedCourseInput"
+                   maxlength="24"
+                   placeholder="e.g. CSE 123, MATH 201"
+                   class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="wantedBudgetInput" class="block text-xs font-semibold text-slate-700 mb-1">
+              Budget / Offer Range <span class="text-gray-400 font-normal">(optional)</span>
+            </label>
+            <input type="text"
+                   id="wantedBudgetInput"
+                   maxlength="48"
+                   placeholder="e.g. ৳400 - ৳600 or Borrow 1 wk"
+                   class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="wantedUrgencySelect" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Urgency Level <span class="text-rose-500">*</span>
+          </label>
+          <select id="wantedUrgencySelect" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+            <option value="Standard">Standard — Needed this week</option>
+            <option value="Urgent (24h)">Urgent (24h) — Needed immediately for class/lab</option>
+            <option value="Exam Prep">Exam Prep — Needed for Midterms / Finals</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="wantedNoteInput" class="block text-xs font-semibold text-slate-700 mb-1">
+            Campus Meetup &amp; Contact Note
+          </label>
+          <textarea id="wantedNoteInput"
+                    rows="2"
+                    maxlength="280"
+                    placeholder="e.g. Need by Tuesday 10 AM at NUB Ashkona Library or CSE Lab 304. Willing to buy or borrow!"
+                    class="w-full text-sm px-3.5 py-2 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-gray-100 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeWantedRequestModal()" class="px-4 py-2 rounded-full border border-gray-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" id="wantedSubmitBtn" class="px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/25 inline-flex items-center gap-2 active:scale-95 cursor-pointer">
+            <i id="wantedSubmitSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-[11px]"></i>
+            <span id="wantedSubmitLabel">Post Request</span>
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
