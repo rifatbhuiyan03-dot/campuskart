@@ -560,6 +560,210 @@ const SupabaseService = {
   },
 
   /**
+   * Fetch 1-on-1 message history for a deterministic conversation_id
+   */
+  async fetchMessages(conversationId) {
+    if (!supabaseClient || !isSupabaseConfigured() || !conversationId) {
+      return { success: false, mode: 'local', data: [] };
+    }
+
+    try {
+      const { data, error } = await supabaseClient
+        .from('messages')
+        .select('*')
+        .eq('conversation_id', conversationId)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud', data: data || [] };
+    } catch (err) {
+      console.warn('Supabase fetchMessages notice:', err.message);
+      return { success: false, mode: 'local', data: [], error: err.message };
+    }
+  },
+
+  /**
+   * Persist a new 1-on-1 message into Supabase 'messages' table
+   */
+  async sendMessage(msgPayload) {
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'local', error: 'Supabase not configured' };
+    }
+
+    try {
+      const dbRow = {
+        conversation_id: msgPayload.conversation_id,
+        item_id: msgPayload.item_id || null,
+        item_title: msgPayload.item_title || null,
+        sender_id: String(msgPayload.sender_id),
+        sender_name: msgPayload.sender_name || 'Verified Student',
+        sender_avatar: msgPayload.sender_avatar || null,
+        receiver_id: String(msgPayload.receiver_id),
+        receiver_name: msgPayload.receiver_name || null,
+        content: msgPayload.content,
+        is_read: false
+      };
+
+      const { data, error } = await supabaseClient
+        .from('messages')
+        .insert([dbRow])
+        .select();
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud', data: data?.[0] || dbRow };
+    } catch (err) {
+      console.warn('Supabase sendMessage fallback:', err.message);
+      return { success: false, mode: 'local', error: err.message };
+    }
+  },
+
+  /**
+   * Fetch all messages involving a student (as sender or receiver) to build the Inbox
+   */
+  async fetchUserConversations(studentId) {
+    if (!supabaseClient || !isSupabaseConfigured() || !studentId) {
+      return { success: false, mode: 'local', data: [] };
+    }
+
+    try {
+      const sid = String(studentId);
+      const { data, error } = await supabaseClient
+        .from('messages')
+        .select('*')
+        .or(`sender_id.eq.${sid},receiver_id.eq.${sid}`)
+        .order('created_at', { ascending: false })
+        .limit(200);
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud', data: data || [] };
+    } catch (err) {
+      console.warn('Supabase fetchUserConversations notice:', err.message);
+      return { success: false, mode: 'local', data: [], error: err.message };
+    }
+  },
+
+  /**
+   * Mark incoming messages in a conversation as read for the current receiver
+   */
+  async markConversationRead(conversationId, receiverId) {
+    if (!supabaseClient || !isSupabaseConfigured() || !conversationId || !receiverId) {
+      return { success: false };
+    }
+
+    try {
+      const { error } = await supabaseClient
+        .from('messages')
+        .update({ is_read: true })
+        .eq('conversation_id', conversationId)
+        .eq('receiver_id', String(receiverId))
+        .eq('is_read', false);
+
+      if (error) throw error;
+      return { success: true };
+    } catch (err) {
+      console.warn('Supabase markConversationRead notice:', err.message);
+      return { success: false, error: err.message };
+    }
+  },
+
+  /**
+   * Subscribe to real-time 1-on-1 messages for a conversation via Supabase Realtime
+   * (postgres_changes INSERT + Realtime broadcast fallback on the same channel).
+   */
+  subscribeToConversation(conversationId, onMessageEvent, onStatusChange = null) {
+    if (!supabaseClient || !isSupabaseConfigured() || !conversationId) {
+      return null;
+    }
+
+    try {
+      const channelName = `ck-dm-${String(conversationId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+      const channel = supabaseClient.channel(channelName, {
+        config: {
+          broadcast: { self: false }
+        }
+      });
+
+      channel
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `conversation_id=eq.${conversationId}`
+          },
+          (payload) => {
+            if (payload && payload.new && typeof onMessageEvent === 'function') {
+              onMessageEvent(payload.new, 'postgres_changes');
+            }
+          }
+        )
+        .on('broadcast', { event: 'new_message' }, (payload) => {
+          if (payload && payload.payload && typeof onMessageEvent === 'function') {
+            onMessageEvent(payload.payload, 'broadcast');
+          }
+        })
+        .subscribe((status) => {
+          if (typeof onStatusChange === 'function') {
+            onStatusChange(status);
+          }
+        });
+
+      return channel;
+    } catch (err) {
+      console.warn('Supabase subscribeToConversation notice:', err.message);
+      return null;
+    }
+  },
+
+  /**
+   * Subscribe globally to incoming direct messages addressed to the current student
+   */
+  subscribeToUserInbox(studentId, onIncomingMessage) {
+    if (!supabaseClient || !isSupabaseConfigured() || !studentId) {
+      return null;
+    }
+
+    try {
+      const sid = String(studentId);
+      const channel = supabaseClient.channel(`ck-inbox-${sid.replace(/[^a-zA-Z0-9_-]/g, '_')}`);
+      channel
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `receiver_id=eq.${sid}`
+          },
+          (payload) => {
+            if (payload && payload.new && typeof onIncomingMessage === 'function') {
+              onIncomingMessage(payload.new);
+            }
+          }
+        )
+        .subscribe();
+
+      return channel;
+    } catch (err) {
+      console.warn('Supabase subscribeToUserInbox notice:', err.message);
+      return null;
+    }
+  },
+
+  /**
+   * Cleanly unsubscribe and remove a Supabase Realtime channel
+   */
+  unsubscribeChannel(channel) {
+    if (!channel || !supabaseClient) return;
+    try {
+      supabaseClient.removeChannel(channel);
+    } catch (err) {
+      console.warn('Supabase removeChannel notice:', err.message);
+    }
+  },
+
+  /**
    * 1-Click Seed Tool: Push all 10 realistic NUB items and initial transaction to Supabase
    */
   async seedSampleDataToCloud(sampleItems) {

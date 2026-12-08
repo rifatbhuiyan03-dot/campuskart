@@ -406,3 +406,58 @@ DROP POLICY IF EXISTS "Owners can delete requests" ON public.requests;
 CREATE POLICY "Owners can delete requests"
 ON public.requests FOR DELETE
 USING (auth.uid() = user_id);
+
+-- ============================================================================
+-- REALTIME 1-ON-1 PEER MESSAGING ('messages' table + Realtime Publication)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.messages (
+  id BIGSERIAL PRIMARY KEY,
+  conversation_id TEXT NOT NULL,
+  item_id TEXT,
+  item_title TEXT,
+  sender_id TEXT NOT NULL,
+  sender_name TEXT NOT NULL,
+  sender_avatar TEXT,
+  receiver_id TEXT NOT NULL,
+  receiver_name TEXT,
+  content TEXT NOT NULL,
+  is_read BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_conversation_created
+  ON public.messages (conversation_id, created_at ASC);
+
+CREATE INDEX IF NOT EXISTS idx_messages_receiver_created
+  ON public.messages (receiver_id, created_at DESC);
+
+GRANT ALL ON TABLE public.messages TO postgres, service_role;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.messages TO authenticated, anon;
+
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Messages viewable in campus marketplace" ON public.messages;
+CREATE POLICY "Messages viewable in campus marketplace"
+ON public.messages FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Participants can send messages" ON public.messages;
+CREATE POLICY "Participants can send messages"
+ON public.messages FOR INSERT WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Receivers can mark messages read" ON public.messages;
+CREATE POLICY "Receivers can mark messages read"
+ON public.messages FOR UPDATE USING (true) WITH CHECK (true);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'messages'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.messages;
+  END IF;
+END $$;

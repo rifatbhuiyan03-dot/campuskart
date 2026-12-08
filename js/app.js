@@ -603,6 +603,13 @@ function updateAuthUI() {
                 </span>
                 <span id="menuRequestBadge" class="hidden bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">0</span>
               </button>
+              <button type="button" id="menuMessagesBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center justify-between transition cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                  <i class="fa-regular fa-comments text-indigo-500 text-xs w-4"></i>
+                  <span>Messages Inbox</span>
+                </span>
+                <span id="menuMessagesBadge" class="hidden bg-emerald-500 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+              </button>
               <button type="button" id="menuSavedItemsBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center gap-2.5 transition cursor-pointer">
                 <i class="fa-regular fa-heart text-indigo-500 text-xs w-4"></i>
                 <span>Wishlist</span>
@@ -639,6 +646,10 @@ function updateAuthUI() {
       document.getElementById('menuTransactionsBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
         openDashboard('borrowed');
+      });
+      document.getElementById('menuMessagesBtn')?.addEventListener('click', () => {
+        menu?.classList.add('hidden');
+        openDashboard('messages');
       });
       document.getElementById('menuSavedItemsBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
@@ -1141,6 +1152,7 @@ function bindAuthEvents() {
     updateAuthUI();
     if (typeof renderSellersSection === 'function') renderSellersSection();
     if (typeof renderWantedBoard === 'function') renderWantedBoard();
+    if (typeof initRealtimeUserInbox === 'function') initRealtimeUserInbox();
   });
 
   // Post-OTP Password Setup Handlers
@@ -1250,6 +1262,7 @@ async function handleLoginSubmit(e) {
 
   updateAuthUI();
   if (typeof renderWantedBoard === 'function') renderWantedBoard();
+  if (typeof initRealtimeUserInbox === 'function') initRealtimeUserInbox();
   closeAuthModal();
   showToast(`Welcome back, ${user.name}!`, 'success');
 
@@ -2417,9 +2430,11 @@ const verifyPhoneOtp = verifyEmailOtp;
 function handleLogout() {
   currentUser = null;
   saveSessionToStorage(null);
+  if (typeof teardownRealtimeMessaging === 'function') teardownRealtimeMessaging();
   updateAuthUI();
   if (typeof renderWantedBoard === 'function') renderWantedBoard();
   closeDashboardModal();
+  closeChatDrawer();
   showToast('You have been signed out safely.', 'info');
 }
 
@@ -2648,7 +2663,7 @@ function openChatModal(itemId) {
 
   // 2. Populate Item Context Strip
   const itemThumb = document.getElementById('chatItemThumb');
-  const itemTitle = document.getElementById('chatItemTitle');
+  const itemTitle = document.getElementById('peerChatItemTitle') || document.getElementById('chatItemTitle');
   const itemPrice = document.getElementById('chatItemPrice');
   const itemCourse = document.getElementById('chatItemCourse');
   const backToDetailsBtn = document.getElementById('chatBackToDetailsBtn');
@@ -2744,79 +2759,13 @@ function respondToWantedRequest(requestId) {
     return;
   }
 
-  currentChatTargetMode = 'wanted';
-  currentChatActiveRequestId = String(req.id);
-  currentChatActiveItemId = null;
-
-  const modal = document.getElementById('peerChatModal');
-  if (!modal) return;
-
-  const sellerAvatar = document.getElementById('chatSellerAvatar');
-  const sellerName = document.getElementById('chatSellerName');
-  const sellerStatus = document.getElementById('chatSellerStatus');
-  if (sellerAvatar) {
-    sellerAvatar.src = getStudentAvatarFallback(req.student_name || 'Student');
-    sellerAvatar.alt = req.student_name || 'Student';
-    sellerAvatar.onerror = function() {
-      this.onerror = null;
-      this.src = getStudentAvatarFallback(req.student_name || 'Student');
-    };
-  }
-  if (sellerName) sellerName.textContent = req.student_name || 'Verified Student';
-  if (sellerStatus) sellerStatus.textContent = `${req.department || 'NUB'} • Wanted Post`;
-
-  const itemThumb = document.getElementById('chatItemThumb');
-  const itemTitle = document.getElementById('chatItemTitle');
-  const itemPrice = document.getElementById('chatItemPrice');
-  const itemCourse = document.getElementById('chatItemCourse');
-  const backToDetailsBtn = document.getElementById('chatBackToDetailsBtn');
-
-  if (itemThumb) itemThumb.classList.add('hidden');
-  if (itemTitle) itemTitle.textContent = `Wanted: ${req.title}`;
-  if (itemPrice) itemPrice.textContent = req.budget_range || req.urgency || 'Open Request';
-  if (itemCourse) itemCourse.textContent = req.course_code || 'General';
-  if (backToDetailsBtn) {
-    backToDetailsBtn.classList.add('hidden');
-  }
-
-  const requesterFirst = (req.student_name || 'there').split(' ')[0];
-  const quickOffer10Btn = document.getElementById('quickOffer10Btn');
-  const quickOffer10Label = document.getElementById('quickOffer10Label');
-  const quickOfferExchangeBtn = document.getElementById('quickOfferExchangeBtn');
-  const quickOfferAvailBtn = document.getElementById('quickOfferAvailBtn');
-
-  if (quickOffer10Label) quickOffer10Label.textContent = 'I have this item!';
-  if (quickOffer10Btn) {
-    quickOffer10Btn.onclick = () => {
-      sendChatMessage(`Hi ${requesterFirst}! I saw your Wanted request for "${req.title}" and I have it ready on campus. When can you meet?`);
-    };
-  }
-  if (quickOfferExchangeBtn) {
-    quickOfferExchangeBtn.textContent = 'Offer to Lend';
-    quickOfferExchangeBtn.onclick = () => {
-      sendChatMessage(`Hi ${requesterFirst}, I can lend you my ${req.title} for your upcoming ${req.course_code || 'class/exam'}. Let's meet at NUB Library!`);
-    };
-  }
-  if (quickOfferAvailBtn) {
-    quickOfferAvailBtn.textContent = 'Meet at NUB Library';
-    quickOfferAvailBtn.onclick = () => {
-      sendChatMessage(`Hi ${requesterFirst}, can we meet near NUB Ashkona Central Library today around 2 PM?`);
-    };
-  }
-
-  renderChatMessagesForWanted(req);
-
-  const typingIndicator = document.getElementById('chatTypingIndicator');
-  if (typingIndicator) typingIndicator.classList.add('hidden');
-  const input = document.getElementById('peerChatInput');
-  if (input) {
-    input.value = `Hi ${requesterFirst}, I saw your Wanted post for "${req.title}" — I have one available!`;
-    input.placeholder = `Reply to ${requesterFirst}...`;
-  }
-
-  modal.classList.remove('hidden');
-  document.body.classList.add('overflow-hidden');
-  setTimeout(() => input?.focus(), 100);
+  openChatDrawer({
+    itemId: `wanted-${req.id}`,
+    itemTitle: `Wanted: ${req.title}`,
+    peerId: String(req.student_id || '202220015'),
+    peerName: req.student_name || 'Verified Student',
+    peerAvatar: getStudentAvatarFallback(req.student_name || 'Student')
+  });
 }
 
 function renderChatMessagesForWanted(req) {
@@ -3096,10 +3045,11 @@ function closeChatModal() {
 }
 
 function openMakeOfferModal(itemId) {
-  openChatModal(itemId);
+  openChatDrawer(itemId);
 }
 
 function closeMakeOfferModal() {
+  closeChatDrawer();
   closeChatModal();
 }
 
@@ -3470,18 +3420,20 @@ function switchDashboardTab(tabName) {
   const btnBorrowed = document.getElementById('dashTabBorrowedBtn');
   const btnReviews = document.getElementById('dashTabReviewsBtn');
   const btnWanted = document.getElementById('dashTabWantedBtn');
+  const btnMessages = document.getElementById('dashTabMessagesBtn');
 
   const panelListings = document.getElementById('dashListingsPanel');
   const panelBorrowed = document.getElementById('dashBorrowedPanel');
   const panelReviews = document.getElementById('dashReviewsPanel');
   const panelWanted = document.getElementById('dashWantedPanel');
+  const panelMessages = document.getElementById('dashMessagesPanel');
 
-  [btnListings, btnBorrowed, btnReviews, btnWanted].forEach(b => {
+  [btnListings, btnBorrowed, btnReviews, btnWanted, btnMessages].forEach(b => {
     b?.classList.remove('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
     b?.classList.add('border-transparent', 'text-slate-600');
   });
 
-  [panelListings, panelBorrowed, panelReviews, panelWanted].forEach(p => p?.classList.add('hidden'));
+  [panelListings, panelBorrowed, panelReviews, panelWanted, panelMessages].forEach(p => p?.classList.add('hidden'));
 
   if (tabName === 'listings' || tabName === 'requests') {
     btnListings?.classList.add('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
@@ -3503,6 +3455,12 @@ function switchDashboardTab(tabName) {
     btnWanted?.classList.remove('border-transparent', 'text-slate-600');
     panelWanted?.classList.remove('hidden');
     renderDashboardWantedPanel();
+  } else if (tabName === 'messages') {
+    btnMessages?.classList.add('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
+    btnMessages?.classList.remove('border-transparent', 'text-slate-600');
+    panelMessages?.classList.remove('hidden');
+    renderDashboardMessagesPanel();
+    if (typeof refreshUserInboxConversations === 'function') refreshUserInboxConversations();
   }
 }
 
@@ -3601,6 +3559,7 @@ function renderDashboard() {
   const panelBorrowed = document.getElementById('dashBorrowedPanel');
   const panelReviews = document.getElementById('dashReviewsPanel');
   const panelWanted = document.getElementById('dashWantedPanel');
+  const panelMessages = document.getElementById('dashMessagesPanel');
 
   if (panelListings && !panelListings.classList.contains('hidden')) {
     renderDashboardListingsPanel();
@@ -3610,8 +3569,11 @@ function renderDashboard() {
     renderDashboardReviewsPanel();
   } else if (panelWanted && !panelWanted.classList.contains('hidden')) {
     renderDashboardWantedPanel();
+  } else if (panelMessages && !panelMessages.classList.contains('hidden')) {
+    renderDashboardMessagesPanel();
   }
 
+  updateUnreadMessagesBadges();
   updateNotificationBadges();
 }
 
@@ -4522,11 +4484,12 @@ function bindStateMachineEvents() {
     openPostModal();
   });
 
-  // Dashboard Tab Buttons (Listings, Borrowed, Reviews, Wanted)
+  // Dashboard Tab Buttons (Listings, Borrowed, Reviews, Wanted, Messages)
   document.getElementById('dashTabListingsBtn')?.addEventListener('click', () => switchDashboardTab('listings'));
   document.getElementById('dashTabBorrowedBtn')?.addEventListener('click', () => switchDashboardTab('borrowed'));
   document.getElementById('dashTabReviewsBtn')?.addEventListener('click', () => switchDashboardTab('reviews'));
   document.getElementById('dashTabWantedBtn')?.addEventListener('click', () => switchDashboardTab('wanted'));
+  document.getElementById('dashTabMessagesBtn')?.addEventListener('click', () => switchDashboardTab('messages'));
 
   // Wanted Request Form
   document.getElementById('wantedRequestForm')?.addEventListener('submit', handleWantedRequestSubmit);
@@ -4948,6 +4911,11 @@ async function syncCloudMarketplaceData() {
         renderWantedBoard();
         updateNotificationBadges();
       }
+    }
+
+    // 3. Initialize 1-on-1 Realtime Messaging Inbox for signed-in student
+    if (typeof initRealtimeUserInbox === 'function') {
+      initRealtimeUserInbox();
     }
   } catch (err) {
     console.warn('syncCloudMarketplaceData fallback:', err);
@@ -6026,6 +5994,7 @@ function bindEvents() {
       closePostModal();
       closeDetailsModal();
       closeChatModal();
+      closeChatDrawer();
       closeAuthModal();
       closeDashboardModal();
       closeEditListingModal();
@@ -6680,12 +6649,12 @@ function filterBySeller(studentId, sellerName) {
 
 function contactSellerFromDirectory(studentId, firstItemId) {
   if (firstItemId) {
-    openChatModal(firstItemId);
+    openChatDrawer(firstItemId);
     return;
   }
   const sellerItem = items.find(it => it.seller?.studentId === studentId);
   if (sellerItem) {
-    openChatModal(sellerItem.id);
+    openChatDrawer(sellerItem.id);
   } else {
     showToast('This student has no active listings to chat about yet.', 'info');
   }
@@ -6802,8 +6771,8 @@ function handleDetailsChatOfferAction(itemId) {
     return;
   }
 
-  // Opens the peer messaging and negotiation modal
-  openChatModal(item.id);
+  // Opens the slide-over 1-on-1 real-time messaging drawer
+  openChatDrawer(item.id);
 }
 
 /**
@@ -7247,10 +7216,7 @@ function openDetailsModal(itemId) {
     }
 
     closeDetailsModal();
-    openChatModal(item.id);
-    setTimeout(() => {
-      sendChatMessage(val);
-    }, 150);
+    openChatDrawer(item.id, val);
   });
 
   modal.dataset.activeItemId = String(item.id);
@@ -7910,6 +7876,674 @@ async function handleDeleteWantedRequest(requestId) {
 
 /**
  * =========================================================================
+ * END-TO-END 1-ON-1 REALTIME MESSAGING ENGINE (Supabase Realtime + Drawer)
+ * =========================================================================
+ */
+
+const REALTIME_CHAT_STORAGE_KEY = 'campuskart_rt_messages_v1';
+let activeChatDrawerContext = null;
+let activeChatDrawerMessages = [];
+let activeRealtimeChatChannel = null;
+let activeRealtimeInboxChannel = null;
+let realtimeInboxMessages = [];
+let localChatBroadcastChannel = null;
+const seenDrawerMessageKeys = new Set();
+
+function ensureLocalChatBroadcastChannel() {
+  if (localChatBroadcastChannel || typeof BroadcastChannel === 'undefined') {
+    return localChatBroadcastChannel;
+  }
+  try {
+    localChatBroadcastChannel = new BroadcastChannel('campuskart_realtime_chat_v1');
+    localChatBroadcastChannel.onmessage = (ev) => {
+      const payload = ev?.data;
+      if (!payload || payload.type !== 'new_message' || !payload.message) return;
+      const msg = payload.message;
+      if (activeChatDrawerContext && msg.conversation_id === activeChatDrawerContext.conversationId) {
+        handleIncomingRealtimeMessage(msg);
+      } else if (currentUser && String(msg.receiver_id) === String(currentUser.studentId)) {
+        handleGlobalIncomingInboxMessage(msg);
+      }
+    };
+  } catch (e) {
+    console.warn('BroadcastChannel unavailable:', e);
+  }
+  return localChatBroadcastChannel;
+}
+
+function buildConversationId(itemOrContextId, peerAId, peerBId) {
+  const safeContext = String(itemOrContextId || 'general').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const sortedPeers = [String(peerAId || 'anonA'), String(peerBId || 'anonB')].sort();
+  return `ckdm_${safeContext}__${sortedPeers[0]}__${sortedPeers[1]}`;
+}
+
+function loadDrawerMessagesFromStorage(conversationId) {
+  try {
+    const raw = localStorage.getItem(`${REALTIME_CHAT_STORAGE_KEY}_${conversationId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch (e) {
+    console.warn('Error reading drawer messages:', e);
+  }
+  return [];
+}
+
+function saveDrawerMessagesToStorage(conversationId, msgs) {
+  try {
+    localStorage.setItem(`${REALTIME_CHAT_STORAGE_KEY}_${conversationId}`, JSON.stringify(msgs || []));
+  } catch (e) {
+    console.warn('Error saving drawer messages:', e);
+  }
+}
+
+function resolveChatDrawerTarget(targetOrConfig) {
+  if (typeof targetOrConfig === 'string') {
+    let item = items.find(i => i.id === targetOrConfig);
+    if (!item && targetOrConfig.startsWith('ck-')) {
+      const idx = parseInt(targetOrConfig.replace(/\D/g, ''), 10) - 101;
+      item = items[idx] || items[0];
+    }
+    if (!item && items.length > 0) item = items[0];
+    if (!item) return null;
+    return {
+      itemId: String(item.id),
+      itemTitle: item.title || 'Item Discussion',
+      peerId: String(item.seller?.studentId || '202110045'),
+      peerName: item.seller?.name || 'Verified Seller',
+      peerAvatar: item.seller?.avatar || ''
+    };
+  }
+
+  if (targetOrConfig && typeof targetOrConfig === 'object') {
+    const item = targetOrConfig.itemId ? items.find(i => String(i.id) === String(targetOrConfig.itemId)) : null;
+    return {
+      itemId: String(targetOrConfig.itemId || targetOrConfig.requestId || 'general'),
+      itemTitle: targetOrConfig.itemTitle || item?.title || 'Item Discussion',
+      peerId: String(targetOrConfig.peerId || item?.seller?.studentId || '202110045'),
+      peerName: targetOrConfig.peerName || item?.seller?.name || 'Verified Student',
+      peerAvatar: targetOrConfig.peerAvatar || item?.seller?.avatar || ''
+    };
+  }
+
+  return null;
+}
+
+function updateChatDrawerHeader(itemTitle, peerName, statusLabel = 'Connected', isLive = true) {
+  const titleEl = document.getElementById('chatItemTitle');
+  const peerEl = document.getElementById('chatPeerName');
+  if (titleEl) titleEl.textContent = itemTitle || 'Item Discussion';
+  if (peerEl) {
+    const dotColor = isLive ? 'bg-emerald-400' : 'bg-amber-300';
+    peerEl.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor}"></span> ${escapeHtml(peerName || 'Peer')} &bull; ${escapeHtml(statusLabel)}`;
+  }
+}
+
+function renderDrawerMessages() {
+  const container = document.getElementById('chatMessagesContainer');
+  if (!container) return;
+
+  if (!activeChatDrawerMessages || activeChatDrawerMessages.length === 0) {
+    const peerFirst = (activeChatDrawerContext?.peerName || 'peer').split(' ')[0];
+    container.innerHTML = `
+      <div class="h-full flex flex-col items-center justify-center text-center px-4 py-8 text-slate-400">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mb-3 text-lg">
+          <i class="fa-regular fa-comments"></i>
+        </div>
+        <p class="text-xs font-semibold text-slate-600 mb-1">Start your 1-on-1 campus chat</p>
+        <p class="text-[11px] leading-relaxed">Message ${escapeHtml(peerFirst)} directly to arrange a safe meetup at NUB Ashkona Library or Cafeteria.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const myId = String(currentUser?.studentId || '');
+  container.innerHTML = activeChatDrawerMessages.map(msg => {
+    const isMine = String(msg.sender_id || '') === myId;
+    const timeStr = msg.created_at
+      ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : 'Just now';
+
+    if (isMine) {
+      return `
+        <div class="flex flex-col items-end gap-1">
+          <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-indigo-600 text-white shadow-xs">
+            <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.content)}</p>
+          </div>
+          <div class="flex items-center gap-1 text-[10px] text-slate-400 pr-1">
+            <span>${timeStr}</span>
+            <i class="fa-solid ${msg._pending ? 'fa-clock text-slate-300' : 'fa-check-double text-emerald-500'} text-[9px]"></i>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="flex flex-col items-start gap-1">
+        <span class="text-[10px] font-semibold text-slate-500 pl-1">${escapeHtml(msg.sender_name || activeChatDrawerContext?.peerName || 'Peer')}</span>
+        <div class="chat-drawer-bubble-peer max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-white border border-slate-200 text-slate-800 shadow-xs">
+          <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.content)}</p>
+        </div>
+        <span class="text-[10px] text-slate-400 pl-1">${timeStr}</span>
+      </div>
+    `;
+  }).join('');
+
+  container.scrollTop = container.scrollHeight;
+}
+
+function getMessageDedupeFingerprint(msg) {
+  if (msg.client_temp_id) return `tmp:${msg.client_temp_id}`;
+  if (msg.id && !String(msg.id).startsWith('local-')) return `db:${msg.id}`;
+  const secBucket = msg.created_at ? Math.floor(new Date(msg.created_at).getTime() / 5000) : 0;
+  return `txt:${msg.sender_id}:${String(msg.content || '').trim()}:${secBucket}`;
+}
+
+function handleIncomingRealtimeMessage(newMsg) {
+  if (!newMsg || !activeChatDrawerContext) return;
+  if (newMsg.conversation_id !== activeChatDrawerContext.conversationId) return;
+
+  const myId = String(currentUser?.studentId || '');
+  const txtKey = `txt:${newMsg.sender_id}:${String(newMsg.content || '').trim()}`;
+
+  // Skip echo if our optimistic local bubble already exists for this exact outgoing message
+  if (String(newMsg.sender_id || '') === myId) {
+    const pendingIdx = activeChatDrawerMessages.findIndex(
+      m => m._pending && String(m.sender_id) === myId && String(m.content || '').trim() === String(newMsg.content || '').trim()
+    );
+    if (pendingIdx !== -1) {
+      activeChatDrawerMessages[pendingIdx] = { ...newMsg, _pending: false };
+      seenDrawerMessageKeys.add(getMessageDedupeFingerprint(newMsg));
+      saveDrawerMessagesToStorage(activeChatDrawerContext.conversationId, activeChatDrawerMessages);
+      renderDrawerMessages();
+      return;
+    }
+  }
+
+  const fp = getMessageDedupeFingerprint(newMsg);
+  if (seenDrawerMessageKeys.has(fp) || seenDrawerMessageKeys.has(txtKey)) {
+    return;
+  }
+
+  seenDrawerMessageKeys.add(fp);
+  seenDrawerMessageKeys.add(txtKey);
+  setTimeout(() => seenDrawerMessageKeys.delete(txtKey), 6000);
+
+  activeChatDrawerMessages.push(newMsg);
+  saveDrawerMessagesToStorage(activeChatDrawerContext.conversationId, activeChatDrawerMessages);
+  renderDrawerMessages();
+
+  if (String(newMsg.receiver_id || '') === myId && typeof SupabaseService !== 'undefined') {
+    SupabaseService.markConversationRead?.(activeChatDrawerContext.conversationId, myId);
+  }
+}
+
+async function openChatDrawer(targetOrConfig, initialMessageText = null) {
+  const target = resolveChatDrawerTarget(targetOrConfig);
+  if (!target) return;
+
+  if (!currentUser) {
+    pendingAuthAction = () => openChatDrawer(targetOrConfig, initialMessageText);
+    closeDetailsModal();
+    openAuthModal('login', `Please sign in with your @nub.ac.bd account to chat with ${target.peerName}.`);
+    return;
+  }
+
+  if (String(target.peerId) === String(currentUser.studentId || '')) {
+    showToast({
+      title: 'Action Not Allowed',
+      message: 'You cannot start a 1-on-1 chat with yourself on your own listing.',
+      type: 'warning'
+    });
+    return;
+  }
+
+  // Close competing overlays cleanly
+  closeDetailsModal();
+  closeChatModal();
+
+  const drawer = document.getElementById('chatDrawer');
+  const container = document.getElementById('chatMessagesContainer');
+  const input = document.getElementById('chatInput');
+  if (!drawer) return;
+
+  // Cleanup any previous Realtime conversation subscription
+  if (activeRealtimeChatChannel && typeof SupabaseService !== 'undefined') {
+    SupabaseService.unsubscribeChannel?.(activeRealtimeChatChannel);
+    activeRealtimeChatChannel = null;
+  }
+
+  const conversationId = buildConversationId(target.itemId, currentUser.studentId, target.peerId);
+  activeChatDrawerContext = {
+    conversationId,
+    itemId: target.itemId,
+    itemTitle: target.itemTitle,
+    peerId: target.peerId,
+    peerName: target.peerName,
+    peerAvatar: target.peerAvatar
+  };
+
+  seenDrawerMessageKeys.clear();
+  activeChatDrawerMessages = loadDrawerMessagesFromStorage(conversationId);
+  activeChatDrawerMessages.forEach(m => seenDrawerMessageKeys.add(getMessageDedupeFingerprint(m)));
+
+  updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connecting...', true);
+
+  drawer.classList.remove('hidden');
+  requestAnimationFrame(() => {
+    drawer.classList.remove('translate-x-full');
+  });
+
+  if (activeChatDrawerMessages.length > 0) {
+    renderDrawerMessages();
+  } else if (container) {
+    container.innerHTML = `
+      <div class="flex items-center justify-center py-10 text-xs text-slate-400 gap-2">
+        <i class="fa-solid fa-circle-notch fa-spin text-indigo-500"></i>
+        <span>Loading conversation...</span>
+      </div>
+    `;
+  }
+
+  ensureLocalChatBroadcastChannel();
+
+  // Subscribe to Supabase Realtime for this 1-on-1 thread
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.subscribeToConversation === 'function') {
+    activeRealtimeChatChannel = SupabaseService.subscribeToConversation(
+      conversationId,
+      (incomingMsg) => {
+        handleIncomingRealtimeMessage(incomingMsg);
+      },
+      (subStatus) => {
+        if (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== conversationId) return;
+        if (subStatus === 'SUBSCRIBED') {
+          updateChatDrawerHeader(target.itemTitle, target.peerName, 'Realtime Connected', true);
+        } else if (subStatus === 'CHANNEL_ERROR' || subStatus === 'TIMED_OUT') {
+          updateChatDrawerHeader(target.itemTitle, target.peerName, 'Local Sync', false);
+        }
+      }
+    );
+  }
+
+  // Fetch authoritative history from Supabase messages table
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.fetchMessages === 'function') {
+    try {
+      const res = await SupabaseService.fetchMessages(conversationId);
+      if (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== conversationId) return;
+
+      if (res && res.success && Array.isArray(res.data)) {
+        const cloudMsgs = res.data;
+        const localOnly = activeChatDrawerMessages.filter(m => String(m.id || '').startsWith('local-') && m._pending);
+        activeChatDrawerMessages = [...cloudMsgs, ...localOnly];
+        seenDrawerMessageKeys.clear();
+        activeChatDrawerMessages.forEach(m => seenDrawerMessageKeys.add(getMessageDedupeFingerprint(m)));
+        saveDrawerMessagesToStorage(conversationId, activeChatDrawerMessages);
+        updateChatDrawerHeader(target.itemTitle, target.peerName, 'Realtime Connected', true);
+
+        await SupabaseService.markConversationRead?.(conversationId, String(currentUser.studentId));
+        if (realtimeInboxMessages.length > 0) {
+          realtimeInboxMessages.forEach(m => {
+            if (m.conversation_id === conversationId && String(m.receiver_id) === String(currentUser.studentId)) {
+              m.is_read = true;
+            }
+          });
+          updateUnreadMessagesBadges();
+        }
+      } else {
+        updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connected (Local)', false);
+      }
+    } catch (err) {
+      console.warn('openChatDrawer fetchMessages notice:', err);
+      updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connected (Local)', false);
+    }
+  }
+
+  renderDrawerMessages();
+
+  if (initialMessageText && String(initialMessageText).trim()) {
+    await sendRealtimeDrawerMessage(String(initialMessageText).trim());
+  }
+
+  setTimeout(() => input?.focus(), 140);
+}
+
+function closeChatDrawer() {
+  const drawer = document.getElementById('chatDrawer');
+  if (activeRealtimeChatChannel && typeof SupabaseService !== 'undefined') {
+    SupabaseService.unsubscribeChannel?.(activeRealtimeChatChannel);
+    activeRealtimeChatChannel = null;
+  }
+  activeChatDrawerContext = null;
+
+  if (!drawer) return;
+  drawer.classList.add('translate-x-full');
+  setTimeout(() => {
+    if (!activeChatDrawerContext) {
+      drawer.classList.add('hidden');
+    }
+  }, 300);
+}
+
+async function handleSendMessage(event) {
+  if (event && typeof event.preventDefault === 'function') {
+    event.preventDefault();
+  }
+  const input = document.getElementById('chatInput');
+  const content = input ? input.value.trim() : '';
+  if (!content) return;
+
+  if (input) input.value = '';
+  await sendRealtimeDrawerMessage(content);
+  input?.focus();
+}
+
+async function sendRealtimeDrawerMessage(content) {
+  if (!content || !activeChatDrawerContext || !currentUser) return;
+
+  const ctx = activeChatDrawerContext;
+  const localTempId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const nowIso = new Date().toISOString();
+
+  const optimisticMsg = {
+    id: localTempId,
+    client_temp_id: localTempId,
+    conversation_id: ctx.conversationId,
+    item_id: ctx.itemId,
+    item_title: ctx.itemTitle,
+    sender_id: String(currentUser.studentId || '202110045'),
+    sender_name: currentUser.name || 'Verified Student',
+    sender_avatar: currentUser.avatar || currentUser.avatar_url || null,
+    receiver_id: String(ctx.peerId),
+    receiver_name: ctx.peerName,
+    content,
+    is_read: false,
+    created_at: nowIso,
+    _pending: true
+  };
+
+  seenDrawerMessageKeys.add(getMessageDedupeFingerprint(optimisticMsg));
+  seenDrawerMessageKeys.add(`txt:${optimisticMsg.sender_id}:${content}`);
+  activeChatDrawerMessages.push(optimisticMsg);
+  saveDrawerMessagesToStorage(ctx.conversationId, activeChatDrawerMessages);
+  renderDrawerMessages();
+
+  // Instant peer tab broadcast on same browser
+  const bc = ensureLocalChatBroadcastChannel();
+  if (bc) {
+    try {
+      bc.postMessage({ type: 'new_message', message: { ...optimisticMsg, _pending: false } });
+    } catch (e) {}
+  }
+
+  // Persist to Supabase PostgreSQL 'messages' table & Realtime broadcast
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.sendMessage === 'function') {
+    try {
+      const res = await SupabaseService.sendMessage(optimisticMsg);
+      if (res && res.success && res.data) {
+        const idx = activeChatDrawerMessages.findIndex(m => m.id === localTempId);
+        if (idx !== -1) {
+          activeChatDrawerMessages[idx] = { ...res.data, _pending: false };
+          seenDrawerMessageKeys.add(getMessageDedupeFingerprint(res.data));
+          saveDrawerMessagesToStorage(ctx.conversationId, activeChatDrawerMessages);
+          renderDrawerMessages();
+        }
+        // Also mirror over active Realtime broadcast channel for sub-50ms delivery
+        if (activeRealtimeChatChannel && typeof activeRealtimeChatChannel.send === 'function') {
+          activeRealtimeChatChannel.send({
+            type: 'broadcast',
+            event: 'new_message',
+            payload: res.data
+          }).catch(() => {});
+        }
+      } else {
+        const idx = activeChatDrawerMessages.findIndex(m => m.id === localTempId);
+        if (idx !== -1) {
+          activeChatDrawerMessages[idx]._pending = false;
+          saveDrawerMessagesToStorage(ctx.conversationId, activeChatDrawerMessages);
+          renderDrawerMessages();
+        }
+      }
+    } catch (err) {
+      console.warn('sendRealtimeDrawerMessage cloud notice:', err);
+    }
+  }
+
+  // Update local inbox cache immediately
+  realtimeInboxMessages.unshift({ ...optimisticMsg, _pending: false });
+  updateUnreadMessagesBadges();
+  const dashMessagesPanel = document.getElementById('dashMessagesPanel');
+  if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
+    renderDashboardMessagesPanel();
+  }
+}
+
+function handleGlobalIncomingInboxMessage(newMsg) {
+  if (!newMsg || !currentUser) return;
+  const already = realtimeInboxMessages.some(m => m.id && newMsg.id && String(m.id) === String(newMsg.id));
+  if (!already) {
+    realtimeInboxMessages.unshift(newMsg);
+  }
+
+  // Also cache locally under its conversation key
+  const existingThread = loadDrawerMessagesFromStorage(newMsg.conversation_id);
+  if (!existingThread.some(m => m.id && newMsg.id && String(m.id) === String(newMsg.id))) {
+    existingThread.push(newMsg);
+    saveDrawerMessagesToStorage(newMsg.conversation_id, existingThread);
+  }
+
+  updateUnreadMessagesBadges();
+
+  const dashMessagesPanel = document.getElementById('dashMessagesPanel');
+  if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
+    renderDashboardMessagesPanel();
+  }
+
+  if (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== newMsg.conversation_id) {
+    showToast({
+      title: `New message from ${newMsg.sender_name || 'Peer'}`,
+      message: `${newMsg.item_title ? `[${newMsg.item_title}] ` : ''}${newMsg.content}`,
+      type: 'info',
+      icon: 'fa-regular fa-comments'
+    });
+  }
+}
+
+async function refreshUserInboxConversations() {
+  if (!currentUser || typeof SupabaseService === 'undefined' || typeof SupabaseService.fetchUserConversations !== 'function') {
+    updateUnreadMessagesBadges();
+    return;
+  }
+
+  try {
+    const res = await SupabaseService.fetchUserConversations(currentUser.studentId);
+    if (res && res.success && Array.isArray(res.data)) {
+      realtimeInboxMessages = res.data;
+      updateUnreadMessagesBadges();
+      const dashMessagesPanel = document.getElementById('dashMessagesPanel');
+      if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
+        renderDashboardMessagesPanel();
+      }
+    }
+  } catch (err) {
+    console.warn('refreshUserInboxConversations notice:', err);
+  }
+}
+
+function initRealtimeUserInbox() {
+  ensureLocalChatBroadcastChannel();
+
+  if (activeRealtimeInboxChannel && typeof SupabaseService !== 'undefined') {
+    SupabaseService.unsubscribeChannel?.(activeRealtimeInboxChannel);
+    activeRealtimeInboxChannel = null;
+  }
+
+  if (!currentUser || !currentUser.studentId) {
+    realtimeInboxMessages = [];
+    updateUnreadMessagesBadges();
+    return;
+  }
+
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.subscribeToUserInbox === 'function') {
+    activeRealtimeInboxChannel = SupabaseService.subscribeToUserInbox(
+      currentUser.studentId,
+      (incoming) => {
+        if (activeChatDrawerContext && incoming.conversation_id === activeChatDrawerContext.conversationId) {
+          handleIncomingRealtimeMessage(incoming);
+        } else {
+          handleGlobalIncomingInboxMessage(incoming);
+        }
+      }
+    );
+  }
+
+  refreshUserInboxConversations();
+}
+
+function teardownRealtimeMessaging() {
+  if (activeRealtimeInboxChannel && typeof SupabaseService !== 'undefined') {
+    SupabaseService.unsubscribeChannel?.(activeRealtimeInboxChannel);
+    activeRealtimeInboxChannel = null;
+  }
+  if (activeRealtimeChatChannel && typeof SupabaseService !== 'undefined') {
+    SupabaseService.unsubscribeChannel?.(activeRealtimeChatChannel);
+    activeRealtimeChatChannel = null;
+  }
+  realtimeInboxMessages = [];
+  updateUnreadMessagesBadges();
+}
+
+function getGroupedConversationsForCurrentUser() {
+  if (!currentUser) return [];
+  const myId = String(currentUser.studentId || '');
+  const map = new Map();
+
+  // Merge cloud inbox + any localStorage conversation threads belonging to currentUser
+  const allMessages = [...realtimeInboxMessages];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(`${REALTIME_CHAT_STORAGE_KEY}_`)) {
+        const list = JSON.parse(localStorage.getItem(k) || '[]');
+        if (Array.isArray(list)) {
+          list.forEach(m => {
+            if (String(m.sender_id) === myId || String(m.receiver_id) === myId) {
+              if (!allMessages.some(existing => existing.id && m.id && String(existing.id) === String(m.id))) {
+                allMessages.push(m);
+              }
+            }
+          });
+        }
+      }
+    }
+  } catch (e) {}
+
+  allMessages.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+
+  allMessages.forEach(m => {
+    const convId = m.conversation_id;
+    if (!convId) return;
+    const isSender = String(m.sender_id) === myId;
+    const peerId = isSender ? String(m.receiver_id) : String(m.sender_id);
+    const peerName = isSender ? (m.receiver_name || `Student ${peerId}`) : (m.sender_name || `Student ${peerId}`);
+
+    if (!map.has(convId)) {
+      map.set(convId, {
+        conversationId: convId,
+        itemId: m.item_id || 'general',
+        itemTitle: m.item_title || 'Marketplace Discussion',
+        peerId,
+        peerName,
+        lastMessage: m.content,
+        lastAt: m.created_at,
+        unreadCount: 0
+      });
+    }
+    const thread = map.get(convId);
+    if (!isSender && m.is_read === false) {
+      thread.unreadCount += 1;
+    }
+  });
+
+  return Array.from(map.values());
+}
+
+function updateUnreadMessagesBadges() {
+  const threads = getGroupedConversationsForCurrentUser();
+  const totalUnread = threads.reduce((acc, t) => acc + (t.unreadCount || 0), 0);
+
+  const navBadge = document.getElementById('navMessagesCount');
+  const drawerBadge = document.getElementById('drawerMessagesBadge');
+  const menuBadge = document.getElementById('menuMessagesBadge');
+  const dashTabBadge = document.getElementById('dashMessagesCountBadge');
+
+  [navBadge, drawerBadge, menuBadge].forEach(el => {
+    if (!el) return;
+    el.textContent = totalUnread > 0 ? totalUnread : threads.length;
+    if (totalUnread > 0) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+
+  if (dashTabBadge) {
+    dashTabBadge.textContent = totalUnread > 0 ? totalUnread : threads.length;
+  }
+}
+
+function renderDashboardMessagesPanel() {
+  const panel = document.getElementById('dashMessagesPanel');
+  if (!panel || !currentUser) return;
+
+  const threads = getGroupedConversationsForCurrentUser();
+  if (threads.length === 0) {
+    panel.innerHTML = `
+      <div class="py-12 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 p-6">
+        <div class="w-12 h-12 mx-auto mb-2 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl shadow-sm">
+          <i class="fa-regular fa-comments"></i>
+        </div>
+        <h4 class="text-sm font-bold text-slate-800">No 1-on-1 Messages Yet</h4>
+        <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1">Click <strong>Chat / Make Offer</strong> on any listing or reply to a Wanted request to start a real-time campus conversation.</p>
+      </div>
+    `;
+    return;
+  }
+
+  panel.innerHTML = threads.map(t => {
+    const safeItemId = String(t.itemId).replace(/'/g, "\\'");
+    const safeTitle = String(t.itemTitle).replace(/'/g, "\\'");
+    const safePeerId = String(t.peerId).replace(/'/g, "\\'");
+    const safePeerName = String(t.peerName).replace(/'/g, "\\'");
+
+    return `
+      <div onclick="closeDashboardModal(); openChatDrawer({ itemId: '${safeItemId}', itemTitle: '${safeTitle}', peerId: '${safePeerId}', peerName: '${safePeerName}' });"
+           class="p-4 bg-white rounded-2xl border ${t.unreadCount > 0 ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200'} hover:border-indigo-300 transition flex items-center justify-between gap-3 cursor-pointer">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="${getStudentAvatarFallback(t.peerName)}" alt="${escapeHtml(t.peerName)}" class="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-100 shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h4 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(t.peerName)}</h4>
+              ${t.unreadCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold">${t.unreadCount} new</span>` : ''}
+            </div>
+            <p class="text-[11px] font-semibold text-indigo-600 truncate">${escapeHtml(t.itemTitle)}</p>
+            <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(t.lastMessage)}</p>
+          </div>
+        </div>
+        <div class="text-right shrink-0 space-y-1">
+          <span class="block text-[10px] text-slate-400">${formatRelativeTimestamp(t.lastAt)}</span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+            <i class="fa-regular fa-comment-dots text-[10px]"></i>
+            <span>Open</span>
+          </span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/**
+ * =========================================================================
  * MODERN TOAST NOTIFICATION SYSTEM
  * =========================================================================
  * Renders floating, animated, glassmorphic toast notifications with action badges,
@@ -8049,11 +8683,17 @@ if (typeof window !== 'undefined') {
   window.closeDetailsModal = closeDetailsModal;
   window.openChatModal = openChatModal;
   window.closeChatModal = closeChatModal;
+  window.openChatDrawer = openChatDrawer;
+  window.closeChatDrawer = closeChatDrawer;
+  window.handleSendMessage = handleSendMessage;
+  window.renderDashboardMessagesPanel = renderDashboardMessagesPanel;
+  window.initRealtimeUserInbox = initRealtimeUserInbox;
+  window.teardownRealtimeMessaging = teardownRealtimeMessaging;
   window.handleDetailsChatOfferAction = handleDetailsChatOfferAction;
   window.handleSendChatMessage = handleSendChatMessage;
   window.sendChatMessage = sendChatMessage;
-  window.openMakeOfferModal = openChatModal;
-  window.closeMakeOfferModal = closeChatModal;
+  window.openMakeOfferModal = openChatDrawer;
+  window.closeMakeOfferModal = closeChatDrawer;
   window.openAuthModal = openAuthModal;
   window.closeAuthModal = closeAuthModal;
   window.handleIdCardUpload = handleIdCardUpload;

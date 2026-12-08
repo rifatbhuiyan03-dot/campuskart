@@ -889,3 +889,42 @@ html.dark .auth-tab.active {
   color: #c7d2fe;
   border-color: rgba(129, 140, 248, 0.38);
 }
+
+/* ==========================================================================
+   SLIDE-OVER REALTIME CHAT DRAWER (#chatDrawer)
+   ========================================================================== */
+
+#chatDrawer {
+  box-shadow: -12px 0 36px -8px rgba(15, 23, 42, 0.18);
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatDrawer {
+  background-color: #0f172a !important;
+  border-left-color: #334155 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatMessagesContainer {
+  background-color: #020617 !important;
+  color: #e2e8f0 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatForm {
+  background-color: #0f172a !important;
+  border-top-color: #334155 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatInput {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatInput::placeholder {
+  color: #94a3b8 !important;
+}
+
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .chat-drawer-bubble-peer {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
