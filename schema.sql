@@ -422,9 +422,16 @@ CREATE TABLE IF NOT EXISTS public.messages (
   receiver_id TEXT NOT NULL,
   receiver_name TEXT,
   content TEXT NOT NULL,
+  message_text TEXT,
+  offer_amount NUMERIC,
+  offer_status TEXT DEFAULT NULL, -- 'Pending', 'Accepted', 'Declined'
   is_read BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS message_text TEXT;
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS offer_amount NUMERIC;
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS offer_status TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_messages_conversation_created
   ON public.messages (conversation_id, created_at ASC);

@@ -556,6 +556,14 @@ if (typeof window !== 'undefined') {
 function updateAuthUI() {
   const navContainer = document.getElementById('navAuthContainer');
   const drawerProfileCard = document.getElementById('drawerProfileCard');
+  const navMessagesBtn = document.getElementById('navMessagesBtn');
+  const mobileMessagesBtn = document.getElementById('mobileMessagesBtn');
+
+  [navMessagesBtn, mobileMessagesBtn].forEach(btn => {
+    if (!btn) return;
+    if (currentUser) btn.classList.remove('hidden');
+    else btn.classList.add('hidden');
+  });
 
   if (navContainer) {
     if (currentUser) {
@@ -649,7 +657,7 @@ function updateAuthUI() {
       });
       document.getElementById('menuMessagesBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
-        openDashboard('messages');
+        openInboxDrawer();
       });
       document.getElementById('menuSavedItemsBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
@@ -2434,6 +2442,7 @@ function handleLogout() {
   updateAuthUI();
   if (typeof renderWantedBoard === 'function') renderWantedBoard();
   closeDashboardModal();
+  closeInboxDrawer();
   closeChatDrawer();
   showToast('You have been signed out safely.', 'info');
 }
@@ -5995,6 +6004,7 @@ function bindEvents() {
       closeDetailsModal();
       closeChatModal();
       closeChatDrawer();
+      closeInboxDrawer();
       closeAuthModal();
       closeDashboardModal();
       closeEditListingModal();
@@ -7885,7 +7895,9 @@ let activeChatDrawerContext = null;
 let activeChatDrawerMessages = [];
 let activeRealtimeChatChannel = null;
 let activeRealtimeInboxChannel = null;
+let activeRealtimeInboxAuthChannel = null;
 let realtimeInboxMessages = [];
+let realtimeInboxItemsMap = {};
 let localChatBroadcastChannel = null;
 const seenDrawerMessageKeys = new Set();
 
@@ -7897,12 +7909,20 @@ function ensureLocalChatBroadcastChannel() {
     localChatBroadcastChannel = new BroadcastChannel('campuskart_realtime_chat_v1');
     localChatBroadcastChannel.onmessage = (ev) => {
       const payload = ev?.data;
-      if (!payload || payload.type !== 'new_message' || !payload.message) return;
+      if (!payload || !payload.message) return;
       const msg = payload.message;
-      if (activeChatDrawerContext && msg.conversation_id === activeChatDrawerContext.conversationId) {
-        handleIncomingRealtimeMessage(msg);
-      } else if (currentUser && String(msg.receiver_id) === String(currentUser.studentId)) {
-        handleGlobalIncomingInboxMessage(msg);
+      if (payload.type === 'offer_updated') {
+        if (activeChatDrawerContext && msg.conversation_id === activeChatDrawerContext.conversationId) {
+          handleIncomingRealtimeMessage(msg, 'UPDATE');
+        }
+        return;
+      }
+      if (payload.type === 'new_message') {
+        if (activeChatDrawerContext && msg.conversation_id === activeChatDrawerContext.conversationId) {
+          handleIncomingRealtimeMessage(msg, 'INSERT');
+        } else if (currentUser && (String(msg.receiver_id) === String(currentUser.studentId) || String(msg.receiver_id) === String(currentUser.id || ''))) {
+          handleGlobalIncomingInboxMessage(msg, 'INSERT');
+        }
       }
     };
   } catch (e) {
@@ -7980,6 +8000,91 @@ function updateChatDrawerHeader(itemTitle, peerName, statusLabel = 'Connected', 
   }
 }
 
+function appendMessageBubble(msg) {
+  const myIds = new Set([String(currentUser?.studentId || ''), String(currentUser?.id || '')].filter(Boolean));
+  const isMine = myIds.has(String(msg.sender_id || ''));
+  const timeStr = msg.created_at
+    ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : 'Just now';
+
+  const offerAmount = msg.offer_amount !== null && msg.offer_amount !== undefined && Number(msg.offer_amount) > 0
+    ? Number(msg.offer_amount)
+    : null;
+
+  if (offerAmount !== null) {
+    const offerStatus = msg.offer_status || 'Pending';
+    let statusBadgeStyle = 'bg-amber-100 text-amber-800 border-amber-200';
+    if (offerStatus === 'Accepted') statusBadgeStyle = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    else if (offerStatus === 'Declined') statusBadgeStyle = 'bg-rose-100 text-rose-800 border-rose-200';
+
+    const showSellerActions = !isMine && offerStatus === 'Pending';
+    const msgIdAttr = String(msg.id || '').replace(/'/g, "\\'");
+
+    return `
+      <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'} gap-1">
+        ${!isMine ? `<span class="text-[10px] font-semibold text-slate-500 pl-1">${escapeHtml(msg.sender_name || activeChatDrawerContext?.peerName || 'Peer')}</span>` : ''}
+        <div class="offer-bubble-card w-[85%] max-w-[290px] rounded-2xl border ${isMine ? 'border-indigo-200 bg-white' : 'border-indigo-200 bg-white'} p-3.5 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-indigo-700 inline-flex items-center gap-1">
+              <span>🏷️ Price Offer</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeStyle}">
+              ${escapeHtml(offerStatus)}
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-lg font-extrabold text-slate-900">৳ ${offerAmount.toLocaleString()}</span>
+            <span class="text-[10px] text-slate-400">${escapeHtml(msg.message_text || msg.content || 'Sent a price offer')}</span>
+          </div>
+          ${showSellerActions ? `
+            <div class="pt-2 border-t border-slate-100 flex items-center gap-2">
+              <button type="button"
+                      onclick="handleOfferDecision('${msgIdAttr}', 'Accepted')"
+                      class="flex-1 py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition active:scale-95 cursor-pointer">
+                ✓ Accept
+              </button>
+              <button type="button"
+                      onclick="handleOfferDecision('${msgIdAttr}', 'Declined')"
+                      class="flex-1 py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition active:scale-95 cursor-pointer">
+                ✕ Decline
+              </button>
+            </div>
+          ` : ''}
+        </div>
+        <div class="flex items-center gap-1 text-[10px] text-slate-400 ${isMine ? 'pr-1' : 'pl-1'}">
+          <span>${timeStr}</span>
+          ${isMine ? `<i class="fa-solid ${msg._pending ? 'fa-clock text-slate-300' : 'fa-check-double text-emerald-500'} text-[9px]"></i>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  const displayBody = msg.message_text || msg.content || '';
+  if (isMine) {
+    return `
+      <div class="flex flex-col items-end gap-1">
+        <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-indigo-600 text-white shadow-xs">
+          <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words">${escapeHtml(displayBody)}</p>
+        </div>
+        <div class="flex items-center gap-1 text-[10px] text-slate-400 pr-1">
+          <span>${timeStr}</span>
+          <i class="fa-solid ${msg._pending ? 'fa-clock text-slate-300' : 'fa-check-double text-emerald-500'} text-[9px]"></i>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="flex flex-col items-start gap-1">
+      <span class="text-[10px] font-semibold text-slate-500 pl-1">${escapeHtml(msg.sender_name || activeChatDrawerContext?.peerName || 'Peer')}</span>
+      <div class="chat-drawer-bubble-peer max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-white border border-slate-200 text-slate-800 shadow-xs">
+        <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words">${escapeHtml(displayBody)}</p>
+      </div>
+      <span class="text-[10px] text-slate-400 pl-1">${timeStr}</span>
+    </div>
+  `;
+}
+
 function renderDrawerMessages() {
   const container = document.getElementById('chatMessagesContainer');
   if (!container) return;
@@ -7992,44 +8097,13 @@ function renderDrawerMessages() {
           <i class="fa-regular fa-comments"></i>
         </div>
         <p class="text-xs font-semibold text-slate-600 mb-1">Start your 1-on-1 campus chat</p>
-        <p class="text-[11px] leading-relaxed">Message ${escapeHtml(peerFirst)} directly to arrange a safe meetup at NUB Ashkona Library or Cafeteria.</p>
+        <p class="text-[11px] leading-relaxed">Message ${escapeHtml(peerFirst)}, send a price offer, or tap a campus meetup pill below.</p>
       </div>
     `;
     return;
   }
 
-  const myId = String(currentUser?.studentId || '');
-  container.innerHTML = activeChatDrawerMessages.map(msg => {
-    const isMine = String(msg.sender_id || '') === myId;
-    const timeStr = msg.created_at
-      ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : 'Just now';
-
-    if (isMine) {
-      return `
-        <div class="flex flex-col items-end gap-1">
-          <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-indigo-600 text-white shadow-xs">
-            <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.content)}</p>
-          </div>
-          <div class="flex items-center gap-1 text-[10px] text-slate-400 pr-1">
-            <span>${timeStr}</span>
-            <i class="fa-solid ${msg._pending ? 'fa-clock text-slate-300' : 'fa-check-double text-emerald-500'} text-[9px]"></i>
-          </div>
-        </div>
-      `;
-    }
-
-    return `
-      <div class="flex flex-col items-start gap-1">
-        <span class="text-[10px] font-semibold text-slate-500 pl-1">${escapeHtml(msg.sender_name || activeChatDrawerContext?.peerName || 'Peer')}</span>
-        <div class="chat-drawer-bubble-peer max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-white border border-slate-200 text-slate-800 shadow-xs">
-          <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.content)}</p>
-        </div>
-        <span class="text-[10px] text-slate-400 pl-1">${timeStr}</span>
-      </div>
-    `;
-  }).join('');
-
+  container.innerHTML = activeChatDrawerMessages.map(msg => appendMessageBubble(msg)).join('');
   container.scrollTop = container.scrollHeight;
 }
 
@@ -8037,20 +8111,36 @@ function getMessageDedupeFingerprint(msg) {
   if (msg.client_temp_id) return `tmp:${msg.client_temp_id}`;
   if (msg.id && !String(msg.id).startsWith('local-')) return `db:${msg.id}`;
   const secBucket = msg.created_at ? Math.floor(new Date(msg.created_at).getTime() / 5000) : 0;
-  return `txt:${msg.sender_id}:${String(msg.content || '').trim()}:${secBucket}`;
+  return `txt:${msg.sender_id}:${String(msg.content || msg.message_text || '').trim()}:${msg.offer_amount || ''}:${secBucket}`;
 }
 
-function handleIncomingRealtimeMessage(newMsg) {
+function handleIncomingRealtimeMessage(newMsg, eventType = 'INSERT') {
   if (!newMsg || !activeChatDrawerContext) return;
   if (newMsg.conversation_id !== activeChatDrawerContext.conversationId) return;
 
-  const myId = String(currentUser?.studentId || '');
-  const txtKey = `txt:${newMsg.sender_id}:${String(newMsg.content || '').trim()}`;
+  if (eventType === 'UPDATE') {
+    const targetIdx = activeChatDrawerMessages.findIndex(m =>
+      (newMsg.id && String(m.id) === String(newMsg.id)) ||
+      (newMsg.client_temp_id && m.client_temp_id === newMsg.client_temp_id)
+    );
+    if (targetIdx !== -1) {
+      activeChatDrawerMessages[targetIdx] = { ...activeChatDrawerMessages[targetIdx], ...newMsg, _pending: false };
+      saveDrawerMessagesToStorage(activeChatDrawerContext.conversationId, activeChatDrawerMessages);
+      renderDrawerMessages();
+    }
+    return;
+  }
 
-  // Skip echo if our optimistic local bubble already exists for this exact outgoing message
-  if (String(newMsg.sender_id || '') === myId) {
+  const myIds = new Set([String(currentUser?.studentId || ''), String(currentUser?.id || '')].filter(Boolean));
+  const bodyKey = String(newMsg.content || newMsg.message_text || '').trim();
+  const txtKey = `txt:${newMsg.sender_id}:${bodyKey}:${newMsg.offer_amount || ''}`;
+
+  if (myIds.has(String(newMsg.sender_id || ''))) {
     const pendingIdx = activeChatDrawerMessages.findIndex(
-      m => m._pending && String(m.sender_id) === myId && String(m.content || '').trim() === String(newMsg.content || '').trim()
+      m => m._pending &&
+        myIds.has(String(m.sender_id || '')) &&
+        String(m.content || m.message_text || '').trim() === bodyKey &&
+        String(m.offer_amount || '') === String(newMsg.offer_amount || '')
     );
     if (pendingIdx !== -1) {
       activeChatDrawerMessages[pendingIdx] = { ...newMsg, _pending: false };
@@ -8074,8 +8164,8 @@ function handleIncomingRealtimeMessage(newMsg) {
   saveDrawerMessagesToStorage(activeChatDrawerContext.conversationId, activeChatDrawerMessages);
   renderDrawerMessages();
 
-  if (String(newMsg.receiver_id || '') === myId && typeof SupabaseService !== 'undefined') {
-    SupabaseService.markConversationRead?.(activeChatDrawerContext.conversationId, myId);
+  if (myIds.has(String(newMsg.receiver_id || '')) && typeof SupabaseService !== 'undefined') {
+    SupabaseService.markConversationRead?.(activeChatDrawerContext.conversationId, String(newMsg.receiver_id));
   }
 }
 
@@ -8090,7 +8180,8 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
     return;
   }
 
-  if (String(target.peerId) === String(currentUser.studentId || '')) {
+  const myIds = [String(currentUser.studentId || ''), String(currentUser.id || '')].filter(Boolean);
+  if (myIds.includes(String(target.peerId))) {
     showToast({
       title: 'Action Not Allowed',
       message: 'You cannot start a 1-on-1 chat with yourself on your own listing.',
@@ -8102,13 +8193,14 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
   // Close competing overlays cleanly
   closeDetailsModal();
   closeChatModal();
+  closeInboxDrawer();
+  toggleOfferInputBar(false);
 
   const drawer = document.getElementById('chatDrawer');
   const container = document.getElementById('chatMessagesContainer');
   const input = document.getElementById('chatInput');
   if (!drawer) return;
 
-  // Cleanup any previous Realtime conversation subscription
   if (activeRealtimeChatChannel && typeof SupabaseService !== 'undefined') {
     SupabaseService.unsubscribeChannel?.(activeRealtimeChatChannel);
     activeRealtimeChatChannel = null;
@@ -8148,12 +8240,11 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
 
   ensureLocalChatBroadcastChannel();
 
-  // Subscribe to Supabase Realtime for this 1-on-1 thread
   if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.subscribeToConversation === 'function') {
     activeRealtimeChatChannel = SupabaseService.subscribeToConversation(
       conversationId,
-      (incomingMsg) => {
-        handleIncomingRealtimeMessage(incomingMsg);
+      (incomingMsg, eventType) => {
+        handleIncomingRealtimeMessage(incomingMsg, eventType || 'INSERT');
       },
       (subStatus) => {
         if (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== conversationId) return;
@@ -8166,7 +8257,25 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
     );
   }
 
-  // Fetch authoritative history from Supabase messages table
+  // Mark local inbox copy as read immediately for instant badge responsiveness
+  let localReadChanged = false;
+  realtimeInboxMessages.forEach(m => {
+    if (m.conversation_id === conversationId && myIds.includes(String(m.receiver_id || '')) && m.is_read === false) {
+      m.is_read = true;
+      localReadChanged = true;
+    }
+  });
+  activeChatDrawerMessages.forEach(m => {
+    if (myIds.includes(String(m.receiver_id || '')) && m.is_read === false) {
+      m.is_read = true;
+      localReadChanged = true;
+    }
+  });
+  if (localReadChanged) {
+    saveDrawerMessagesToStorage(conversationId, activeChatDrawerMessages);
+    updateUnreadMessagesBadges();
+  }
+
   if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.fetchMessages === 'function') {
     try {
       const res = await SupabaseService.fetchMessages(conversationId);
@@ -8181,15 +8290,15 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
         saveDrawerMessagesToStorage(conversationId, activeChatDrawerMessages);
         updateChatDrawerHeader(target.itemTitle, target.peerName, 'Realtime Connected', true);
 
-        await SupabaseService.markConversationRead?.(conversationId, String(currentUser.studentId));
-        if (realtimeInboxMessages.length > 0) {
-          realtimeInboxMessages.forEach(m => {
-            if (m.conversation_id === conversationId && String(m.receiver_id) === String(currentUser.studentId)) {
-              m.is_read = true;
-            }
-          });
-          updateUnreadMessagesBadges();
+        for (const idVal of myIds) {
+          await SupabaseService.markConversationRead?.(conversationId, idVal);
         }
+        realtimeInboxMessages.forEach(m => {
+          if (m.conversation_id === conversationId && myIds.includes(String(m.receiver_id || ''))) {
+            m.is_read = true;
+          }
+        });
+        updateUnreadMessagesBadges();
       } else {
         updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connected (Local)', false);
       }
@@ -8210,6 +8319,7 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
 
 function closeChatDrawer() {
   const drawer = document.getElementById('chatDrawer');
+  toggleOfferInputBar(false);
   if (activeRealtimeChatChannel && typeof SupabaseService !== 'undefined') {
     SupabaseService.unsubscribeChannel?.(activeRealtimeChatChannel);
     activeRealtimeChatChannel = null;
@@ -8238,7 +8348,101 @@ async function handleSendMessage(event) {
   input?.focus();
 }
 
-async function sendRealtimeDrawerMessage(content) {
+async function sendMeetupProposal(locationName) {
+  if (!locationName || !activeChatDrawerContext) return;
+  const text = `Let's meet at ${locationName} to check and handover the item.`;
+  await sendRealtimeDrawerMessage(text);
+}
+
+function toggleOfferInputBar(forceState = null) {
+  const bar = document.getElementById('chatOfferBar');
+  const input = document.getElementById('offerAmountInput');
+  if (!bar) return;
+
+  const shouldShow = forceState !== null ? Boolean(forceState) : bar.classList.contains('hidden');
+  if (shouldShow) {
+    bar.classList.remove('hidden');
+    setTimeout(() => input?.focus(), 60);
+  } else {
+    bar.classList.add('hidden');
+    if (input) input.value = '';
+  }
+}
+
+async function handleSendOfferSubmit(event) {
+  if (event && typeof event.preventDefault === 'function') {
+    event.preventDefault();
+  }
+  const input = document.getElementById('offerAmountInput');
+  const amount = Number(input?.value || 0);
+  if (!amount || amount <= 0 || Number.isNaN(amount)) {
+    showToast('Please enter a valid offer amount in ৳.', 'warning');
+    input?.focus();
+    return;
+  }
+
+  toggleOfferInputBar(false);
+  await sendRealtimeDrawerMessage('Sent a price offer', {
+    message_text: 'Sent a price offer',
+    offer_amount: amount,
+    offer_status: 'Pending'
+  });
+}
+
+async function handleOfferDecision(messageId, decision) {
+  if (!activeChatDrawerContext || !currentUser) return;
+  if (decision !== 'Accepted' && decision !== 'Declined') return;
+
+  const targetIdx = activeChatDrawerMessages.findIndex(m => String(m.id) === String(messageId));
+  if (targetIdx === -1) return;
+
+  const updatedMsg = {
+    ...activeChatDrawerMessages[targetIdx],
+    offer_status: decision
+  };
+  activeChatDrawerMessages[targetIdx] = updatedMsg;
+  saveDrawerMessagesToStorage(activeChatDrawerContext.conversationId, activeChatDrawerMessages);
+  renderDrawerMessages();
+
+  // Notify peer tab locally
+  const bc = ensureLocalChatBroadcastChannel();
+  if (bc) {
+    try {
+      bc.postMessage({ type: 'offer_updated', message: updatedMsg });
+    } catch (e) {}
+  }
+
+  // Persist to Supabase & broadcast via Realtime channel
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.updateOfferStatus === 'function' && !String(messageId).startsWith('local-')) {
+    try {
+      const res = await SupabaseService.updateOfferStatus(messageId, decision);
+      if (res && res.success && res.data) {
+        activeChatDrawerMessages[targetIdx] = { ...activeChatDrawerMessages[targetIdx], ...res.data };
+        saveDrawerMessagesToStorage(activeChatDrawerContext.conversationId, activeChatDrawerMessages);
+        renderDrawerMessages();
+      }
+    } catch (err) {
+      console.warn('handleOfferDecision cloud update notice:', err);
+    }
+  }
+
+  if (activeRealtimeChatChannel && typeof activeRealtimeChatChannel.send === 'function') {
+    activeRealtimeChatChannel.send({
+      type: 'broadcast',
+      event: 'offer_updated',
+      payload: updatedMsg
+    }).catch(() => {});
+  }
+
+  showToast({
+    title: decision === 'Accepted' ? 'Offer Accepted!' : 'Offer Declined',
+    message: `Price offer of ৳${Number(updatedMsg.offer_amount).toLocaleString()} marked as ${decision}.`,
+    type: decision === 'Accepted' ? 'success' : 'info',
+    icon: decision === 'Accepted' ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'
+  });
+}
+
+async function sendRealtimeDrawerMessage(content, extraFields = {}) {
   if (!content || !activeChatDrawerContext || !currentUser) return;
 
   const ctx = activeChatDrawerContext;
@@ -8251,24 +8455,26 @@ async function sendRealtimeDrawerMessage(content) {
     conversation_id: ctx.conversationId,
     item_id: ctx.itemId,
     item_title: ctx.itemTitle,
-    sender_id: String(currentUser.studentId || '202110045'),
+    sender_id: String(currentUser.studentId || currentUser.id || '202110045'),
     sender_name: currentUser.name || 'Verified Student',
     sender_avatar: currentUser.avatar || currentUser.avatar_url || null,
     receiver_id: String(ctx.peerId),
     receiver_name: ctx.peerName,
     content,
+    message_text: extraFields.message_text || content,
+    offer_amount: extraFields.offer_amount !== undefined ? extraFields.offer_amount : null,
+    offer_status: extraFields.offer_status || null,
     is_read: false,
     created_at: nowIso,
     _pending: true
   };
 
   seenDrawerMessageKeys.add(getMessageDedupeFingerprint(optimisticMsg));
-  seenDrawerMessageKeys.add(`txt:${optimisticMsg.sender_id}:${content}`);
+  seenDrawerMessageKeys.add(`txt:${optimisticMsg.sender_id}:${content}:${optimisticMsg.offer_amount || ''}`);
   activeChatDrawerMessages.push(optimisticMsg);
   saveDrawerMessagesToStorage(ctx.conversationId, activeChatDrawerMessages);
   renderDrawerMessages();
 
-  // Instant peer tab broadcast on same browser
   const bc = ensureLocalChatBroadcastChannel();
   if (bc) {
     try {
@@ -8276,24 +8482,29 @@ async function sendRealtimeDrawerMessage(content) {
     } catch (e) {}
   }
 
-  // Persist to Supabase PostgreSQL 'messages' table & Realtime broadcast
   if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.sendMessage === 'function') {
     try {
       const res = await SupabaseService.sendMessage(optimisticMsg);
       if (res && res.success && res.data) {
+        const mergedRecord = {
+          ...res.data,
+          message_text: res.data.message_text || optimisticMsg.message_text,
+          offer_amount: res.data.offer_amount !== undefined && res.data.offer_amount !== null ? res.data.offer_amount : optimisticMsg.offer_amount,
+          offer_status: res.data.offer_status || optimisticMsg.offer_status,
+          _pending: false
+        };
         const idx = activeChatDrawerMessages.findIndex(m => m.id === localTempId);
         if (idx !== -1) {
-          activeChatDrawerMessages[idx] = { ...res.data, _pending: false };
-          seenDrawerMessageKeys.add(getMessageDedupeFingerprint(res.data));
+          activeChatDrawerMessages[idx] = mergedRecord;
+          seenDrawerMessageKeys.add(getMessageDedupeFingerprint(mergedRecord));
           saveDrawerMessagesToStorage(ctx.conversationId, activeChatDrawerMessages);
           renderDrawerMessages();
         }
-        // Also mirror over active Realtime broadcast channel for sub-50ms delivery
         if (activeRealtimeChatChannel && typeof activeRealtimeChatChannel.send === 'function') {
           activeRealtimeChatChannel.send({
             type: 'broadcast',
             event: 'new_message',
-            payload: res.data
+            payload: mergedRecord
           }).catch(() => {});
         }
       } else {
@@ -8309,23 +8520,46 @@ async function sendRealtimeDrawerMessage(content) {
     }
   }
 
-  // Update local inbox cache immediately
   realtimeInboxMessages.unshift({ ...optimisticMsg, _pending: false });
   updateUnreadMessagesBadges();
+
+  const inboxDrawer = document.getElementById('inboxDrawer');
+  if (inboxDrawer && !inboxDrawer.classList.contains('hidden')) {
+    renderInboxConversations();
+  }
   const dashMessagesPanel = document.getElementById('dashMessagesPanel');
   if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
     renderDashboardMessagesPanel();
   }
 }
 
-function handleGlobalIncomingInboxMessage(newMsg) {
+function handleGlobalIncomingInboxMessage(newMsg, eventType = 'INSERT') {
   if (!newMsg || !currentUser) return;
+
+  if (eventType === 'UPDATE') {
+    const idx = realtimeInboxMessages.findIndex(m => m.id && newMsg.id && String(m.id) === String(newMsg.id));
+    if (idx !== -1) {
+      realtimeInboxMessages[idx] = { ...realtimeInboxMessages[idx], ...newMsg };
+    }
+    const existingThread = loadDrawerMessagesFromStorage(newMsg.conversation_id);
+    const localIdx = existingThread.findIndex(m => m.id && newMsg.id && String(m.id) === String(newMsg.id));
+    if (localIdx !== -1) {
+      existingThread[localIdx] = { ...existingThread[localIdx], ...newMsg };
+      saveDrawerMessagesToStorage(newMsg.conversation_id, existingThread);
+    }
+    updateUnreadMessagesBadges();
+    const inboxDrawer = document.getElementById('inboxDrawer');
+    if (inboxDrawer && !inboxDrawer.classList.contains('hidden')) {
+      renderInboxConversations();
+    }
+    return;
+  }
+
   const already = realtimeInboxMessages.some(m => m.id && newMsg.id && String(m.id) === String(newMsg.id));
   if (!already) {
     realtimeInboxMessages.unshift(newMsg);
   }
 
-  // Also cache locally under its conversation key
   const existingThread = loadDrawerMessagesFromStorage(newMsg.conversation_id);
   if (!existingThread.some(m => m.id && newMsg.id && String(m.id) === String(newMsg.id))) {
     existingThread.push(newMsg);
@@ -8334,15 +8568,21 @@ function handleGlobalIncomingInboxMessage(newMsg) {
 
   updateUnreadMessagesBadges();
 
+  const inboxDrawer = document.getElementById('inboxDrawer');
+  if (inboxDrawer && !inboxDrawer.classList.contains('hidden')) {
+    renderInboxConversations();
+  }
   const dashMessagesPanel = document.getElementById('dashMessagesPanel');
   if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
     renderDashboardMessagesPanel();
   }
 
-  if (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== newMsg.conversation_id) {
+  const myIds = new Set([String(currentUser.studentId || ''), String(currentUser.id || '')].filter(Boolean));
+  if (!myIds.has(String(newMsg.sender_id || '')) && (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== newMsg.conversation_id)) {
+    const preview = newMsg.offer_amount ? `Price Offer: ৳${newMsg.offer_amount}` : (newMsg.message_text || newMsg.content);
     showToast({
       title: `New message from ${newMsg.sender_name || 'Peer'}`,
-      message: `${newMsg.item_title ? `[${newMsg.item_title}] ` : ''}${newMsg.content}`,
+      message: `${newMsg.item_title ? `[${newMsg.item_title}] ` : ''}${preview}`,
       type: 'info',
       icon: 'fa-regular fa-comments'
     });
@@ -8356,10 +8596,18 @@ async function refreshUserInboxConversations() {
   }
 
   try {
-    const res = await SupabaseService.fetchUserConversations(currentUser.studentId);
+    const res = await SupabaseService.fetchUserConversations(currentUser.studentId, currentUser.id);
     if (res && res.success && Array.isArray(res.data)) {
       realtimeInboxMessages = res.data;
+      if (res.itemsMap) {
+        realtimeInboxItemsMap = Object.assign({}, realtimeInboxItemsMap, res.itemsMap);
+      }
       updateUnreadMessagesBadges();
+
+      const inboxDrawer = document.getElementById('inboxDrawer');
+      if (inboxDrawer && !inboxDrawer.classList.contains('hidden')) {
+        renderInboxConversations();
+      }
       const dashMessagesPanel = document.getElementById('dashMessagesPanel');
       if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
         renderDashboardMessagesPanel();
@@ -8377,24 +8625,32 @@ function initRealtimeUserInbox() {
     SupabaseService.unsubscribeChannel?.(activeRealtimeInboxChannel);
     activeRealtimeInboxChannel = null;
   }
+  if (activeRealtimeInboxAuthChannel && typeof SupabaseService !== 'undefined') {
+    SupabaseService.unsubscribeChannel?.(activeRealtimeInboxAuthChannel);
+    activeRealtimeInboxAuthChannel = null;
+  }
 
-  if (!currentUser || !currentUser.studentId) {
+  if (!currentUser || (!currentUser.studentId && !currentUser.id)) {
     realtimeInboxMessages = [];
     updateUnreadMessagesBadges();
     return;
   }
 
+  const handleGlobalEvent = (incoming, eventType) => {
+    if (activeChatDrawerContext && incoming.conversation_id === activeChatDrawerContext.conversationId) {
+      handleIncomingRealtimeMessage(incoming, eventType || 'INSERT');
+    } else {
+      handleGlobalIncomingInboxMessage(incoming, eventType || 'INSERT');
+    }
+  };
+
   if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.subscribeToUserInbox === 'function') {
-    activeRealtimeInboxChannel = SupabaseService.subscribeToUserInbox(
-      currentUser.studentId,
-      (incoming) => {
-        if (activeChatDrawerContext && incoming.conversation_id === activeChatDrawerContext.conversationId) {
-          handleIncomingRealtimeMessage(incoming);
-        } else {
-          handleGlobalIncomingInboxMessage(incoming);
-        }
-      }
-    );
+    if (currentUser.studentId) {
+      activeRealtimeInboxChannel = SupabaseService.subscribeToUserInbox(currentUser.studentId, handleGlobalEvent);
+    }
+    if (currentUser.id && String(currentUser.id) !== String(currentUser.studentId || '')) {
+      activeRealtimeInboxAuthChannel = SupabaseService.subscribeToUserInbox(currentUser.id, handleGlobalEvent);
+    }
   }
 
   refreshUserInboxConversations();
@@ -8404,6 +8660,10 @@ function teardownRealtimeMessaging() {
   if (activeRealtimeInboxChannel && typeof SupabaseService !== 'undefined') {
     SupabaseService.unsubscribeChannel?.(activeRealtimeInboxChannel);
     activeRealtimeInboxChannel = null;
+  }
+  if (activeRealtimeInboxAuthChannel && typeof SupabaseService !== 'undefined') {
+    SupabaseService.unsubscribeChannel?.(activeRealtimeInboxAuthChannel);
+    activeRealtimeInboxAuthChannel = null;
   }
   if (activeRealtimeChatChannel && typeof SupabaseService !== 'undefined') {
     SupabaseService.unsubscribeChannel?.(activeRealtimeChatChannel);
@@ -8415,10 +8675,9 @@ function teardownRealtimeMessaging() {
 
 function getGroupedConversationsForCurrentUser() {
   if (!currentUser) return [];
-  const myId = String(currentUser.studentId || '');
+  const myIds = new Set([String(currentUser.studentId || ''), String(currentUser.id || '')].filter(Boolean));
   const map = new Map();
 
-  // Merge cloud inbox + any localStorage conversation threads belonging to currentUser
   const allMessages = [...realtimeInboxMessages];
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -8427,7 +8686,7 @@ function getGroupedConversationsForCurrentUser() {
         const list = JSON.parse(localStorage.getItem(k) || '[]');
         if (Array.isArray(list)) {
           list.forEach(m => {
-            if (String(m.sender_id) === myId || String(m.receiver_id) === myId) {
+            if (myIds.has(String(m.sender_id || '')) || myIds.has(String(m.receiver_id || ''))) {
               if (!allMessages.some(existing => existing.id && m.id && String(existing.id) === String(m.id))) {
                 allMessages.push(m);
               }
@@ -8443,18 +8702,27 @@ function getGroupedConversationsForCurrentUser() {
   allMessages.forEach(m => {
     const convId = m.conversation_id;
     if (!convId) return;
-    const isSender = String(m.sender_id) === myId;
+    const isSender = myIds.has(String(m.sender_id || ''));
     const peerId = isSender ? String(m.receiver_id) : String(m.sender_id);
     const peerName = isSender ? (m.receiver_name || `Student ${peerId}`) : (m.sender_name || `Student ${peerId}`);
 
     if (!map.has(convId)) {
+      const localItem = items.find(it => String(it.id) === String(m.item_id));
+      const remoteItem = realtimeInboxItemsMap[String(m.item_id)];
+      const thumb = localItem?.image || remoteItem?.image_url || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80';
+      const title = localItem?.title || remoteItem?.title || m.item_title || 'Marketplace Discussion';
+      const priceLabel = localItem?.priceLabel || remoteItem?.price_label || (remoteItem?.price ? `৳${remoteItem.price}` : '');
+      const preview = m.offer_amount ? `🏷️ Price Offer: ৳${Number(m.offer_amount).toLocaleString()} (${m.offer_status || 'Pending'})` : (m.message_text || m.content || '');
+
       map.set(convId, {
         conversationId: convId,
         itemId: m.item_id || 'general',
-        itemTitle: m.item_title || 'Marketplace Discussion',
+        itemTitle: title,
+        itemThumbnail: thumb,
+        itemPriceLabel: priceLabel,
         peerId,
         peerName,
-        lastMessage: m.content,
+        lastMessage: preview,
         lastAt: m.created_at,
         unreadCount: 0
       });
@@ -8472,14 +8740,15 @@ function updateUnreadMessagesBadges() {
   const threads = getGroupedConversationsForCurrentUser();
   const totalUnread = threads.reduce((acc, t) => acc + (t.unreadCount || 0), 0);
 
-  const navBadge = document.getElementById('navMessagesCount');
+  const unreadEl = document.getElementById('unreadMsgBadge');
+  const mobileUnreadEl = document.getElementById('mobileUnreadMsgBadge');
   const drawerBadge = document.getElementById('drawerMessagesBadge');
   const menuBadge = document.getElementById('menuMessagesBadge');
   const dashTabBadge = document.getElementById('dashMessagesCountBadge');
 
-  [navBadge, drawerBadge, menuBadge].forEach(el => {
+  [unreadEl, mobileUnreadEl, drawerBadge, menuBadge].forEach(el => {
     if (!el) return;
-    el.textContent = totalUnread > 0 ? totalUnread : threads.length;
+    el.textContent = totalUnread;
     if (totalUnread > 0) {
       el.classList.remove('hidden');
     } else {
@@ -8490,6 +8759,97 @@ function updateUnreadMessagesBadges() {
   if (dashTabBadge) {
     dashTabBadge.textContent = totalUnread > 0 ? totalUnread : threads.length;
   }
+}
+
+async function openInboxDrawer() {
+  if (!currentUser) {
+    pendingAuthAction = openInboxDrawer;
+    openAuthModal('login', 'Please sign in with your @nub.ac.bd account to view your Messages Inbox.');
+    return;
+  }
+
+  closeChatDrawer();
+  const drawer = document.getElementById('inboxDrawer');
+  if (!drawer) return;
+
+  drawer.classList.remove('hidden');
+  requestAnimationFrame(() => {
+    drawer.classList.remove('translate-x-full');
+  });
+
+  renderInboxConversations();
+  await refreshUserInboxConversations();
+}
+
+function closeInboxDrawer() {
+  const drawer = document.getElementById('inboxDrawer');
+  if (!drawer) return;
+  drawer.classList.add('translate-x-full');
+  setTimeout(() => {
+    if (drawer.classList.contains('translate-x-full')) {
+      drawer.classList.add('hidden');
+    }
+  }, 300);
+}
+
+function renderInboxConversations() {
+  const container = document.getElementById('inboxConversationsContainer');
+  const subtext = document.getElementById('inboxDrawerSubtext');
+  if (!container || !currentUser) return;
+
+  const threads = getGroupedConversationsForCurrentUser();
+  const unreadTotal = threads.reduce((sum, t) => sum + (t.unreadCount || 0), 0);
+  if (subtext) {
+    subtext.textContent = unreadTotal > 0
+      ? `${unreadTotal} unread message${unreadTotal === 1 ? '' : 's'} across ${threads.length} chat${threads.length === 1 ? '' : 's'}`
+      : `${threads.length} active conversation${threads.length === 1 ? '' : 's'}`;
+  }
+
+  if (threads.length === 0) {
+    container.innerHTML = `
+      <div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 text-slate-400">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mb-3 text-lg">
+          <i class="fa-regular fa-comments"></i>
+        </div>
+        <p class="text-xs font-bold text-slate-700 mb-1">No Conversations Yet</p>
+        <p class="text-[11px] leading-relaxed">Open any marketplace item and click <strong>Chat / Make Offer</strong> to message a seller in real time.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = threads.map(t => {
+    const safeItemId = String(t.itemId).replace(/'/g, "\\'");
+    const safeTitle = String(t.itemTitle).replace(/'/g, "\\'");
+    const safePeerId = String(t.peerId).replace(/'/g, "\\'");
+    const safePeerName = String(t.peerName).replace(/'/g, "\\'");
+    const hasUnread = t.unreadCount > 0;
+
+    return `
+      <button type="button"
+              onclick="openChatDrawer({ itemId: '${safeItemId}', itemTitle: '${safeTitle}', peerId: '${safePeerId}', peerName: '${safePeerName}' });"
+              class="inbox-thread-row w-full text-left p-3 rounded-2xl border ${hasUnread ? 'border-indigo-300 bg-indigo-50/50 shadow-xs' : 'border-slate-200 bg-white'} hover:border-indigo-300 transition flex items-center gap-3 cursor-pointer">
+        <div class="relative shrink-0">
+          <img src="${t.itemThumbnail}"
+               alt="${escapeHtml(t.itemTitle)}"
+               class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200"
+               onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80'" />
+          ${hasUnread ? '<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-white"></span>' : ''}
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-bold text-slate-900 truncate">${escapeHtml(t.itemTitle)}</h4>
+            <span class="text-[10px] text-slate-400 shrink-0">${formatRelativeTimestamp(t.lastAt)}</span>
+          </div>
+          <p class="text-[11px] font-semibold text-indigo-600 truncate mt-0.5">${escapeHtml(t.peerName)}${t.itemPriceLabel ? ` &bull; ${escapeHtml(t.itemPriceLabel)}` : ''}</p>
+          <div class="flex items-center justify-between gap-2 mt-0.5">
+            <p class="text-xs ${hasUnread ? 'font-semibold text-slate-900' : 'text-slate-500'} truncate">${escapeHtml(t.lastMessage)}</p>
+            ${hasUnread ? `<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-bold">${t.unreadCount}</span>` : ''}
+          </div>
+        </div>
+      </button>
+    `;
+  }).join('');
 }
 
 function renderDashboardMessagesPanel() {
@@ -8520,11 +8880,11 @@ function renderDashboardMessagesPanel() {
       <div onclick="closeDashboardModal(); openChatDrawer({ itemId: '${safeItemId}', itemTitle: '${safeTitle}', peerId: '${safePeerId}', peerName: '${safePeerName}' });"
            class="p-4 bg-white rounded-2xl border ${t.unreadCount > 0 ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200'} hover:border-indigo-300 transition flex items-center justify-between gap-3 cursor-pointer">
         <div class="flex items-center gap-3 min-w-0">
-          <img src="${getStudentAvatarFallback(t.peerName)}" alt="${escapeHtml(t.peerName)}" class="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-100 shrink-0" />
+          <img src="${t.itemThumbnail}" alt="${escapeHtml(t.itemTitle)}" class="w-11 h-11 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" />
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <h4 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(t.peerName)}</h4>
-              ${t.unreadCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold">${t.unreadCount} new</span>` : ''}
+              ${t.unreadCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">${t.unreadCount} new</span>` : ''}
             </div>
             <p class="text-[11px] font-semibold text-indigo-600 truncate">${escapeHtml(t.itemTitle)}</p>
             <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(t.lastMessage)}</p>
@@ -8685,6 +9045,14 @@ if (typeof window !== 'undefined') {
   window.closeChatModal = closeChatModal;
   window.openChatDrawer = openChatDrawer;
   window.closeChatDrawer = closeChatDrawer;
+  window.openInboxDrawer = openInboxDrawer;
+  window.closeInboxDrawer = closeInboxDrawer;
+  window.renderInboxConversations = renderInboxConversations;
+  window.appendMessageBubble = appendMessageBubble;
+  window.sendMeetupProposal = sendMeetupProposal;
+  window.toggleOfferInputBar = toggleOfferInputBar;
+  window.handleSendOfferSubmit = handleSendOfferSubmit;
+  window.handleOfferDecision = handleOfferDecision;
   window.handleSendMessage = handleSendMessage;
   window.renderDashboardMessagesPanel = renderDashboardMessagesPanel;
   window.initRealtimeUserInbox = initRealtimeUserInbox;

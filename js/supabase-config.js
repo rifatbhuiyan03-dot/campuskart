@@ -583,34 +583,53 @@ const SupabaseService = {
   },
 
   /**
-   * Persist a new 1-on-1 message into Supabase 'messages' table
+   * Persist a new 1-on-1 message (including optional price offer fields) into Supabase 'messages' table
    */
   async sendMessage(msgPayload) {
     if (!supabaseClient || !isSupabaseConfigured()) {
       return { success: false, mode: 'local', error: 'Supabase not configured' };
     }
 
-    try {
-      const dbRow = {
-        conversation_id: msgPayload.conversation_id,
-        item_id: msgPayload.item_id || null,
-        item_title: msgPayload.item_title || null,
-        sender_id: String(msgPayload.sender_id),
-        sender_name: msgPayload.sender_name || 'Verified Student',
-        sender_avatar: msgPayload.sender_avatar || null,
-        receiver_id: String(msgPayload.receiver_id),
-        receiver_name: msgPayload.receiver_name || null,
-        content: msgPayload.content,
-        is_read: false
-      };
+    const baseRow = {
+      conversation_id: msgPayload.conversation_id,
+      item_id: msgPayload.item_id || null,
+      item_title: msgPayload.item_title || null,
+      sender_id: String(msgPayload.sender_id),
+      sender_name: msgPayload.sender_name || 'Verified Student',
+      sender_avatar: msgPayload.sender_avatar || null,
+      receiver_id: String(msgPayload.receiver_id),
+      receiver_name: msgPayload.receiver_name || null,
+      content: msgPayload.content || msgPayload.message_text || '',
+      is_read: false
+    };
 
-      const { data, error } = await supabaseClient
+    const fullRow = {
+      ...baseRow,
+      message_text: msgPayload.message_text || msgPayload.content || '',
+      offer_amount: msgPayload.offer_amount !== undefined && msgPayload.offer_amount !== null
+        ? Number(msgPayload.offer_amount)
+        : null,
+      offer_status: msgPayload.offer_status || null
+    };
+
+    try {
+      let { data, error } = await supabaseClient
         .from('messages')
-        .insert([dbRow])
+        .insert([fullRow])
         .select();
 
+      // Graceful fallback if remote table has not yet applied offer/message_text columns
+      if (error && (error.code === 'PGRST204' || String(error.message || '').includes('column'))) {
+        const retry = await supabaseClient
+          .from('messages')
+          .insert([baseRow])
+          .select();
+        data = retry.data;
+        error = retry.error;
+      }
+
       if (error) throw error;
-      return { success: true, mode: 'cloud', data: data?.[0] || dbRow };
+      return { success: true, mode: 'cloud', data: data?.[0] || fullRow };
     } catch (err) {
       console.warn('Supabase sendMessage fallback:', err.message);
       return { success: false, mode: 'local', error: err.message };
@@ -618,27 +637,76 @@ const SupabaseService = {
   },
 
   /**
-   * Fetch all messages involving a student (as sender or receiver) to build the Inbox
+   * Update offer_status ('Accepted' | 'Declined') on a bargaining message row
    */
-  async fetchUserConversations(studentId) {
+  async updateOfferStatus(messageId, offerStatus) {
+    if (!supabaseClient || !isSupabaseConfigured() || !messageId) {
+      return { success: false, mode: 'local', error: 'Supabase not configured' };
+    }
+
+    try {
+      const { data, error } = await supabaseClient
+        .from('messages')
+        .update({ offer_status: offerStatus })
+        .eq('id', messageId)
+        .select();
+
+      if (error) throw error;
+      return { success: true, mode: 'cloud', data: data?.[0] || null };
+    } catch (err) {
+      console.warn('Supabase updateOfferStatus fallback:', err.message);
+      return { success: false, mode: 'local', error: err.message };
+    }
+  },
+
+  /**
+   * Fetch all messages involving a student (as sender or receiver) to build the Inbox
+   * Also fetches matching item metadata (title, image_url, price) when available.
+   */
+  async fetchUserConversations(studentId, extraUserId = null) {
     if (!supabaseClient || !isSupabaseConfigured() || !studentId) {
-      return { success: false, mode: 'local', data: [] };
+      return { success: false, mode: 'local', data: [], itemsMap: {} };
     }
 
     try {
       const sid = String(studentId);
+      const orFilter = extraUserId && String(extraUserId) !== sid
+        ? `sender_id.eq.${sid},receiver_id.eq.${sid},sender_id.eq.${String(extraUserId)},receiver_id.eq.${String(extraUserId)}`
+        : `sender_id.eq.${sid},receiver_id.eq.${sid}`;
+
       const { data, error } = await supabaseClient
         .from('messages')
         .select('*')
-        .or(`sender_id.eq.${sid},receiver_id.eq.${sid}`)
+        .or(orFilter)
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(250);
 
       if (error) throw error;
-      return { success: true, mode: 'cloud', data: data || [] };
+
+      const messages = data || [];
+      const itemIds = Array.from(new Set(messages.map(m => m.item_id).filter(id => id && !String(id).startsWith('wanted-') && id !== 'general')));
+      const itemsMap = {};
+
+      if (itemIds.length > 0) {
+        try {
+          const { data: itemRows } = await supabaseClient
+            .from('items')
+            .select('id, title, image_url, price, price_label')
+            .in('id', itemIds);
+          if (Array.isArray(itemRows)) {
+            itemRows.forEach(row => {
+              itemsMap[String(row.id)] = row;
+            });
+          }
+        } catch (itemErr) {
+          console.warn('Inbox item metadata lookup notice:', itemErr.message);
+        }
+      }
+
+      return { success: true, mode: 'cloud', data: messages, itemsMap };
     } catch (err) {
       console.warn('Supabase fetchUserConversations notice:', err.message);
-      return { success: false, mode: 'local', data: [], error: err.message };
+      return { success: false, mode: 'local', data: [], itemsMap: {}, error: err.message };
     }
   },
 
@@ -667,8 +735,7 @@ const SupabaseService = {
   },
 
   /**
-   * Subscribe to real-time 1-on-1 messages for a conversation via Supabase Realtime
-   * (postgres_changes INSERT + Realtime broadcast fallback on the same channel).
+   * Subscribe to real-time 1-on-1 messages (INSERT & UPDATE) for a conversation via Supabase Realtime
    */
   subscribeToConversation(conversationId, onMessageEvent, onStatusChange = null) {
     if (!supabaseClient || !isSupabaseConfigured() || !conversationId) {
@@ -694,13 +761,32 @@ const SupabaseService = {
           },
           (payload) => {
             if (payload && payload.new && typeof onMessageEvent === 'function') {
-              onMessageEvent(payload.new, 'postgres_changes');
+              onMessageEvent(payload.new, 'INSERT');
+            }
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'messages',
+            filter: `conversation_id=eq.${conversationId}`
+          },
+          (payload) => {
+            if (payload && payload.new && typeof onMessageEvent === 'function') {
+              onMessageEvent(payload.new, 'UPDATE');
             }
           }
         )
         .on('broadcast', { event: 'new_message' }, (payload) => {
           if (payload && payload.payload && typeof onMessageEvent === 'function') {
-            onMessageEvent(payload.payload, 'broadcast');
+            onMessageEvent(payload.payload, 'INSERT');
+          }
+        })
+        .on('broadcast', { event: 'offer_updated' }, (payload) => {
+          if (payload && payload.payload && typeof onMessageEvent === 'function') {
+            onMessageEvent(payload.payload, 'UPDATE');
           }
         })
         .subscribe((status) => {
@@ -717,7 +803,7 @@ const SupabaseService = {
   },
 
   /**
-   * Subscribe globally to incoming direct messages addressed to the current student
+   * Subscribe globally to incoming & updated messages for the current student's unread badge & Inbox
    */
   subscribeToUserInbox(studentId, onIncomingMessage) {
     if (!supabaseClient || !isSupabaseConfigured() || !studentId) {
@@ -738,7 +824,21 @@ const SupabaseService = {
           },
           (payload) => {
             if (payload && payload.new && typeof onIncomingMessage === 'function') {
-              onIncomingMessage(payload.new);
+              onIncomingMessage(payload.new, 'INSERT');
+            }
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'messages',
+            filter: `receiver_id=eq.${sid}`
+          },
+          (payload) => {
+            if (payload && payload.new && typeof onIncomingMessage === 'function') {
+              onIncomingMessage(payload.new, 'UPDATE');
             }
           }
         )

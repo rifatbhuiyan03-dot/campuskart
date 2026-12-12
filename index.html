@@ -132,12 +132,30 @@
             </button>
             <button type="button"
                     id="navMessagesBtn"
-                    onclick="openDashboard('messages')"
-                    class="relative px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition flex items-center gap-1.5 cursor-pointer">
+                    onclick="openInboxDrawer()"
+                    aria-label="Messages Inbox"
+                    class="hidden relative px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition flex items-center gap-1.5 cursor-pointer">
+              <span class="relative inline-flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span id="unreadMsgBadge" class="hidden absolute -top-2 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold inline-flex items-center justify-center ring-2 ring-white shadow-sm">0</span>
+              </span>
               <span>Messages</span>
-              <span id="navMessagesCount" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold inline-flex items-center justify-center">0</span>
             </button>
           </nav>
+
+          <!-- Mobile Messages Icon Shortcut (visible only when logged in) -->
+          <button type="button"
+                  id="mobileMessagesBtn"
+                  onclick="openInboxDrawer()"
+                  aria-label="Messages Inbox"
+                  class="hidden lg:hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span id="mobileUnreadMsgBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+          </button>
 
           <!-- Mobile Wishlist Icon Shortcut -->
           <button type="button"
@@ -243,7 +261,7 @@
           <i class="fa-regular fa-heart text-xs w-4 text-center text-indigo-500"></i>
           <span>Saved Wishlist</span>
         </button>
-        <button type="button" onclick="closeSideDrawer(); openDashboard('messages');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition cursor-pointer text-left">
+        <button type="button" onclick="closeSideDrawer(); openInboxDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition cursor-pointer text-left">
           <span class="flex items-center gap-3">
             <i class="fa-regular fa-comments text-xs w-4 text-center text-indigo-500"></i>
             <span>Messages Inbox</span>
@@ -1891,9 +1909,28 @@
   <!-- ================= TOAST CONTAINER ================= -->
   <div id="toastContainer" class="fixed top-4 right-5 z-[3000] flex flex-col items-end gap-2.5 w-[92vw] max-w-sm pointer-events-none"></div>
 
+  <!-- ================= SLIDE-OVER INBOX CONVERSATIONS DRAWER ================= -->
+  <div id="inboxDrawer" class="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-[2055] transform translate-x-full transition-transform duration-300 flex flex-col hidden">
+    <div class="px-4 py-3.5 bg-indigo-600 text-white flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm truncate">Messages Inbox</h3>
+          <p id="inboxDrawerSubtext" class="text-[11px] text-indigo-100 truncate">Your NUB peer conversations</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeInboxDrawer()" aria-label="Close inbox drawer" class="text-white hover:text-slate-200 text-xl font-bold p-1 cursor-pointer">&times;</button>
+    </div>
+    <div id="inboxConversationsContainer" class="flex-1 p-3 overflow-y-auto space-y-2.5 bg-slate-50 text-sm"></div>
+  </div>
+
   <!-- ================= SLIDE-OVER REALTIME 1-ON-1 CHAT DRAWER ================= -->
   <div id="chatDrawer" class="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-[2060] transform translate-x-full transition-transform duration-300 flex flex-col hidden">
-    <div class="px-4 py-3 bg-indigo-600 text-white flex items-center justify-between">
+    <div class="px-4 py-3 bg-indigo-600 text-white flex items-center justify-between shrink-0">
       <div>
         <h3 id="chatItemTitle" class="font-bold text-sm truncate w-56">Item Discussion</h3>
         <p id="chatPeerName" class="text-xs text-indigo-100 flex items-center gap-1.5">
@@ -1902,11 +1939,48 @@
       </div>
       <button type="button" onclick="closeChatDrawer()" aria-label="Close chat drawer" class="text-white hover:text-slate-200 text-xl font-bold p-1 cursor-pointer">&times;</button>
     </div>
+
     <div id="chatMessagesContainer" class="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50 text-sm"></div>
-    <form id="chatForm" onsubmit="handleSendMessage(event)" class="p-3 border-t bg-white flex gap-2 items-center">
+
+    <!-- Campus Meetup Spot Quick-Pills -->
+    <div id="meetupPillsStrip" class="overflow-x-auto no-scrollbar flex items-center gap-1.5 py-2 px-3 bg-white border-t border-slate-100 shrink-0">
+      <button type="button" onclick="sendMeetupProposal('Library Ground Floor')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+        📍 Library Ground Floor
+      </button>
+      <button type="button" onclick="sendMeetupProposal('Central Cafeteria')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+        ☕ Central Cafeteria
+      </button>
+      <button type="button" onclick="sendMeetupProposal('Dept. Lobby')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+        🏛️ Dept. Lobby
+      </button>
+      <button type="button" onclick="sendMeetupProposal('NUB Main Gate')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+        🚪 NUB Main Gate
+      </button>
+    </div>
+
+    <!-- Inline Make an Offer Input Bar (toggled by ৳ Offer button) -->
+    <form id="chatOfferBar" onsubmit="handleSendOfferSubmit(event)" class="hidden px-3 py-2 bg-indigo-50/80 border-t border-indigo-100 flex items-center gap-2 shrink-0">
+      <div class="relative flex-1">
+        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-indigo-600">৳</span>
+        <input type="number" id="offerAmountInput" min="1" step="1" placeholder="Enter offer price in ৳"
+               class="w-full pl-6 pr-2.5 py-1.5 text-xs bg-white border border-indigo-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800" />
+      </div>
+      <button type="submit" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition active:scale-95 cursor-pointer shrink-0">
+        Send Offer
+      </button>
+      <button type="button" onclick="toggleOfferInputBar(false)" aria-label="Cancel offer" class="px-2 py-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-white text-xs font-semibold cursor-pointer shrink-0">
+        Cancel
+      </button>
+    </form>
+
+    <form id="chatForm" onsubmit="handleSendMessage(event)" class="p-3 border-t bg-white flex gap-2 items-center shrink-0">
       <input type="text" id="chatInput" autocomplete="off" placeholder="Type a message or campus meetup spot..." required
-             class="flex-1 px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
-      <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition active:scale-95 cursor-pointer">
+             class="flex-1 min-w-0 px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      <button type="button" id="toggleOfferBarBtn" onclick="toggleOfferInputBar()" title="Send a price offer"
+              class="px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold transition active:scale-95 cursor-pointer shrink-0">
+        ৳ Offer
+      </button>
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition active:scale-95 cursor-pointer shrink-0">
         Send
       </button>
     </form>
