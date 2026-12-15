@@ -189,7 +189,9 @@ body {
 #postItemModal:not(.hidden) > div,
 #authModal:not(.hidden) > div,
 #editProfileModal:not(.hidden) > div,
-#wantedRequestModal:not(.hidden) > div {
+#wantedRequestModal:not(.hidden) > div,
+#reportItemModal:not(.hidden) > div,
+#adminPanelModal:not(.hidden) > div {
   animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
@@ -974,4 +976,11 @@ html.dark .auth-tab.active {
   background-color: #1e293b !important;
   border-color: #4338ca !important;
   color: #f8fafc !important;
+}
+
+/* Admin & Moderation Panel Dark Mode Overrides */
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .admin-stat-card,
+:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .admin-row-card {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
 }

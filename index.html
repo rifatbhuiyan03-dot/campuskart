@@ -143,6 +143,14 @@
               </span>
               <span>Messages</span>
             </button>
+            <button type="button"
+                    id="navAdminPanelBtn"
+                    onclick="openAdminPanel()"
+                    class="relative px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition inline-flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-shield-halved text-indigo-600 text-xs"></i>
+              <span>Admin Panel</span>
+              <span id="navAdminReportBadge" class="hidden min-w-[17px] h-[17px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold inline-flex items-center justify-center">0</span>
+            </button>
           </nav>
 
           <!-- Mobile Messages Icon Shortcut (visible only when logged in) -->
@@ -274,6 +282,13 @@
             <span>My Transactions</span>
           </span>
           <span id="drawerRequestsBadge" class="hidden px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">0</span>
+        </button>
+        <button type="button" onclick="closeSideDrawer(); openAdminPanel();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition cursor-pointer text-left">
+          <span class="flex items-center gap-3">
+            <i class="fa-solid fa-shield-halved text-xs w-4 text-center text-indigo-600"></i>
+            <span>Admin Panel</span>
+          </span>
+          <span id="drawerAdminReportBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">0</span>
         </button>
       </div>
 
@@ -1129,6 +1144,17 @@
                 class="w-full py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-600/25 transition cursor-pointer">
           Sign In
         </button>
+
+        <div class="pt-3 border-t border-gray-100 space-y-2">
+          <p class="text-[11px] text-center text-gray-400 font-medium">Presentation &amp; Moderation Demo</p>
+          <button type="button"
+                  id="demoAdminLoginBtn"
+                  onclick="handleDemoAdminLogin()"
+                  class="w-full py-2 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-shield-halved text-indigo-400"></i>
+            <span>Demo Admin Login (admin@nub.ac.bd)</span>
+          </button>
+        </div>
       </form>
 
       <!-- CLEAN 2-STEP REGISTRATION FLOW -->
@@ -1903,6 +1929,163 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ================= REPORT LISTING MODAL ================= -->
+  <div id="reportItemModal" onclick="if(event.target === this) closeReportModal();" class="hidden fixed inset-0 z-[2045] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-gray-100 animate-pop my-8 relative">
+      <button type="button" onclick="closeReportModal()" aria-label="Close Report Modal" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer">
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+
+      <div class="flex items-center gap-3 pb-4 border-b border-gray-100">
+        <div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <i class="fa-regular fa-flag text-base"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Report Listing</h3>
+          <p class="text-xs text-gray-500">Help keep CampusKart safe for NUB students</p>
+        </div>
+      </div>
+
+      <div id="reportItemPreview" class="mt-4 p-3 rounded-2xl bg-slate-50 border border-gray-200/80 flex items-center gap-3 text-xs"></div>
+
+      <form id="reportItemForm" onsubmit="handleReportSubmit(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="reportTargetItemId" />
+        <div>
+          <span class="block text-xs font-semibold text-slate-700 mb-2">Select a reason <span class="text-rose-500">*</span></span>
+          <div class="space-y-2">
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-gray-200 hover:border-indigo-300 cursor-pointer transition has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/50">
+              <input type="radio" name="reportReason" value="Fake Listing" checked class="text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold text-slate-800">Fake Listing</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-gray-200 hover:border-indigo-300 cursor-pointer transition has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/50">
+              <input type="radio" name="reportReason" value="Overpriced" class="text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold text-slate-800">Overpriced</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-gray-200 hover:border-indigo-300 cursor-pointer transition has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/50">
+              <input type="radio" name="reportReason" value="Inappropriate/Prohibited Item" class="text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold text-slate-800">Inappropriate/Prohibited Item</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-gray-200 hover:border-indigo-300 cursor-pointer transition has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/50">
+              <input type="radio" name="reportReason" value="Already Sold" class="text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold text-slate-800">Already Sold</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="reportDetailsNote" class="block text-xs font-semibold text-slate-700 mb-1">Additional details <span class="text-gray-400 font-normal">(optional)</span></label>
+          <textarea id="reportDetailsNote" rows="2" maxlength="240" placeholder="Provide brief context for moderators..." class="w-full text-xs px-3.5 py-2 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-gray-100 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeReportModal()" class="px-4 py-2 rounded-full border border-gray-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
+            <i class="fa-regular fa-flag text-[11px]"></i>
+            <span>Submit Report</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= ADMIN & SAFETY MODERATION PANEL ================= -->
+  <div id="adminPanelModal" onclick="if(event.target === this) closeAdminPanel();" class="hidden fixed inset-0 z-[2040] overflow-y-auto modal-backdrop flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-5xl w-full p-5 sm:p-7 shadow-2xl border border-gray-100 animate-pop my-6 relative flex flex-col max-h-[92vh]">
+      <button type="button" id="closeAdminPanelBtn" onclick="closeAdminPanel()" aria-label="Close Admin Panel" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition z-10 cursor-pointer">
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+
+      <!-- Admin Header -->
+      <div class="pb-4 border-b border-gray-100 pr-10">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <i class="fa-solid fa-shield-halved text-lg"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Admin &amp; Safety Moderation Panel</h3>
+                <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">admin@nub.ac.bd</span>
+              </div>
+              <p class="text-xs text-gray-500 mt-0.5">Moderate flagged listings, oversee NUB marketplace inventory, and manage student verification.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Overview Stat Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+          <div class="admin-stat-card bg-slate-50 border border-gray-100 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+              <span>Total Verified Users</span>
+              <i class="fa-solid fa-user-check text-emerald-500"></i>
+            </div>
+            <span id="adminStatVerifiedUsers" class="block text-2xl font-extrabold text-slate-900">0</span>
+          </div>
+          <div class="admin-stat-card bg-slate-50 border border-gray-100 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+              <span>Active Listings</span>
+              <i class="fa-solid fa-layer-group text-indigo-600"></i>
+            </div>
+            <span id="adminStatActiveListings" class="block text-2xl font-extrabold text-indigo-600">0</span>
+          </div>
+          <div class="admin-stat-card bg-slate-50 border border-gray-100 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+              <span>Pending Reports</span>
+              <i class="fa-solid fa-flag text-rose-500"></i>
+            </div>
+            <span id="adminStatPendingReports" class="block text-2xl font-extrabold text-rose-600">0</span>
+          </div>
+          <div class="admin-stat-card bg-slate-50 border border-gray-100 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+              <span>Completed Exchanges</span>
+              <i class="fa-solid fa-handshake text-violet-600"></i>
+            </div>
+            <span id="adminStatCompletedExchanges" class="block text-2xl font-extrabold text-violet-600">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Moderation Tabs -->
+      <div class="flex items-center border-b border-gray-100 pt-2.5 gap-2 overflow-x-auto no-scrollbar">
+        <button type="button" id="adminTabReportsBtn" onclick="switchAdminTab('reports')" class="dash-tab active px-4 py-2 text-xs sm:text-sm rounded-xl flex items-center gap-2 cursor-pointer font-semibold">
+          <i class="fa-solid fa-flag text-xs text-rose-500"></i>
+          <span>Reported Items</span>
+          <span id="adminReportsCountBadge" class="bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+        <button type="button" id="adminTabManageBtn" onclick="switchAdminTab('manage')" class="dash-tab px-4 py-2 text-xs sm:text-sm text-gray-600 rounded-xl flex items-center gap-2 cursor-pointer font-semibold">
+          <i class="fa-solid fa-sliders text-xs text-indigo-500"></i>
+          <span>All Listings &amp; Users</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Moderation Body -->
+      <div class="flex-1 overflow-y-auto py-4 min-h-[300px] max-h-[55vh] pr-1">
+        <!-- Tab 1: Reported Items -->
+        <div id="adminReportsPanel" class="space-y-3">
+          <div id="adminReportsContainer" class="space-y-3"></div>
+        </div>
+
+        <!-- Tab 2: All Listings & Registered Users -->
+        <div id="adminManagePanel" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+            <div class="inline-flex items-center p-1 rounded-full bg-slate-100 gap-1 self-start">
+              <button type="button" id="adminSubTabListingsBtn" onclick="switchAdminManageSubTab('listings')" class="px-3.5 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold transition cursor-pointer">
+                All Listings (<span id="adminAllListingsCount">0</span>)
+              </button>
+              <button type="button" id="adminSubTabUsersBtn" onclick="switchAdminManageSubTab('users')" class="px-3.5 py-1.5 rounded-full text-slate-700 text-xs font-semibold transition cursor-pointer">
+                Registered Users (<span id="adminAllUsersCount">0</span>)
+              </button>
+            </div>
+            <input type="text" id="adminManageSearchInput" oninput="renderAdminManageTab()" placeholder="Search listings or @nub.ac.bd students..." class="text-xs px-3.5 py-2 bg-slate-50 border border-gray-200 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64" />
+          </div>
+
+          <div id="adminAllListingsContainer" class="space-y-2.5"></div>
+          <div id="adminAllUsersContainer" class="hidden space-y-2.5"></div>
+        </div>
+      </div>
     </div>
   </div>
 

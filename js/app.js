@@ -125,6 +125,40 @@ const STORAGE_AUTH_KEY = 'campuskart_auth_session_v2';
 const STORAGE_USERS_KEY = 'campuskart_registered_users_v2';
 const STORAGE_REVIEWS_KEY = 'campuskart_reviews_v2';
 const STORAGE_REQUESTS_KEY = 'campuskart_wanted_requests_v1';
+const STORAGE_REPORTS_KEY = 'campuskart_reports_v1';
+
+const DEMO_ADMIN_USER = {
+  id: 'admin-nub-1',
+  name: 'NUB Campus Admin',
+  email: 'admin@nub.ac.bd',
+  studentId: 'NUB-ADMIN',
+  department: 'Moderation & Safety Office',
+  role: 'admin',
+  verified: true,
+  suspended: false,
+  password: 'admin123',
+  avatar: 'assets/MD Nayan Ahmmed.png',
+  createdAt: '2026-01-01'
+};
+
+const INITIAL_REPORTS = [
+  {
+    id: 'rep-seed-101',
+    itemId: 'item-5',
+    itemTitle: 'Drafting T-Scale & Engineering Drawing Instrument Set',
+    itemImage: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
+    itemPriceLabel: '৳300',
+    sellerName: 'Rifat Hasan',
+    sellerId: '202110045',
+    reason: 'Already Sold',
+    details: 'Seller mentioned in class this T-scale was already handed over yesterday.',
+    reporterName: 'Ruma Akter',
+    reporterId: '202220015',
+    reporterEmail: 'ruma.cse@nub.ac.bd',
+    status: 'Pending',
+    createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
+  }
+];
 
 const INITIAL_WANTED_REQUESTS = [
   {
@@ -198,6 +232,7 @@ const DEFAULT_NUB_USERS = [
 // State
 let items = [];
 let wantedRequests = [];
+let itemReports = [];
 let wishlist = new Set();
 let registeredUsers = [];
 let reviews = [];
@@ -206,6 +241,8 @@ let pendingAuthAction = null;
 let selectedApprovalDays = 7;
 let currentDashListingFilter = 'all';
 let currentWantedFilter = 'all';
+let currentAdminTab = 'reports';
+let currentAdminManageSubTab = 'listings';
 
 let activeFilters = {
   searchQuery: '',
@@ -449,11 +486,13 @@ function loadAuthData() {
       }
     });
 
-    // Ensure all registeredUsers have lowercase assets/
+    // Ensure all registeredUsers have lowercase assets/ and clean moderation flags
     registeredUsers.forEach(reg => {
       if (reg.avatar && reg.avatar.startsWith('Assets/')) {
         reg.avatar = 'assets/' + reg.avatar.slice(7);
       }
+      if (typeof reg.verified !== 'boolean') reg.verified = true;
+      if (typeof reg.suspended !== 'boolean') reg.suspended = false;
     });
     saveUsersToStorage();
 
@@ -622,6 +661,15 @@ function updateAuthUI() {
                 <i class="fa-regular fa-heart text-indigo-500 text-xs w-4"></i>
                 <span>Wishlist</span>
               </button>
+              ${isAdminUser(currentUser) ? `
+                <button type="button" id="menuAdminPanelBtn" class="w-full text-left px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50/70 flex items-center justify-between transition cursor-pointer">
+                  <span class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-shield-halved text-indigo-600 text-xs w-4"></i>
+                    <span>Admin Panel</span>
+                  </span>
+                  <span id="menuAdminReportBadge" class="hidden bg-rose-500 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+                </button>
+              ` : ''}
             </div>
 
             <div class="border-t border-gray-100 pt-1">
@@ -666,6 +714,10 @@ function updateAuthUI() {
         updateWishlistNavIndicator();
         renderItems();
         showToast(`Showing ${wishlist.size} saved items`, 'info');
+      });
+      document.getElementById('menuAdminPanelBtn')?.addEventListener('click', () => {
+        menu?.classList.add('hidden');
+        openAdminPanel();
       });
       document.getElementById('menuLogoutBtn')?.addEventListener('click', () => {
         menu?.classList.add('hidden');
@@ -1214,6 +1266,16 @@ async function handleLoginSubmit(e) {
     (u.email.toLowerCase() === emailOrId.toLowerCase() || u.studentId.toLowerCase() === emailOrId.toLowerCase()) &&
     u.password === password
   );
+
+  // Allow direct Admin demo email/password sign-in too
+  if (!user && emailOrId.toLowerCase() === DEMO_ADMIN_USER.email && (password === DEMO_ADMIN_USER.password || password === 'campus123')) {
+    user = { ...DEMO_ADMIN_USER };
+  }
+
+  if (user && user.suspended) {
+    showAuthAlert('Your CampusKart account has been suspended by moderation. Contact admin@nub.ac.bd for review.', 'error');
+    return;
+  }
 
   // Attempt Supabase email/password sign-in when an email is entered
   const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
@@ -4588,6 +4650,7 @@ function resetDemoData() {
     localStorage.removeItem(STORAGE_WISHLIST_KEY);
     localStorage.removeItem(STORAGE_REVIEWS_KEY);
     localStorage.removeItem(STORAGE_REQUESTS_KEY);
+    localStorage.removeItem(STORAGE_REPORTS_KEY);
     localStorage.removeItem('campuskart_chat_messages_v1');
     localStorage.removeItem('campuskart_wanted_chat_messages_v1');
     localStorage.removeItem('campuskart_peer_offers_v1');
@@ -4595,6 +4658,7 @@ function resetDemoData() {
     // Instantly re-seed all 10 original default campus listings & Wanted requests
     items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
     wantedRequests = JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
+    itemReports = JSON.parse(JSON.stringify(INITIAL_REPORTS));
     wishlist = new Set();
     reviews = typeof INITIAL_REVIEWS !== 'undefined' ? JSON.parse(JSON.stringify(INITIAL_REVIEWS)) : [];
 
@@ -4603,6 +4667,8 @@ function resetDemoData() {
     saveWishlistToStorage();
     saveReviewsToStorage();
     saveWantedRequestsToStorage();
+    saveReportsToStorage();
+    updateAdminReportBadges();
 
     // Reset all filter options
     activeFilters.searchQuery = '';
@@ -4822,6 +4888,22 @@ function loadData() {
     console.warn('Error reading wantedRequests from localStorage:', reqErr);
     wantedRequests = JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
   }
+
+  // Load moderation reports cleanly (preserve empty array if admin resolved all reports)
+  try {
+    const rawReports = localStorage.getItem(STORAGE_REPORTS_KEY);
+    if (rawReports !== null) {
+      const parsedReports = JSON.parse(rawReports);
+      itemReports = Array.isArray(parsedReports) ? parsedReports : [];
+    } else {
+      itemReports = JSON.parse(JSON.stringify(INITIAL_REPORTS));
+      saveReportsToStorage();
+    }
+  } catch (repErr) {
+    console.warn('Error reading reports from localStorage:', repErr);
+    itemReports = JSON.parse(JSON.stringify(INITIAL_REPORTS));
+  }
+  updateAdminReportBadges();
 }
 
 function saveItemsToStorage() {
@@ -6013,6 +6095,8 @@ function bindEvents() {
       closeApprovalModal();
       closeReviewModal();
       closeWantedRequestModal();
+      closeReportModal();
+      closeAdminPanel();
       if (typeof closeEditProfileModal === 'function') closeEditProfileModal();
       if (typeof closeVerifyEmailOtpModal === 'function') closeVerifyEmailOtpModal();
       document.getElementById('userDropdownMenu')?.classList.add('hidden');
@@ -6041,6 +6125,8 @@ function bindEvents() {
     { id: 'approvalModal', closeFn: closeApprovalModal },
     { id: 'reviewModal', closeFn: closeReviewModal },
     { id: 'wantedRequestModal', closeFn: closeWantedRequestModal },
+    { id: 'reportItemModal', closeFn: closeReportModal },
+    { id: 'adminPanelModal', closeFn: closeAdminPanel },
     { id: 'editProfileModal', closeFn: () => { if (typeof closeEditProfileModal === 'function') closeEditProfileModal(); } },
     { id: 'verifyEmailOtpModal', closeFn: () => { if (typeof closeVerifyEmailOtpModal === 'function') closeVerifyEmailOtpModal(); } }
   ];
@@ -6508,6 +6594,7 @@ function generateCardHtml(item) {
               <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); openDetailsModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">View Details</button>
               <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); ${quickActionFn};" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">${quickActionLabel}</button>
               <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); filterByCourseTag('${item.courseCode}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">Course: ${item.courseCode || 'General'}</button>
+              <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); openReportModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer flex items-center gap-1.5 border-t border-gray-100 mt-1 pt-2"><i class="fa-regular fa-flag text-[10px]"></i><span>Report Item</span></button>
             </div>
           </div>
 
@@ -7025,10 +7112,18 @@ function openDetailsModal(itemId) {
       <!-- 2. TITLE, CATEGORY & PRICING HEADER -->
       <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-slate-100">
         <div class="space-y-1.5 flex-1 min-w-0">
-          <div class="flex items-center gap-2 text-xs font-semibold text-indigo-600 uppercase tracking-wider">
-            <span>${item.category}</span>
-            <span>&bull;</span>
-            <span>Course Code: ${item.courseCode}</span>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+              <span>${item.category}</span>
+              <span>&bull;</span>
+              <span>Course Code: ${item.courseCode}</span>
+            </div>
+            <button type="button"
+                    onclick="openReportModal('${item.id}')"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-[11px] font-semibold transition cursor-pointer shrink-0">
+              <i class="fa-regular fa-flag text-[10px]"></i>
+              <span>Report Item</span>
+            </button>
           </div>
           <h2 class="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight leading-snug break-words">
             ${item.title}
@@ -8904,6 +8999,560 @@ function renderDashboardMessagesPanel() {
 
 /**
  * =========================================================================
+ * ADMIN & SAFETY MODERATION PANEL + REPORT LISTING SYSTEM
+ * =========================================================================
+ */
+
+function isAdminUser(user) {
+  if (!user) return false;
+  const email = String(user.email || '').trim().toLowerCase();
+  return user.role === 'admin' || email === 'admin@nub.ac.bd' || String(user.studentId || '').toUpperCase() === 'NUB-ADMIN';
+}
+
+function saveReportsToStorage() {
+  try {
+    localStorage.setItem(STORAGE_REPORTS_KEY, JSON.stringify(itemReports || []));
+  } catch (e) {
+    console.warn('Could not save reports to localStorage:', e);
+  }
+}
+
+function updateAdminReportBadges() {
+  const count = Array.isArray(itemReports) ? itemReports.length : 0;
+  ['navAdminReportBadge', 'drawerAdminReportBadge', 'menuAdminReportBadge', 'adminReportsCountBadge'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = count;
+    if (id !== 'adminReportsCountBadge') {
+      if (count > 0) el.classList.remove('hidden');
+      else el.classList.add('hidden');
+    }
+  });
+}
+
+function handleDemoAdminLogin() {
+  currentUser = { ...DEMO_ADMIN_USER };
+  saveSessionToStorage(currentUser);
+  updateAuthUI();
+  updateAdminReportBadges();
+  if (typeof renderWantedBoard === 'function') renderWantedBoard();
+  if (typeof initRealtimeUserInbox === 'function') initRealtimeUserInbox();
+  closeAuthModal();
+
+  showToast({
+    title: 'Admin Mode Activated',
+    message: `Signed in as ${DEMO_ADMIN_USER.name} (${DEMO_ADMIN_USER.email}).`,
+    type: 'success',
+    icon: 'fa-solid fa-shield-halved'
+  });
+
+  if (pendingAuthAction) {
+    const action = pendingAuthAction;
+    pendingAuthAction = null;
+    action();
+  } else {
+    openAdminPanel();
+  }
+}
+
+function openReportModal(itemId) {
+  let item = items.find(i => i.id === itemId);
+  if (!item && typeof itemId === 'string' && itemId.startsWith('ck-')) {
+    const idx = parseInt(itemId.replace(/\D/g, ''), 10) - 101;
+    item = items[idx] || null;
+  }
+  if (!item) return;
+
+  if (!currentUser) {
+    pendingAuthAction = () => openReportModal(item.id);
+    closeDetailsModal();
+    openAuthModal('login', 'Please sign in with your @nub.ac.bd account to report a listing.');
+    return;
+  }
+
+  const modal = document.getElementById('reportItemModal');
+  const preview = document.getElementById('reportItemPreview');
+  const targetInput = document.getElementById('reportTargetItemId');
+  const noteInput = document.getElementById('reportDetailsNote');
+  if (!modal) return;
+
+  if (targetInput) targetInput.value = item.id;
+  if (noteInput) noteInput.value = '';
+  const firstReason = document.querySelector('input[name="reportReason"][value="Fake Listing"]');
+  if (firstReason) firstReason.checked = true;
+
+  if (preview) {
+    preview.innerHTML = `
+      <img src="${item.image}" alt="${escapeHtml(item.title)}" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80'" />
+      <div class="min-w-0 flex-1">
+        <h4 class="font-bold text-slate-900 truncate">${escapeHtml(item.title)}</h4>
+        <p class="text-[11px] text-slate-500 truncate">Seller: ${escapeHtml(item.seller?.name || 'Student')} &bull; ${escapeHtml(item.priceLabel || '৳0')}</p>
+      </div>
+    `;
+  }
+
+  closeDetailsModal();
+  modal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeReportModal() {
+  const modal = document.getElementById('reportItemModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+}
+
+function handleReportSubmit(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (!currentUser) {
+    closeReportModal();
+    openAuthModal('login', 'Please sign in to submit a safety report.');
+    return;
+  }
+
+  const itemId = document.getElementById('reportTargetItemId')?.value;
+  const reasonEl = document.querySelector('input[name="reportReason"]:checked');
+  const details = (document.getElementById('reportDetailsNote')?.value || '').trim();
+  const item = items.find(i => i.id === itemId);
+
+  if (!item || !reasonEl) {
+    showToast('Please select a report reason.', 'warning');
+    return;
+  }
+
+  const newReport = {
+    id: `rep-${Date.now()}`,
+    itemId: item.id,
+    itemTitle: item.title,
+    itemImage: item.image,
+    itemPriceLabel: item.priceLabel || `৳${item.price || 0}`,
+    sellerName: item.seller?.name || 'Verified Student',
+    sellerId: item.seller?.studentId || '202110045',
+    reason: reasonEl.value,
+    details,
+    reporterName: currentUser.name || 'NUB Student',
+    reporterId: currentUser.studentId || 'NUB',
+    reporterEmail: currentUser.email || '',
+    status: 'Pending',
+    createdAt: new Date().toISOString()
+  };
+
+  itemReports.unshift(newReport);
+  saveReportsToStorage();
+  updateAdminReportBadges();
+
+  const adminModal = document.getElementById('adminPanelModal');
+  if (adminModal && !adminModal.classList.contains('hidden')) {
+    renderAdminDashboard();
+  }
+
+  closeReportModal();
+  showToast({
+    title: 'Report Submitted',
+    message: `"${item.title}" flagged (${newReport.reason}) for CampusKart Admin review.`,
+    type: 'success',
+    icon: 'fa-regular fa-flag'
+  });
+}
+
+function openAdminPanel() {
+  if (!isAdminUser(currentUser)) {
+    pendingAuthAction = openAdminPanel;
+    openAuthModal('login', 'Sign in with admin@nub.ac.bd or click Demo Admin Login below to access the Moderation Panel.');
+    return;
+  }
+
+  const modal = document.getElementById('adminPanelModal');
+  if (!modal) return;
+
+  switchAdminTab(currentAdminTab || 'reports');
+  renderAdminDashboard();
+
+  modal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeAdminPanel() {
+  const modal = document.getElementById('adminPanelModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+}
+
+function switchAdminTab(tabName) {
+  currentAdminTab = tabName === 'manage' ? 'manage' : 'reports';
+  const btnReports = document.getElementById('adminTabReportsBtn');
+  const btnManage = document.getElementById('adminTabManageBtn');
+  const panelReports = document.getElementById('adminReportsPanel');
+  const panelManage = document.getElementById('adminManagePanel');
+
+  [btnReports, btnManage].forEach(b => {
+    b?.classList.remove('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
+    b?.classList.add('border-transparent', 'text-gray-600');
+  });
+  [panelReports, panelManage].forEach(p => p?.classList.add('hidden'));
+
+  if (currentAdminTab === 'manage') {
+    btnManage?.classList.add('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
+    btnManage?.classList.remove('border-transparent', 'text-gray-600');
+    panelManage?.classList.remove('hidden');
+    renderAdminManageTab();
+  } else {
+    btnReports?.classList.add('active', 'border-indigo-600', 'text-indigo-600', 'bg-indigo-50/60');
+    btnReports?.classList.remove('border-transparent', 'text-gray-600');
+    panelReports?.classList.remove('hidden');
+    renderAdminReportsTab();
+  }
+}
+
+function switchAdminManageSubTab(subTab) {
+  currentAdminManageSubTab = subTab === 'users' ? 'users' : 'listings';
+  const btnListings = document.getElementById('adminSubTabListingsBtn');
+  const btnUsers = document.getElementById('adminSubTabUsersBtn');
+  const listContainer = document.getElementById('adminAllListingsContainer');
+  const usersContainer = document.getElementById('adminAllUsersContainer');
+
+  if (currentAdminManageSubTab === 'users') {
+    btnUsers?.classList.add('bg-indigo-600', 'text-white');
+    btnUsers?.classList.remove('text-slate-700');
+    btnListings?.classList.remove('bg-indigo-600', 'text-white');
+    btnListings?.classList.add('text-slate-700');
+    listContainer?.classList.add('hidden');
+    usersContainer?.classList.remove('hidden');
+  } else {
+    btnListings?.classList.add('bg-indigo-600', 'text-white');
+    btnListings?.classList.remove('text-slate-700');
+    btnUsers?.classList.remove('bg-indigo-600', 'text-white');
+    btnUsers?.classList.add('text-slate-700');
+    usersContainer?.classList.add('hidden');
+    listContainer?.classList.remove('hidden');
+  }
+
+  renderAdminManageTab();
+}
+
+function renderAdminDashboard() {
+  const verifiedUsersCount = registeredUsers.filter(u => u.verified !== false && !u.suspended).length;
+  const activeListingsCount = items.filter(it => !isItemCompletedStatus(it.status)).length;
+  const pendingReportsCount = itemReports.length;
+  const completedExchangesCount = items.filter(it =>
+    isItemCompletedStatus(it.status) || it.borrowDetails?.returnStatus === 'Returned'
+  ).length;
+
+  const statUsers = document.getElementById('adminStatVerifiedUsers');
+  const statActive = document.getElementById('adminStatActiveListings');
+  const statReports = document.getElementById('adminStatPendingReports');
+  const statCompleted = document.getElementById('adminStatCompletedExchanges');
+
+  if (statUsers) statUsers.textContent = verifiedUsersCount;
+  if (statActive) statActive.textContent = activeListingsCount;
+  if (statReports) statReports.textContent = pendingReportsCount;
+  if (statCompleted) statCompleted.textContent = completedExchangesCount;
+
+  updateAdminReportBadges();
+
+  if (currentAdminTab === 'manage') {
+    renderAdminManageTab();
+  } else {
+    renderAdminReportsTab();
+  }
+}
+
+function renderAdminReportsTab() {
+  const container = document.getElementById('adminReportsContainer');
+  if (!container) return;
+
+  if (!itemReports || itemReports.length === 0) {
+    container.innerHTML = `
+      <div class="py-12 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 p-6">
+        <div class="w-12 h-12 mx-auto mb-2.5 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shadow-sm">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <h4 class="text-sm font-bold text-slate-800">All Clear — Zero Pending Reports</h4>
+        <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1">No flagged listings await moderation right now. Students can report suspicious posts from any item card or modal.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = itemReports.map(rep => {
+    const liveItem = items.find(i => i.id === rep.itemId);
+    const title = liveItem ? liveItem.title : rep.itemTitle;
+    const img = liveItem ? liveItem.image : rep.itemImage;
+    const priceLabel = liveItem ? liveItem.priceLabel : rep.itemPriceLabel;
+    const sellerName = liveItem?.seller?.name || rep.sellerName;
+    const safeRepId = String(rep.id).replace(/'/g, "\\'");
+    const safeItemId = String(rep.itemId).replace(/'/g, "\\'");
+
+    return `
+      <div class="admin-row-card p-4 bg-white rounded-2xl border border-rose-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5 min-w-0">
+          <img src="${img}" alt="${escapeHtml(title)}" class="w-16 h-16 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80'" />
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                <i class="fa-solid fa-flag mr-1 text-[9px]"></i>${escapeHtml(rep.reason)}
+              </span>
+              <span class="text-[10px] text-slate-400">${formatRelativeTimestamp(rep.createdAt)}</span>
+              ${!liveItem ? '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">Already Deleted</span>' : ''}
+            </div>
+            <h4 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(title)}</h4>
+            <p class="text-xs text-slate-600">
+              <span class="font-bold text-indigo-600">${escapeHtml(priceLabel || '')}</span> &bull; Seller: <strong>${escapeHtml(sellerName)}</strong> &bull; Reported by <strong>${escapeHtml(rep.reporterName)}</strong>
+            </p>
+            ${rep.details ? `<p class="text-[11px] text-slate-500 italic line-clamp-2">"${escapeHtml(rep.details)}"</p>` : ''}
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto flex-wrap">
+          <button type="button"
+                  onclick="dismissReport('${safeRepId}')"
+                  class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-check text-[10px]"></i>
+            <span>Dismiss Report</span>
+          </button>
+          <button type="button"
+                  onclick="adminRemoveReportedListing('${safeRepId}', '${safeItemId}')"
+                  class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-trash-can text-[10px]"></i>
+            <span>Remove Listing</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderAdminManageTab() {
+  const listingsCountEl = document.getElementById('adminAllListingsCount');
+  const usersCountEl = document.getElementById('adminAllUsersCount');
+  const listContainer = document.getElementById('adminAllListingsContainer');
+  const usersContainer = document.getElementById('adminAllUsersContainer');
+  const query = (document.getElementById('adminManageSearchInput')?.value || '').trim().toLowerCase();
+
+  if (listingsCountEl) listingsCountEl.textContent = items.length;
+  if (usersCountEl) usersCountEl.textContent = registeredUsers.length;
+
+  if (listContainer) {
+    const filteredItems = items.filter(it =>
+      !query ||
+      (it.title || '').toLowerCase().includes(query) ||
+      (it.seller?.name || '').toLowerCase().includes(query) ||
+      (it.courseCode || '').toLowerCase().includes(query)
+    );
+
+    if (filteredItems.length === 0) {
+      listContainer.innerHTML = `<div class="py-10 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No marketplace listings match your search.</div>`;
+    } else {
+      listContainer.innerHTML = filteredItems.map(it => {
+        const isSold = isItemCompletedStatus(it.status);
+        const safeId = String(it.id).replace(/'/g, "\\'");
+        return `
+          <div class="admin-row-card p-3.5 bg-white rounded-2xl border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <img src="${it.image}" alt="${escapeHtml(it.title)}" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80'" />
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="status-pill ${isSold ? 'status-sold' : 'status-available'}">${escapeHtml(it.status || 'Available')}</span>
+                  <span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${escapeHtml(it.courseCode || 'General')}</span>
+                </div>
+                <h4 class="text-xs sm:text-sm font-bold text-slate-900 truncate mt-0.5">${escapeHtml(it.title)}</h4>
+                <p class="text-[11px] text-slate-500 truncate"><strong class="text-indigo-600">${escapeHtml(it.priceLabel || '')}</strong> &bull; Seller: ${escapeHtml(it.seller?.name || 'Student')} (${escapeHtml(it.seller?.studentId || '')})</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+              <button type="button" onclick="closeAdminPanel(); openDetailsModal('${safeId}');" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                View
+              </button>
+              <button type="button" onclick="adminDeleteListing('${safeId}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold transition active:scale-95 cursor-pointer inline-flex items-center gap-1">
+                <i class="fa-solid fa-trash-can text-[10px]"></i>
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  if (usersContainer) {
+    const filteredUsers = registeredUsers.filter(u =>
+      !query ||
+      (u.name || '').toLowerCase().includes(query) ||
+      (u.email || '').toLowerCase().includes(query) ||
+      (u.studentId || '').toLowerCase().includes(query) ||
+      (u.department || '').toLowerCase().includes(query)
+    );
+
+    if (filteredUsers.length === 0) {
+      usersContainer.innerHTML = `<div class="py-10 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No registered @nub.ac.bd users match your search.</div>`;
+    } else {
+      usersContainer.innerHTML = filteredUsers.map(u => {
+        const isVerified = u.verified !== false;
+        const isSuspended = Boolean(u.suspended);
+        const userKey = String(u.studentId || u.email || u.id).replace(/'/g, "\\'");
+        const avatarSrc = safeAvatarUrl(u.avatar || u.avatar_url, u.name || 'Student');
+
+        return `
+          <div class="admin-row-card p-3.5 bg-white rounded-2xl border ${isSuspended ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200/90'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <img src="${avatarSrc}" alt="${escapeHtml(u.name)}" class="w-11 h-11 rounded-full object-cover ring-2 ${isSuspended ? 'ring-rose-300' : 'ring-indigo-100'} shrink-0" onerror="this.onerror=null; this.src=getStudentAvatarFallback('${escapeHtml(u.name || 'Student')}');" />
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h4 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(u.name)}</h4>
+                  ${isSuspended
+                    ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">Suspended</span>'
+                    : (isVerified
+                        ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">Verified NUB</span>'
+                        : '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">Pending Verification</span>')}
+                </div>
+                <p class="text-[11px] text-slate-500 truncate">${escapeHtml(u.email)} &bull; ID: <span class="font-mono font-semibold">${escapeHtml(u.studentId || 'N/A')}</span></p>
+                <p class="text-[10px] text-slate-400 truncate">${escapeHtml(u.department || 'Computer Science & Engineering (CSE)')}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto flex-wrap">
+              <button type="button"
+                      onclick="adminToggleUserVerify('${userKey}')"
+                      class="px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${isVerified ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100' : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'}">
+                ${isVerified ? 'Unverify' : 'Verify Student'}
+              </button>
+              <button type="button"
+                      onclick="adminToggleUserSuspend('${userKey}')"
+                      class="px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${isSuspended ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-600 hover:text-white'}">
+                ${isSuspended ? 'Unsuspend' : 'Suspend'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+}
+
+function dismissReport(reportId) {
+  const idx = itemReports.findIndex(r => String(r.id) === String(reportId));
+  if (idx === -1) return;
+  const rep = itemReports[idx];
+
+  itemReports.splice(idx, 1);
+  saveReportsToStorage();
+  renderAdminDashboard();
+
+  showToast({
+    title: 'Report Dismissed',
+    message: `Flag on "${rep.itemTitle}" was dismissed. Listing remains active.`,
+    type: 'info',
+    icon: 'fa-solid fa-check'
+  });
+}
+
+function adminRemoveReportedListing(reportId, itemId) {
+  const itemIdx = items.findIndex(i => String(i.id) === String(itemId));
+  const rep = itemReports.find(r => String(r.id) === String(reportId));
+  const removedTitle = (itemIdx !== -1 ? items[itemIdx].title : rep?.itemTitle) || 'Listing';
+
+  if (itemIdx !== -1) {
+    items.splice(itemIdx, 1);
+    wishlist.delete(itemId);
+    saveItemsToStorage();
+    saveWishlistToStorage();
+  }
+
+  itemReports = itemReports.filter(r => String(r.id) !== String(reportId) && String(r.itemId) !== String(itemId));
+  saveReportsToStorage();
+
+  renderItems();
+  renderSellersSection();
+  updateWishlistCount();
+  updateNotificationBadges();
+  renderAdminDashboard();
+
+  showToast({
+    title: 'Listing Removed',
+    message: `"${removedTitle}" was removed from CampusKart and report resolved.`,
+    type: 'success',
+    icon: 'fa-solid fa-trash-can'
+  });
+}
+
+function adminDeleteListing(itemId) {
+  const idx = items.findIndex(i => String(i.id) === String(itemId));
+  if (idx === -1) return;
+  const targetTitle = items[idx].title;
+
+  items.splice(idx, 1);
+  wishlist.delete(itemId);
+  itemReports = itemReports.filter(r => String(r.itemId) !== String(itemId));
+
+  saveItemsToStorage();
+  saveWishlistToStorage();
+  saveReportsToStorage();
+
+  renderItems();
+  renderSellersSection();
+  updateWishlistCount();
+  updateNotificationBadges();
+  renderAdminDashboard();
+
+  showToast({
+    title: 'Policy Violation Removal',
+    message: `"${targetTitle}" has been deleted by Admin Moderation.`,
+    type: 'info',
+    icon: 'fa-solid fa-shield-halved'
+  });
+}
+
+function adminToggleUserVerify(userKey) {
+  const target = registeredUsers.find(u =>
+    String(u.studentId) === String(userKey) ||
+    String(u.email).toLowerCase() === String(userKey).toLowerCase() ||
+    String(u.id) === String(userKey)
+  );
+  if (!target) return;
+
+  target.verified = !(target.verified !== false);
+  saveUsersToStorage();
+
+  if (currentUser && String(currentUser.studentId) === String(target.studentId)) {
+    currentUser.verified = target.verified;
+    saveSessionToStorage(currentUser);
+  }
+
+  renderAdminDashboard();
+  showToast({
+    title: target.verified ? 'Student Verified' : 'Verification Revoked',
+    message: `${target.name} (${target.email}) is now ${target.verified ? 'Verified' : 'Unverified'}.`,
+    type: target.verified ? 'success' : 'warning',
+    icon: 'fa-solid fa-user-check'
+  });
+}
+
+function adminToggleUserSuspend(userKey) {
+  const target = registeredUsers.find(u =>
+    String(u.studentId) === String(userKey) ||
+    String(u.email).toLowerCase() === String(userKey).toLowerCase() ||
+    String(u.id) === String(userKey)
+  );
+  if (!target) return;
+
+  target.suspended = !Boolean(target.suspended);
+  saveUsersToStorage();
+
+  renderAdminDashboard();
+  showToast({
+    title: target.suspended ? 'User Suspended' : 'User Reinstated',
+    message: `${target.name} (${target.email}) has been ${target.suspended ? 'suspended' : 'reinstated'}.`,
+    type: target.suspended ? 'warning' : 'success',
+    icon: target.suspended ? 'fa-solid fa-user-slash' : 'fa-solid fa-user-check'
+  });
+}
+
+/**
+ * =========================================================================
  * MODERN TOAST NOTIFICATION SYSTEM
  * =========================================================================
  * Renders floating, animated, glassmorphic toast notifications with action badges,
@@ -9083,6 +9732,20 @@ if (typeof window !== 'undefined') {
   window.closeApprovalModal = closeApprovalModal;
   window.closeReviewModal = closeReviewModal;
   window.closeEditListingModal = closeEditListingModal;
+  window.handleDemoAdminLogin = handleDemoAdminLogin;
+  window.openReportModal = openReportModal;
+  window.closeReportModal = closeReportModal;
+  window.handleReportSubmit = handleReportSubmit;
+  window.openAdminPanel = openAdminPanel;
+  window.closeAdminPanel = closeAdminPanel;
+  window.switchAdminTab = switchAdminTab;
+  window.switchAdminManageSubTab = switchAdminManageSubTab;
+  window.dismissReport = dismissReport;
+  window.adminRemoveReportedListing = adminRemoveReportedListing;
+  window.adminDeleteListing = adminDeleteListing;
+  window.adminToggleUserVerify = adminToggleUserVerify;
+  window.adminToggleUserSuspend = adminToggleUserSuspend;
+  window.isAdminUser = isAdminUser;
   window.filterByCourseTag = filterByCourseTag;
   window.resetFilters = resetFilters;
   window.clearSearch = clearSearch;
