@@ -143,7 +143,7 @@ const INITIAL_REPORTS = [
     id: 'rep-seed-101',
     itemId: 'item-5',
     itemTitle: 'Drafting T-Scale & Engineering Drawing Instrument Set',
-    itemImage: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
+    itemImage: 'assets/prod-drafting-set.jpg',
     itemPriceLabel: '৳300',
     sellerName: 'Rifat Hasan',
     sellerId: '202110045',
@@ -255,14 +255,79 @@ let activeFilters = {
   viewMode: 'grid'
 };
 
+const LEGACY_SEED_UNSPLASH_URLS = [
+  'images.unsplash.com/photo-1587145820266-a5951ee6f620',
+  'images.unsplash.com/photo-1611117775350-ac3950990985',
+  'images.unsplash.com/photo-1506880018603-83d5b814b5a6',
+  'images.unsplash.com/photo-1594980596870-8aa52a78d8cd',
+  'images.unsplash.com/photo-1517077304055-6e89abbf09b0',
+  'images.unsplash.com/photo-1513542789411-b6a5d4f31634',
+  'images.unsplash.com/photo-1581092160607-ee22621dd758',
+  'images.unsplash.com/photo-1581092335397-9583fe92d232',
+  'images.unsplash.com/photo-1456513080510-7bf3a84b82f8',
+  'images.unsplash.com/photo-1497633762265-9d179a990aa6',
+  'images.unsplash.com/photo-1544716278-ca5e3f4abd8c',
+  'images.unsplash.com/photo-1518770660439-4636190af475',
+  'images.unsplash.com/photo-1517842645767-c639042777db',
+  'images.unsplash.com/photo-1532012164546-f432f2e3777a',
+  'images.unsplash.com/photo-1512820790803-83ca734da794',
+  'images.unsplash.com/photo-1534353436294-0dbd4bdac845',
+  'images.unsplash.com/photo-1527864550417-7fd91fc51a46',
+  'images.unsplash.com/photo-1517701550927-30cf4ba1dba5'
+];
+
+function getDistinctItemImageFallback(title = '', category = '') {
+  const t = String(title || '').toLowerCase();
+  const c = String(category || '').toLowerCase();
+  if (t.includes('fx-991ex') || t.includes('classwiz')) return 'assets/hero-calculator.png';
+  if (t.includes('casio') || t.includes('calculator')) return 'assets/prod-casio-calc.jpg';
+  if (t.includes('breadboard') || t.includes('logic design') || t.includes('7408')) return 'assets/hero-breadboard.png';
+  if (t.includes('arduino') || t.includes('vlsi') || t.includes('cmos')) return 'assets/hero-arduino-kit.png';
+  if (t.includes('circuit analysis') || t.includes('boylestad') || t.includes('multimeter')) return 'assets/prod-circuits-book.jpg';
+  if (t.includes('exam bank') || t.includes('formula sheet')) return 'assets/prod-exam-bank-notes.jpg';
+  if (t.includes('microprocessor') || t.includes('8086') || t.includes('lab manual')) return 'assets/prod-microprocessor-manual.jpg';
+  if (t.includes('operating systems') || t.includes('lecture notes')) return 'assets/hero-notebook-spiral.png';
+  if (t.includes('discrete mathematics') || t.includes('rosen')) return 'assets/hero-books-stack.png';
+  if (t.includes('database') || t.includes('silberschatz')) return 'assets/prod-database-book.jpg';
+  if (t.includes('data structures') || t.includes('algorithm') || t.includes('c++') || t.includes('structured programming')) return 'assets/prod-dsa-book.jpg';
+  if (t.includes('artificial intelligence') || t.includes('russell') || t.includes('marketing')) return 'assets/prod-ai-book.jpg';
+  if (t.includes('networking') || t.includes('forouzan')) return 'assets/prod-networking-book.jpg';
+  if (t.includes('graphics') || t.includes('opengl')) return 'assets/prod-graphics-book.jpg';
+  if (t.includes('drafting') || t.includes('t-scale')) return 'assets/prod-drafting-set.jpg';
+  if (t.includes('lamp')) return 'assets/prod-desk-lamp.jpg';
+  if (t.includes('laptop stand') || t.includes('sleeve')) return 'assets/prod-laptop-stand.jpg';
+  if (t.includes('kettle')) return 'assets/prod-electric-kettle.jpg';
+  if (t.includes('caliper') || t.includes('micrometer')) return 'assets/prod-vernier-caliper.jpg';
+  if (c.includes('electronics') || c.includes('lab') || c.includes('tech')) return 'assets/hero-arduino-kit.png';
+  if (c.includes('appliances')) return 'assets/prod-desk-lamp.jpg';
+  if (c.includes('accessories')) return 'assets/prod-laptop-stand.jpg';
+  if (c.includes('stationery') || c.includes('notes')) return 'assets/hero-notebook-spiral.png';
+  return 'assets/prod-ai-book.jpg';
+}
+
+function sanitizeSeedItemImage(rawUrl, title = '', category = '') {
+  const url = String(rawUrl || '').trim();
+  const isLegacyOrSeed = !url ||
+    LEGACY_SEED_UNSPLASH_URLS.some(prefix => url.includes(prefix)) ||
+    url.startsWith('assets/seed-');
+  if (!isLegacyOrSeed) return url;
+  return getDistinctItemImageFallback(title, category);
+}
+
+function handleItemImageError(imgEl, category = '', title = '') {
+  if (!imgEl) return;
+  imgEl.onerror = null;
+  imgEl.src = getDistinctItemImageFallback(title || imgEl.alt || '', category);
+}
+
 // Preset images for easy item posting
 const PRESET_IMAGES = [
-  { label: 'CSE Textbook', url: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80', type: 'Textbook' },
-  { label: 'Casio Calculator', url: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80', type: 'Electronics' },
-  { label: 'OS Lecture Notes', url: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80', type: 'Stationery & Supplies' },
-  { label: 'VLSI & Lab Kit', url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80', type: 'Electronics' },
-  { label: 'Laptop Stand', url: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=800&q=80', type: 'Accessories' },
-  { label: 'Desk Lamp', url: 'https://images.unsplash.com/photo-1534353436294-0dbd4bdac845?auto=format&fit=crop&w=800&q=80', type: 'Appliances' }
+  { label: 'CSE Textbook', url: 'assets/prod-ai-book.jpg', type: 'Textbook' },
+  { label: 'Casio Calculator', url: 'assets/prod-casio-calc.jpg', type: 'Electronics' },
+  { label: 'OS Lecture Notes', url: 'assets/prod-microprocessor-manual.jpg', type: 'Stationery & Supplies' },
+  { label: 'VLSI & Lab Kit', url: 'assets/hero-arduino-kit.png', type: 'Electronics' },
+  { label: 'Laptop Stand', url: 'assets/prod-laptop-stand.jpg', type: 'Accessories' },
+  { label: 'Desk Lamp', url: 'assets/prod-desk-lamp.jpg', type: 'Appliances' }
 ];
 
 // Sample Items Dataset for quick form fill
@@ -280,7 +345,7 @@ const CSE_DEMO_ITEMS = [
     exchangeFor: null,
     location: 'NUB Central Library 2nd Fl (Ashkona)',
     description: 'Original Casio fx-991MS scientific calculator in pristine condition. Features 401 functions including matrix calculation, complex numbers, standard deviation, and differential integration.',
-    image: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80',
+    image: 'assets/prod-casio-calc.jpg',
     previewType: 'Scientific Calculator',
     badge: 'Casio fx-991MS'
   },
@@ -297,7 +362,7 @@ const CSE_DEMO_ITEMS = [
     exchangeFor: null,
     location: 'NUB Hardware Lab 304, CSE Building',
     description: 'Complete electronics kit for Digital Logic Design (CSE 123). Standard 830-point solderless breadboard with logic gates and jumper wires.',
-    image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80',
+    image: 'assets/hero-breadboard.png',
     previewType: 'DLD Hardware Kit',
     badge: 'CSE 123 DLD Kit'
   },
@@ -314,7 +379,7 @@ const CSE_DEMO_ITEMS = [
     borrowTerms: null,
     location: 'Ashkona Campus Study Zone',
     description: 'Comprehensive spiral-bound handwritten lecture notes for CSE 3373 Operating Systems with past solved midterms.',
-    image: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80',
+    image: 'assets/hero-notebook-spiral.png',
     previewType: 'OS Lecture Notes',
     badge: 'CSE 3373 OS Notes'
   },
@@ -331,7 +396,7 @@ const CSE_DEMO_ITEMS = [
     borrowTerms: null,
     location: 'NUB Ashkona Cafeteria',
     description: 'Handwritten and typed lecture notes for CSE 221 (Microprocessors & Assembly Language) with 8086 pin diagrams.',
-    image: 'https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=800&q=80',
+    image: 'assets/prod-microprocessor-manual.jpg',
     previewType: 'Assembly Manual',
     badge: 'CSE 221 Microprocessor'
   },
@@ -348,7 +413,7 @@ const CSE_DEMO_ITEMS = [
     exchangeFor: null,
     location: 'NUB Ashkona Student Lounge',
     description: 'Core textbook for CSE 103 (Discrete Mathematics). International edition covering logic, graph theory, and Boolean algebra.',
-    image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80',
+    image: 'assets/hero-books-stack.png',
     previewType: 'Textbook',
     badge: 'CSE 103 Discrete Math'
   }
@@ -3390,7 +3455,7 @@ function renderDashboardListingsPanel() {
           <!-- Item Thumbnail & Info -->
           <div class="flex items-start space-x-3.5 min-w-0">
             <div class="relative shrink-0">
-              <img src="${it.image}" alt="${it.title}" class="w-16 h-16 rounded-xl object-cover ring-1 ring-slate-200 ${isSold ? 'grayscale-[50%]' : ''}" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80'" />
+              <img src="${it.image}" alt="${it.title}" class="w-16 h-16 rounded-xl object-cover ring-1 ring-slate-200 ${isSold ? 'grayscale-[50%]' : ''}" onerror="handleItemImageError(this, '${it.category || ''}')" />
               ${isSold ? `<span class="absolute inset-0 bg-slate-900/35 rounded-xl flex items-center justify-center text-white text-[9px] font-black uppercase tracking-wider">${completedLabel}</span>` : ''}
             </div>
 
@@ -3578,7 +3643,7 @@ function openEditItemModal(itemId) {
   const imgInput = document.getElementById('editImageUrlInput');
   const imgPreview = document.getElementById('editImagePreview');
   if (imgInput) imgInput.value = item.image || '';
-  if (imgPreview) imgPreview.src = item.image || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80';
+  if (imgPreview) imgPreview.src = item.image || getDistinctItemImageFallback(item.title, item.category);
 
   updateEditModalFieldVisibility();
 
@@ -3855,7 +3920,7 @@ function renderDashboardBorrowedPanel() {
           
           <!-- Item Thumbnail & Info -->
           <div class="flex items-start space-x-3.5 min-w-0">
-            <img src="${it.image}" alt="${it.title}" class="w-16 h-16 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80'" />
+            <img src="${it.image}" alt="${it.title}" class="w-16 h-16 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="handleItemImageError(this, '${it.category || ''}')" />
             <div class="min-w-0 space-y-1">
               <div class="flex items-center gap-1.5 flex-wrap">
                 ${statusPill}
@@ -4181,7 +4246,7 @@ function bindStateMachineEvents() {
   document.getElementById('editTransactionSelect')?.addEventListener('change', updateEditModalFieldVisibility);
   document.getElementById('editImageUrlInput')?.addEventListener('input', (e) => {
     const preview = document.getElementById('editImagePreview');
-    if (preview) preview.src = e.target.value.trim() || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80';
+    if (preview) preview.src = e.target.value.trim() || PRESET_IMAGES[0].url;
   });
 
   // Request & Approval Modals
@@ -4378,18 +4443,20 @@ function loadData() {
           if (initItem.image_url) {
             match.image_url = initItem.image_url;
           }
-          if (initItem.image && !match.image) {
-            match.image = initItem.image;
+          if (initItem.image) {
+            match.image = sanitizeSeedItemImage(match.image, match.title, match.category);
           }
         }
       });
     }
 
-    // Normalize any legacy cached items to lowercase assets/
+    // Normalize any legacy cached items to lowercase assets/ and clean repeated Unsplash URLs
     items.forEach(it => {
       if (it.seller && it.seller.avatar && it.seller.avatar.startsWith('Assets/')) {
         it.seller.avatar = 'assets/' + it.seller.avatar.slice(7);
       }
+      it.image = sanitizeSeedItemImage(it.image, it.title, it.category);
+      it.image_url = sanitizeSeedItemImage(it.image_url || it.image, it.title, it.category);
     });
 
     // If any core demo items are missing from previous test data, seamlessly restore them
@@ -4566,8 +4633,8 @@ async function syncCloudMarketplaceData() {
               priceLabel: dbRow.price_label || (Number(dbRow.price) > 0 ? `৳${dbRow.price}` : 'FREE'),
               exchangeFor: dbRow.exchange_for || null,
               borrowTerms: dbRow.borrow_terms || null,
-              image: dbRow.image_url || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80',
-              image_url: dbRow.image_url || '',
+              image: sanitizeSeedItemImage(dbRow.image_url, dbRow.title, dbRow.category),
+              image_url: sanitizeSeedItemImage(dbRow.image_url, dbRow.title, dbRow.category),
               description: dbRow.description || '',
               location: dbRow.location || 'NUB Central Library (Ashkona)',
               seller: {
@@ -6178,7 +6245,7 @@ function generateCardHtml(item) {
              alt="${item.title}"
              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
              loading="lazy"
-             onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80'" />
+             onerror="handleItemImageError(this, '${item.category || ''}')" />
         ${isCompleted ? `<div class="pointer-events-none absolute inset-0 bg-slate-900/35 flex items-center justify-center"><span class="px-3.5 py-1 rounded-full bg-slate-900/90 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-md border border-white/20">${item.status === 'Completed' ? 'Completed' : 'Sold'}</span></div>` : ''}
 
         <!-- Top Controls: 3-Dot Quick Menu + Outlined Heart Toggle -->
@@ -6659,7 +6726,7 @@ function openDetailsModal(itemId) {
           <img src="${item.image}" 
                alt="${item.title}" 
                class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
-               onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80'" />
+               onerror="handleItemImageError(this, '${item.category || ''}')" />
           
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-black/25 pointer-events-none"></div>
 
@@ -8464,7 +8531,7 @@ function getGroupedConversationsForCurrentUser() {
     if (!map.has(convId)) {
       const localItem = items.find(it => String(it.id) === String(m.item_id));
       const remoteItem = realtimeInboxItemsMap[String(m.item_id)];
-      const thumb = localItem?.image || remoteItem?.image_url || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80';
+      const thumb = localItem?.image || sanitizeSeedItemImage(remoteItem?.image_url, m.item_title || remoteItem?.title || '', remoteItem?.category || '');
       const title = localItem?.title || remoteItem?.title || m.item_title || 'Marketplace Discussion';
       const priceLabel = localItem?.priceLabel || remoteItem?.price_label || (remoteItem?.price ? `৳${remoteItem.price}` : '');
       const preview = m.offer_amount ? `🏷️ Price Offer: ৳${Number(m.offer_amount).toLocaleString()} (${m.offer_status || 'Pending'})` : (m.message_text || m.content || '');
@@ -8588,7 +8655,7 @@ function renderInboxConversations() {
           <img src="${t.itemThumbnail}"
                alt="${escapeHtml(t.itemTitle)}"
                class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200"
-               onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80'" />
+               onerror="handleItemImageError(this, '', '${escapeHtml(t.itemTitle).replace(/'/g, '')}')" />
           ${hasUnread ? '<span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-white"></span>' : ''}
         </div>
         <div class="min-w-0 flex-1">
@@ -8743,7 +8810,7 @@ function openReportModal(itemId) {
 
   if (preview) {
     preview.innerHTML = `
-      <img src="${item.image}" alt="${escapeHtml(item.title)}" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80'" />
+      <img src="${item.image}" alt="${escapeHtml(item.title)}" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="handleItemImageError(this, '${item.category || ''}')" />
       <div class="min-w-0 flex-1">
         <h4 class="font-bold text-slate-900 truncate">${escapeHtml(item.title)}</h4>
         <p class="text-[11px] text-slate-500 truncate">Seller: ${escapeHtml(item.seller?.name || 'Student')} &bull; ${escapeHtml(item.priceLabel || '৳0')}</p>
@@ -8950,7 +9017,7 @@ function renderAdminReportsTab() {
     return `
       <div class="admin-row-card p-4 bg-white rounded-2xl border border-rose-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-start gap-3.5 min-w-0">
-          <img src="${img}" alt="${escapeHtml(title)}" class="w-16 h-16 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80'" />
+          <img src="${img}" alt="${escapeHtml(title)}" class="w-16 h-16 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="handleItemImageError(this, '')" />
           <div class="min-w-0 space-y-1">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
@@ -9013,7 +9080,7 @@ function renderAdminManageTab() {
         return `
           <div class="admin-row-card p-3.5 bg-white rounded-2xl border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <img src="${it.image}" alt="${escapeHtml(it.title)}" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=200&q=80'" />
+              <img src="${it.image}" alt="${escapeHtml(it.title)}" class="w-12 h-12 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" onerror="handleItemImageError(this, '${it.category || ''}')" />
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="status-pill ${isSold ? 'status-sold' : 'status-available'}">${escapeHtml(it.status || 'Available')}</span>
