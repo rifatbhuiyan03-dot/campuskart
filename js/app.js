@@ -87,7 +87,6 @@ function initSupabase() {
     if (typeof window !== 'undefined' && window.supabaseClient) {
       supabaseClientInstance = window.supabaseClient;
       isSupabaseActive = true;
-      console.log('✅ Supabase PostgreSQL connected via window.supabaseClient.');
       return supabaseClientInstance;
     }
 
@@ -104,12 +103,10 @@ function initSupabase() {
         window.supabaseClient = supabaseClientInstance;
       }
       isSupabaseActive = true;
-      console.log('✅ Supabase PostgreSQL connected via central app.js configuration.');
       return supabaseClientInstance;
     } else {
       supabaseClientInstance = null;
       isSupabaseActive = false;
-      console.log('⚡ Supabase library not loaded. Operating with localStorage persistence.');
     }
   } catch (err) {
     console.warn('⚠️ Supabase client initialization warning (falling back to localStorage):', err);
@@ -2689,126 +2686,7 @@ function saveChatMessages(targetId, messages, mode = 'item') {
 }
 
 function openChatModal(itemId) {
-  let item = items.find(i => i.id === itemId);
-  if (!item && items.length > 0) item = items[0];
-  if (!item) return;
-
-  if (!currentUser) {
-    pendingAuthAction = () => openChatModal(itemId);
-    closeDetailsModal();
-    openAuthModal('login', `Please sign in with your @nub.ac.bd account to chat with ${item.seller.name}.`);
-    return;
-  }
-
-  if (item.seller.studentId === currentUser.studentId) {
-    showToast({
-      title: 'Action Not Allowed',
-      message: 'You cannot message yourself about your own listing!',
-      type: 'warning'
-    });
-    return;
-  }
-
-  currentChatTargetMode = 'item';
-  currentChatActiveItemId = item.id;
-  currentChatActiveRequestId = null;
-  closeDetailsModal();
-
-  const modal = document.getElementById('peerChatModal');
-  if (!modal) return;
-
-  // 1. Populate Seller Profile Header
-  const sellerAvatar = document.getElementById('chatSellerAvatar');
-  const sellerName = document.getElementById('chatSellerName');
-  const sellerStatus = document.getElementById('chatSellerStatus');
-  if (sellerAvatar) {
-    sellerAvatar.src = safeAvatarUrl(item.seller.avatar, item.seller.name);
-    sellerAvatar.alt = item.seller.name;
-    sellerAvatar.onerror = function() {
-      this.onerror = null;
-      this.src = getStudentAvatarFallback(item.seller.name);
-    };
-  }
-  if (sellerName) sellerName.textContent = item.seller.name;
-  if (sellerStatus) sellerStatus.textContent = 'Verified NUB Student';
-
-  // 2. Populate Item Context Strip
-  const itemThumb = document.getElementById('chatItemThumb');
-  const itemTitle = document.getElementById('peerChatItemTitle') || document.getElementById('chatItemTitle');
-  const itemPrice = document.getElementById('chatItemPrice');
-  const itemCourse = document.getElementById('chatItemCourse');
-  const backToDetailsBtn = document.getElementById('chatBackToDetailsBtn');
-
-  if (itemThumb) {
-    itemThumb.classList.remove('hidden');
-    itemThumb.src = item.image;
-    itemThumb.alt = item.title;
-    itemThumb.onerror = function() {
-      this.onerror = null;
-      this.src = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80';
-    };
-  }
-  if (itemTitle) itemTitle.textContent = item.title;
-  if (itemPrice) itemPrice.textContent = item.priceLabel || `৳${item.price || 0}`;
-  if (itemCourse) itemCourse.textContent = item.courseCode || 'General';
-  if (backToDetailsBtn) {
-    backToDetailsBtn.classList.remove('hidden');
-    backToDetailsBtn.textContent = 'Details';
-    backToDetailsBtn.onclick = () => {
-      closeChatModal();
-      openDetailsModal(item.id);
-    };
-  }
-
-  // 3. Configure 3 Preset Quick-Offer Discount Buttons
-  const askingPrice = typeof item.price === 'number' && item.price > 0 ? item.price : 500;
-  const discountPrice = Math.max(10, Math.round(askingPrice * 0.9));
-  const quickOffer10Btn = document.getElementById('quickOffer10Btn');
-  const quickOffer10Label = document.getElementById('quickOffer10Label');
-  const quickOfferExchangeBtn = document.getElementById('quickOfferExchangeBtn');
-  const quickOfferAvailBtn = document.getElementById('quickOfferAvailBtn');
-
-  const sellerFirstName = (item.seller.name || 'Seller').split(' ')[0];
-
-  if (quickOffer10Label) {
-    quickOffer10Label.textContent = `Offer 10% Less (৳${discountPrice})`;
-  }
-  if (quickOffer10Btn) {
-    quickOffer10Btn.onclick = () => {
-      sendChatMessage(`Hi ${sellerFirstName}, would you accept ৳${discountPrice} (10% less)? I can meet you at the campus library today!`);
-    };
-  }
-  if (quickOfferExchangeBtn) {
-    quickOfferExchangeBtn.textContent = 'Propose Exchange';
-    quickOfferExchangeBtn.onclick = () => {
-      sendChatMessage(`Hi! Would you be open to an exchange for other course materials, notes, or lab gear?`);
-    };
-  }
-  if (quickOfferAvailBtn) {
-    quickOfferAvailBtn.textContent = 'Is this available?';
-    quickOfferAvailBtn.onclick = () => {
-      sendChatMessage(`Hi ${sellerFirstName}, is this item still available for pickup at NUB?`);
-    };
-  }
-
-  // 4. Render Message Stream (Initial greeting if empty)
-  renderChatMessages(item);
-
-  // 5. Reset typing indicator and input
-  const typingIndicator = document.getElementById('chatTypingIndicator');
-  if (typingIndicator) typingIndicator.classList.add('hidden');
-  const input = document.getElementById('peerChatInput');
-  if (input) {
-    input.value = '';
-    input.placeholder = 'Write a message...';
-  }
-
-  modal.classList.remove('hidden');
-  document.body.classList.add('overflow-hidden');
-
-  setTimeout(() => {
-    input?.focus();
-  }, 100);
+  return openChatDrawer(itemId);
 }
 
 function respondToWantedRequest(requestId) {
@@ -2839,280 +2717,12 @@ function respondToWantedRequest(requestId) {
   });
 }
 
-function renderChatMessagesForWanted(req) {
-  const container = document.getElementById('chatMessagesStream');
-  if (!container || !req) return;
-
-  let messages = loadChatMessages(req.id, 'wanted');
-  if (!messages || messages.length === 0) {
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    messages = [
-      {
-        sender: 'system',
-        text: `Wanted Request (${req.urgency || 'Standard'}): "${req.title}". Meet safely at NUB Ashkona campus zones.`,
-        time: nowTime
-      },
-      {
-        sender: 'seller',
-        senderName: req.student_name,
-        senderAvatar: getStudentAvatarFallback(req.student_name || 'Student'),
-        text: req.contact_note
-          ? `Looking for ${req.title}. Note: ${req.contact_note}`
-          : `Hi! I'm looking for "${req.title}"${req.budget_range ? ` (Budget: ${req.budget_range})` : ''}. Let me know if you have one!`,
-        time: nowTime
-      }
-    ];
-    saveChatMessages(req.id, messages, 'wanted');
-  }
-
-  container.innerHTML = messages.map(msg => {
-    if (msg.sender === 'system') {
-      return `
-        <div class="text-center my-2">
-          <span class="inline-block px-3 py-1 bg-slate-200/80 text-slate-600 rounded-full text-[10px] font-medium max-w-sm">
-            <i class="fa-solid fa-bullhorn text-violet-500 mr-1"></i>${escapeHtml(msg.text)}
-          </span>
-        </div>
-      `;
-    }
-    if (msg.sender === 'me') {
-      return `
-        <div class="flex flex-col items-end space-y-1">
-          <div class="chat-bubble-me max-w-[80%] px-3.5 py-2.5 text-xs text-white">
-            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
-          </div>
-          <div class="flex items-center gap-1 text-[10px] text-slate-400 pr-1">
-            <span>${msg.time || 'Just now'}</span>
-            <i class="fa-solid fa-check-double text-emerald-500 text-[9px]" title="Delivered"></i>
-          </div>
-        </div>
-      `;
-    }
-    const avatarSrc = getStudentAvatarFallback(msg.senderName || req.student_name || 'Student');
-    return `
-      <div class="flex items-start space-x-2 max-w-[85%]">
-        <div class="w-7 h-7 rounded-full shrink-0 overflow-hidden ring-1 ring-slate-200 mt-0.5">
-          <img src="${avatarSrc}" alt="${escapeHtml(msg.senderName || req.student_name)}" class="w-full h-full object-cover rounded-full" />
-        </div>
-        <div class="flex flex-col space-y-1">
-          <div class="chat-bubble-seller px-3.5 py-2.5 text-xs text-slate-800">
-            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
-          </div>
-          <span class="text-[10px] text-slate-400 pl-1">${msg.time || 'Just now'}</span>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  container.scrollTop = container.scrollHeight;
-}
-
-function renderChatMessages(item) {
-  const container = document.getElementById('chatMessagesStream');
-  if (!container || !item) return;
-
-  let messages = loadChatMessages(item.id);
-  if (!messages || messages.length === 0) {
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    messages = [
-      {
-        sender: 'system',
-        text: `Verified student chat started. Meet at designated campus zones (Library or Cafeteria) for safe handover.`,
-        time: nowTime
-      },
-      {
-        sender: 'seller',
-        senderName: item.seller.name,
-        senderAvatar: item.seller.avatar,
-        text: `Hi! Thanks for checking out my ${item.title}. Feel free to make an offer or propose a pickup time on campus!`,
-        time: nowTime
-      }
-    ];
-    saveChatMessages(item.id, messages);
-  }
-
-  container.innerHTML = messages.map(msg => {
-    if (msg.sender === 'system') {
-      return `
-        <div class="text-center my-2">
-          <span class="inline-block px-3 py-1 bg-slate-200/80 text-slate-600 rounded-full text-[10px] font-medium max-w-sm">
-            <i class="fa-solid fa-shield-halved text-indigo-500 mr-1"></i>${msg.text}
-          </span>
-        </div>
-      `;
-    }
-
-    if (msg.sender === 'me') {
-      return `
-        <div class="flex flex-col items-end space-y-1">
-          <div class="chat-bubble-me max-w-[80%] px-3.5 py-2.5 text-xs text-white">
-            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
-          </div>
-          <div class="flex items-center gap-1 text-[10px] text-slate-400 pr-1">
-            <span>${msg.time || 'Just now'}</span>
-            <i class="fa-solid fa-check-double text-emerald-500 text-[9px]" title="Delivered"></i>
-          </div>
-        </div>
-      `;
-    }
-
-    const avatarSrc = safeAvatarUrl(msg.senderAvatar || item.seller.avatar, msg.senderName || item.seller.name);
-    const sellerFallback = getStudentAvatarFallback(msg.senderName || item.seller.name || 'Student');
-    return `
-      <div class="flex items-start space-x-2 max-w-[85%]">
-        <div class="w-7 h-7 rounded-full shrink-0 overflow-hidden ring-1 ring-slate-200 mt-0.5">
-          <img src="${avatarSrc}" alt="${msg.senderName || item.seller.name}" class="w-full h-full object-cover rounded-full" onerror="this.onerror=null; this.src='${sellerFallback}';" />
-        </div>
-        <div class="flex flex-col space-y-1">
-          <div class="chat-bubble-seller px-3.5 py-2.5 text-xs text-slate-800">
-            <p class="leading-relaxed whitespace-pre-line">${escapeHtml(msg.text)}</p>
-          </div>
-          <span class="text-[10px] text-slate-400 pl-1">${msg.time || 'Just now'}</span>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  container.scrollTop = container.scrollHeight;
-}
-
-function sendChatMessage(text) {
-  if (!text || !text.trim()) return;
-
-  if (currentChatTargetMode === 'wanted' && currentChatActiveRequestId) {
-    const req = wantedRequests.find(r => String(r.id) === String(currentChatActiveRequestId));
-    if (!req) return;
-
-    const msgText = text.trim();
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const messages = loadChatMessages(req.id, 'wanted') || [];
-    messages.push({
-      sender: 'me',
-      senderName: currentUser ? currentUser.name : 'Student',
-      text: msgText,
-      time: nowTime
-    });
-    saveChatMessages(req.id, messages, 'wanted');
-
-    const input = document.getElementById('peerChatInput');
-    if (input) input.value = '';
-    renderChatMessagesForWanted(req);
-
-    showToast({
-      title: 'Response Sent!',
-      message: `Your message about "${req.title}" was sent to ${req.student_name}.`,
-      type: 'success',
-      icon: 'fa-solid fa-paper-plane'
-    });
-
-    const typingIndicator = document.getElementById('chatTypingIndicator');
-    const typingText = document.getElementById('chatTypingText');
-    if (typingIndicator) {
-      if (typingText) typingText.textContent = `${(req.student_name || 'Student').split(' ')[0]} is typing...`;
-      typingIndicator.classList.remove('hidden');
-      const container = document.getElementById('chatMessagesStream');
-      if (container) container.scrollTop = container.scrollHeight;
-    }
-
-    setTimeout(() => {
-      if (typingIndicator) typingIndicator.classList.add('hidden');
-      const replyTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const updated = loadChatMessages(req.id, 'wanted') || [];
-      updated.push({
-        sender: 'seller',
-        senderName: req.student_name,
-        senderAvatar: getStudentAvatarFallback(req.student_name || 'Student'),
-        text: `Thank you so much! I'll be near NUB Ashkona Central Library. Ping me when you're on campus!`,
-        time: replyTime
-      });
-      saveChatMessages(req.id, updated, 'wanted');
-      renderChatMessagesForWanted(req);
-    }, 650);
-    return;
-  }
-
-  if (!currentChatActiveItemId) return;
-  const item = items.find(i => i.id === currentChatActiveItemId);
-  if (!item) return;
-
-  const msgText = text.trim();
-  const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-  let messages = loadChatMessages(item.id) || [];
-  messages.push({
-    sender: 'me',
-    senderName: currentUser ? currentUser.name : 'Student',
-    text: msgText,
-    time: nowTime
-  });
-  saveChatMessages(item.id, messages);
-
-  const input = document.getElementById('peerChatInput');
-  if (input) input.value = '';
-
-  renderChatMessages(item);
-
-  // Trigger subtle green toast notification
-  showToast({
-    title: 'Offer sent to seller!',
-    message: `Message sent to ${item.seller.name}!`,
-    type: 'success',
-    icon: 'fa-solid fa-circle-check'
-  });
-
-  // Typing indicator
-  const typingIndicator = document.getElementById('chatTypingIndicator');
-  const typingText = document.getElementById('chatTypingText');
-  if (typingIndicator) {
-    if (typingText) typingText.textContent = `${(item.seller.name || 'Seller').split(' ')[0]} is typing...`;
-    typingIndicator.classList.remove('hidden');
-    const container = document.getElementById('chatMessagesStream');
-    if (container) container.scrollTop = container.scrollHeight;
-  }
-
-  // Simulated auto-reply from seller
-  setTimeout(() => {
-    if (typingIndicator) typingIndicator.classList.add('hidden');
-
-    let replyText = `Sure! Meet me at NUB Library 2nd Floor around 2 PM.`;
-    const lower = msgText.toLowerCase();
-    if (lower.includes('exchange') || lower.includes('trade')) {
-      replyText = `Sounds great! What course books or lab kits do you have for exchange? Meet me at NUB Library 2nd Floor around 2 PM.`;
-    } else if (lower.includes('available')) {
-      replyText = `Yes, it's still available! Meet me at NUB Library 2nd Floor around 2 PM if you want to inspect it.`;
-    } else if (lower.includes('10%') || lower.includes('discount') || lower.includes('accept') || lower.includes('less') || lower.includes('৳')) {
-      replyText = `Sure! Meet me at NUB Library 2nd Floor around 2 PM.`;
-    }
-
-    const replyTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    let updatedMsgs = loadChatMessages(item.id) || [];
-    updatedMsgs.push({
-      sender: 'seller',
-      senderName: item.seller.name,
-      senderAvatar: item.seller.avatar,
-      text: replyText,
-      time: replyTime
-    });
-    saveChatMessages(item.id, updatedMsgs);
-
-    renderChatMessages(item);
-  }, 650);
-}
-
 function handleSendChatMessage() {
-  const input = document.getElementById('peerChatInput');
-  const val = input ? input.value.trim() : '';
-  if (val) {
-    sendChatMessage(val);
-  }
+  handleSendMessage();
 }
 
 function closeChatModal() {
-  const modal = document.getElementById('peerChatModal');
-  if (modal) {
-    modal.classList.add('hidden');
-    document.body.classList.remove('overflow-hidden');
-  }
+  closeChatDrawer();
 }
 
 function openMakeOfferModal(itemId) {
@@ -3121,12 +2731,11 @@ function openMakeOfferModal(itemId) {
 
 function closeMakeOfferModal() {
   closeChatDrawer();
-  closeChatModal();
 }
 
 function handleMakeOfferFormSubmit(e) {
-  e.preventDefault();
-  handleSendChatMessage();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  handleSendOfferSubmit(e);
 }
 
 /**
@@ -6084,7 +5693,6 @@ function bindEvents() {
       closeUtilityModal();
       closePostModal();
       closeDetailsModal();
-      closeChatModal();
       closeChatDrawer();
       closeInboxDrawer();
       closeAuthModal();
@@ -6106,17 +5714,11 @@ function bindEvents() {
   });
 
   document.getElementById('closeDetailsModal')?.addEventListener('click', closeDetailsModal);
-  document.getElementById('closeChatModalBtn')?.addEventListener('click', closeChatModal);
-  document.getElementById('peerChatForm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    handleSendChatMessage();
-  });
 
   // Universal modal backdrop click handler and click isolation for all modal overlays
   const modalConfigs = [
     { id: 'postItemModal', closeFn: closePostModal },
     { id: 'itemDetailsModal', closeFn: closeDetailsModal },
-    { id: 'peerChatModal', closeFn: closeChatModal },
     { id: 'authModal', closeFn: closeAuthModal },
     { id: 'dashboardModal', closeFn: closeDashboardModal },
     { id: 'editListingModal', closeFn: closeEditListingModal },
@@ -7386,8 +6988,11 @@ function updatePostModalFields() {
   }
 }
 
-function handleNewListingSubmit(e) {
+let isSubmittingListing = false;
+
+async function handleNewListingSubmit(e) {
   e.preventDefault();
+  if (isSubmittingListing) return;
 
   if (!currentUser) {
     closePostModal();
@@ -7413,139 +7018,157 @@ function handleNewListingSubmit(e) {
     return;
   }
 
-  let price = 0;
-  let priceLabel = 'Free';
-  let borrowTerms = null;
-  let exchangeFor = null;
+  const submitBtn = document.getElementById('postSubmitBtn');
+  const submitSpinner = document.getElementById('postSubmitSpinner');
+  const submitLabel = document.getElementById('postSubmitLabel');
 
-  if (transaction === 'Sell') {
-    const rawPrice = parseFloat(document.getElementById('postPriceInput')?.value || 0);
-    price = isNaN(rawPrice) ? 0 : rawPrice;
-    priceLabel = price === 0 ? 'FREE' : `৳${price}`;
-  } else if (transaction === 'Borrow') {
-    const rawRate = document.getElementById('postBorrowRateInput')?.value.trim() || '৳50 / week';
-    borrowTerms = document.getElementById('postBorrowTermsInput')?.value.trim() || 'Student ID card deposit';
-    priceLabel = rawRate;
-    price = 50;
-  } else if (transaction === 'Exchange') {
-    exchangeFor = document.getElementById('postExchangeForInput')?.value.trim() || 'Open to course-related trades';
-    priceLabel = 'Trade Only';
-    price = 0;
-  }
+  isSubmittingListing = true;
+  if (submitBtn) submitBtn.disabled = true;
+  if (submitSpinner) submitSpinner.classList.remove('hidden');
+  if (submitLabel) submitLabel.textContent = 'Publishing...';
 
-  const newItem = {
-    id: `ck-${Date.now().toString().slice(-5)}`,
-    title,
-    category,
-    courseCode: courseCode.toUpperCase(),
-    condition,
-    transaction,
-    status: 'Available',
-    price,
-    priceLabel,
-    originalPrice: null,
-    exchangeFor,
-    borrowTerms,
-    image: imageUrl,
-    image_url: imageUrl,
-    description,
-    location,
-    seller: {
-      name: currentUser.name,
-      studentId: currentUser.studentId,
-      avatar: currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student'),
-      major: `${currentUser.department || 'NUB'} '26`,
-      badge: 'NUB Verified Student',
-      rating: 5.0,
-      reviewsCount: 1,
-      responseTime: '< 5 mins'
-    },
-    postedAt: 'Just now',
-    featured: true,
-    views: 1,
-    activeRequest: null,
-    borrowDetails: null
-  };
+  try {
+    let price = 0;
+    let priceLabel = 'Free';
+    let borrowTerms = null;
+    let exchangeFor = null;
 
-  items.unshift(newItem);
-  saveItemsToStorage();
-
-  e.target.reset();
-  currentUploadedImageDataUrl = null;
-  const uploadStatus = document.getElementById('uploadedFileStatus');
-  if (uploadStatus) uploadStatus.classList.add('hidden');
-  updatePostImagePreview(PRESET_IMAGES[0].url, 'Textbook Preset', 'Default Photo');
-
-  closePostModal();
-
-  activeFilters.searchQuery = '';
-  activeFilters.courseCode = 'All Courses';
-  activeFilters.category = 'All Categories';
-  activeFilters.transaction = 'All';
-  activeFilters.condition = 'All';
-  activeFilters.showWishlistOnly = false;
-
-  const headerSearchInput = document.getElementById('headerSearchInput');
-  const searchInput = document.getElementById('searchInput');
-  const mobileStickySearchInput = document.getElementById('mobileStickySearchInput');
-  const headerClearSearchBtn = document.getElementById('headerClearSearchBtn');
-  const mobileClearSearchBtn = document.getElementById('mobileClearSearchBtn');
-
-  if (headerSearchInput) headerSearchInput.value = '';
-  if (searchInput) searchInput.value = '';
-  if (mobileStickySearchInput) mobileStickySearchInput.value = '';
-  if (headerClearSearchBtn) headerClearSearchBtn.classList.add('hidden');
-  if (mobileClearSearchBtn) mobileClearSearchBtn.classList.add('hidden');
-
-  const filterCourse = document.getElementById('filterCourse');
-  const filterCategory = document.getElementById('filterCategory');
-  const filterCondition = document.getElementById('filterCondition');
-  if (filterCourse) filterCourse.value = 'All Courses';
-  if (filterCategory) filterCategory.value = 'All Categories';
-  if (filterCondition) filterCondition.value = 'All';
-
-  populateDropdowns();
-  updateCategoryPillsUI();
-  updateQuickCourseChipsUI();
-  renderItems();
-  renderSellersSection();
-  updateNotificationBadges();
-
-  showToast({
-    title: 'Item posted successfully! 🎉',
-    message: `"${newItem.title}" (${newItem.courseCode}) is now live on CampusKart!`,
-    type: 'success',
-    actionType: 'item_posted',
-    icon: 'fa-solid fa-cloud-arrow-up'
-  });
-
-  // If Supabase is active, persist directly to Supabase cloud
-  if (typeof isSupabaseActive !== 'undefined' && isSupabaseActive && supabaseClientInstance) {
-    try {
-      supabaseClientInstance.from('items').insert([{
-        id: newItem.id,
-        title: newItem.title,
-        description: newItem.description,
-        category: newItem.category,
-        course_code: newItem.courseCode,
-        price: newItem.price,
-        transaction_type: newItem.transaction,
-        condition: newItem.condition,
-        image_url: newItem.image,
-        seller_id: currentUser.studentId,
-        status: 'available',
-        created_at: new Date().toISOString()
-      }]).then(({ error }) => {
-        if (error) console.warn('Supabase cloud insert note:', error);
-      }).catch(err => console.warn('Supabase offline fallback:', err));
-    } catch (e) {
-      console.warn('Supabase insert skipped:', e);
+    if (transaction === 'Sell') {
+      const rawPrice = parseFloat(document.getElementById('postPriceInput')?.value || 0);
+      price = isNaN(rawPrice) ? 0 : rawPrice;
+      priceLabel = price === 0 ? 'FREE' : `৳${price}`;
+    } else if (transaction === 'Borrow') {
+      const rawRate = document.getElementById('postBorrowRateInput')?.value.trim() || '৳50 / week';
+      borrowTerms = document.getElementById('postBorrowTermsInput')?.value.trim() || 'Student ID card deposit';
+      priceLabel = rawRate;
+      price = 50;
+    } else if (transaction === 'Exchange') {
+      exchangeFor = document.getElementById('postExchangeForInput')?.value.trim() || 'Open to course-related trades';
+      priceLabel = 'Trade Only';
+      price = 0;
     }
-  }
 
-  const grid = document.getElementById('itemsGrid');
-  if (grid) {
-    grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const newItem = {
+      id: `ck-${Date.now().toString().slice(-5)}`,
+      title,
+      category,
+      courseCode: courseCode.toUpperCase(),
+      condition,
+      transaction,
+      status: 'Available',
+      price,
+      priceLabel,
+      originalPrice: null,
+      exchangeFor,
+      borrowTerms,
+      image: imageUrl,
+      image_url: imageUrl,
+      description,
+      location,
+      seller: {
+        name: currentUser.name,
+        studentId: currentUser.studentId,
+        avatar: currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student'),
+        major: `${currentUser.department || 'NUB'} '26`,
+        badge: 'NUB Verified Student',
+        rating: 5.0,
+        reviewsCount: 1,
+        responseTime: '< 5 mins'
+      },
+      postedAt: 'Just now',
+      featured: true,
+      views: 1,
+      activeRequest: null,
+      borrowDetails: null
+    };
+
+    items.unshift(newItem);
+    saveItemsToStorage();
+
+    // If Supabase is active, persist to Supabase cloud with timeout fallback
+    if (typeof isSupabaseActive !== 'undefined' && isSupabaseActive && supabaseClientInstance) {
+      try {
+        const cloudInsertPromise = supabaseClientInstance.from('items').insert([{
+          id: newItem.id,
+          title: newItem.title,
+          description: newItem.description,
+          category: newItem.category,
+          course_code: newItem.courseCode,
+          price: newItem.price,
+          transaction_type: newItem.transaction,
+          condition: newItem.condition,
+          image_url: newItem.image,
+          seller_id: currentUser.studentId,
+          status: 'available',
+          created_at: new Date().toISOString()
+        }]);
+        await Promise.race([
+          cloudInsertPromise,
+          new Promise(resolve => setTimeout(() => resolve({ timeout: true }), 4000))
+        ]);
+      } catch (cloudErr) {
+        console.warn('Supabase offline fallback:', cloudErr);
+      }
+    }
+
+    e.target.reset();
+    currentUploadedImageDataUrl = null;
+    const uploadStatus = document.getElementById('uploadedFileStatus');
+    if (uploadStatus) uploadStatus.classList.add('hidden');
+    updatePostImagePreview(PRESET_IMAGES[0].url, 'Textbook Preset', 'Default Photo');
+
+    closePostModal();
+
+    activeFilters.searchQuery = '';
+    activeFilters.courseCode = 'All Courses';
+    activeFilters.category = 'All Categories';
+    activeFilters.transaction = 'All';
+    activeFilters.condition = 'All';
+    activeFilters.showWishlistOnly = false;
+
+    const headerSearchInput = document.getElementById('headerSearchInput');
+    const searchInput = document.getElementById('searchInput');
+    const mobileStickySearchInput = document.getElementById('mobileStickySearchInput');
+    const headerClearSearchBtn = document.getElementById('headerClearSearchBtn');
+    const mobileClearSearchBtn = document.getElementById('mobileClearSearchBtn');
+
+    if (headerSearchInput) headerSearchInput.value = '';
+    if (searchInput) searchInput.value = '';
+    if (mobileStickySearchInput) mobileStickySearchInput.value = '';
+    if (headerClearSearchBtn) headerClearSearchBtn.classList.add('hidden');
+    if (mobileClearSearchBtn) mobileClearSearchBtn.classList.add('hidden');
+
+    const filterCourse = document.getElementById('filterCourse');
+    const filterCategory = document.getElementById('filterCategory');
+    const filterCondition = document.getElementById('filterCondition');
+    if (filterCourse) filterCourse.value = 'All Courses';
+    if (filterCategory) filterCategory.value = 'All Categories';
+    if (filterCondition) filterCondition.value = 'All';
+
+    populateDropdowns();
+    updateCategoryPillsUI();
+    updateQuickCourseChipsUI();
+    renderItems();
+    renderSellersSection();
+    updateNotificationBadges();
+
+    showToast({
+      title: 'Item posted successfully! 🎉',
+      message: `"${newItem.title}" (${newItem.courseCode}) is now live on CampusKart!`,
+      type: 'success',
+      actionType: 'item_posted',
+      icon: 'fa-solid fa-cloud-arrow-up'
+    });
+
+    const grid = document.getElementById('itemsGrid');
+    if (grid) {
+      grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  } finally {
+    isSubmittingListing = false;
+    if (submitBtn) submitBtn.disabled = false;
+    if (submitSpinner) submitSpinner.classList.add('hidden');
+    if (submitLabel) submitLabel.textContent = 'Publish Listing';
   }
 }
 
@@ -8430,17 +8053,37 @@ function closeChatDrawer() {
   }, 300);
 }
 
+let isSendingDrawerMessage = false;
+let isSendingDrawerOffer = false;
+
 async function handleSendMessage(event) {
   if (event && typeof event.preventDefault === 'function') {
     event.preventDefault();
   }
+  if (isSendingDrawerMessage) return;
+
   const input = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('chatDrawerSendBtn');
   const content = input ? input.value.trim() : '';
   if (!content) return;
 
+  isSendingDrawerMessage = true;
+  if (sendBtn) {
+    sendBtn.disabled = true;
+    sendBtn.textContent = 'Sending...';
+  }
   if (input) input.value = '';
-  await sendRealtimeDrawerMessage(content);
-  input?.focus();
+
+  try {
+    await sendRealtimeDrawerMessage(content);
+  } finally {
+    isSendingDrawerMessage = false;
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'Send';
+    }
+    input?.focus();
+  }
 }
 
 async function sendMeetupProposal(locationName) {
@@ -8468,7 +8111,10 @@ async function handleSendOfferSubmit(event) {
   if (event && typeof event.preventDefault === 'function') {
     event.preventDefault();
   }
+  if (isSendingDrawerOffer) return;
+
   const input = document.getElementById('offerAmountInput');
+  const offerBtn = document.getElementById('chatOfferSubmitBtn');
   const amount = Number(input?.value || 0);
   if (!amount || amount <= 0 || Number.isNaN(amount)) {
     showToast('Please enter a valid offer amount in ৳.', 'warning');
@@ -8476,12 +8122,26 @@ async function handleSendOfferSubmit(event) {
     return;
   }
 
-  toggleOfferInputBar(false);
-  await sendRealtimeDrawerMessage('Sent a price offer', {
-    message_text: 'Sent a price offer',
-    offer_amount: amount,
-    offer_status: 'Pending'
-  });
+  isSendingDrawerOffer = true;
+  if (offerBtn) {
+    offerBtn.disabled = true;
+    offerBtn.textContent = 'Sending...';
+  }
+
+  try {
+    toggleOfferInputBar(false);
+    await sendRealtimeDrawerMessage('Sent a price offer', {
+      message_text: 'Sent a price offer',
+      offer_amount: amount,
+      offer_status: 'Pending'
+    });
+  } finally {
+    isSendingDrawerOffer = false;
+    if (offerBtn) {
+      offerBtn.disabled = false;
+      offerBtn.textContent = 'Send Offer';
+    }
+  }
 }
 
 async function handleOfferDecision(messageId, decision) {

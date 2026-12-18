@@ -448,9 +448,13 @@
    */
   function showAlertOrToast(message, type = 'error') {
     if (typeof global.showToast === 'function') {
-      global.showToast(message, type);
+      global.showToast({
+        title: type === 'error' ? 'OCR Verification' : type === 'success' ? 'ID Scanned' : 'Notice',
+        message: message,
+        type: type || 'info'
+      });
     } else {
-      global.alert(message);
+      console.warn('[CampusKart OCR]', message);
     }
 
     if (typeof global.showAuthAlert === 'function') {

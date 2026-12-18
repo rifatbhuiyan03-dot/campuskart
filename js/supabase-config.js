@@ -81,7 +81,6 @@ function initSupabaseClient() {
       });
       window.supabaseClient = supabaseClient;
       supabaseBackendState.isConfigured = true;
-      console.log('✅ Supabase client initialized with cloud URL:', url);
       return supabaseClient;
     } catch (err) {
       console.error('❌ Failed to initialize Supabase client:', err);
@@ -835,6 +834,20 @@ const SupabaseService = {
             schema: 'public',
             table: 'messages',
             filter: `receiver_id=eq.${sid}`
+          },
+          (payload) => {
+            if (payload && payload.new && typeof onIncomingMessage === 'function') {
+              onIncomingMessage(payload.new, 'UPDATE');
+            }
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'messages',
+            filter: `sender_id=eq.${sid}`
           },
           (payload) => {
             if (payload && payload.new && typeof onIncomingMessage === 'function') {

@@ -65,8 +65,8 @@
   function notifyToast(message, type) {
     if (typeof showToast === 'function') {
       showToast(message, type || 'info');
-    } else {
-      console.log(`[Toast:${type || 'info'}]`, message);
+    } else if (type === 'error') {
+      console.warn('[CampusKart Notice]', message);
     }
   }
 
