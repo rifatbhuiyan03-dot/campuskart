@@ -17,7 +17,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
@@ -83,8 +82,8 @@
           </nav>
         </div>
 
-        <!-- Center: Rounded Search Input with Attached Orange Search Button -->
-        <div class="hidden md:block flex-1 min-w-0 max-w-xs 2xl:max-w-md mx-1 relative" id="headerSearchWrapper">
+        <!-- Center: Wide Rounded Search Input with Attached Orange Search Button -->
+        <div class="hidden md:block flex-1 min-w-[260px] max-w-lg mx-2 relative" id="headerSearchWrapper">
           <form id="headerSearchForm" onsubmit="event.preventDefault(); handleHeaderSearch();" class="relative">
             <div class="nav-search-pill flex items-center w-full rounded-xl pl-3.5 pr-0 h-10 overflow-hidden">
               <input type="text"
@@ -131,8 +130,8 @@
           </div>
         </div>
 
-        <!-- Right: Actions, Become a Seller, Inbox, Wishlist & Auth -->
-        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <!-- Right: Cart, Inbox (Logged In) & Auth / Profile -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <!-- Mobile Search Toggle -->
           <button type="button"
                   id="mobileSearchToggleBtn"
@@ -142,7 +141,7 @@
             <i class="fa-solid fa-magnifying-glass text-xs"></i>
           </button>
 
-          <!-- Messages Inbox Icon (Desktop & Mobile) -->
+          <!-- Messages Inbox Icon (Logged in only) -->
           <button type="button"
                   id="navMessagesBtn"
                   onclick="openInboxDrawer()"
@@ -172,46 +171,6 @@
                   class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
             <i class="fa-solid fa-cart-shopping text-xs sm:text-sm"></i>
             <span id="navCartCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-orange-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">0</span>
-          </button>
-
-          <!-- Wishlist Icon Button -->
-          <button type="button"
-                  id="navWishlistBtn"
-                  aria-label="Saved Wishlist"
-                  title="Wishlist"
-                  class="hidden sm:flex relative w-9 h-9 rounded-full items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
-            <i class="fa-regular fa-heart text-base"></i>
-            <span id="navWishlistCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-orange-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">0</span>
-          </button>
-
-          <button type="button"
-                  id="mobileWishlistBtn"
-                  onclick="document.getElementById('navWishlistBtn')?.click()"
-                  aria-label="Wishlist"
-                  class="hidden relative w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
-            <i class="fa-regular fa-heart text-sm"></i>
-            <span id="mobileWishlistCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-orange-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
-          </button>
-
-          <!-- Admin Panel Quick Link -->
-          <button type="button"
-                  id="navAdminPanelBtn"
-                  onclick="openAdminPanel()"
-                  title="Admin &amp; Safety Panel"
-                  class="hidden 2xl:inline-flex relative px-2 py-1.5 rounded-full hover:bg-slate-100 text-xs font-semibold text-slate-600 hover:text-slate-900 items-center gap-1 transition cursor-pointer">
-            <i class="fa-solid fa-shield-halved text-orange-500 text-[11px]"></i>
-            <span>Admin</span>
-            <span id="navAdminReportBadge" class="hidden min-w-[16px] h-[16px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold inline-flex items-center justify-center">0</span>
-          </button>
-
-          <!-- Become a Seller -->
-          <button type="button"
-                  id="navBecomeSellerBtn"
-                  data-view-tab="seller-register"
-                  onclick="navigateToView('seller-register')"
-                  class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-orange-600 hover:bg-orange-50 transition cursor-pointer shrink-0 whitespace-nowrap">
-            <i class="fa-solid fa-store text-[10px]"></i>
-            <span>Become a Seller</span>
           </button>
 
           <!-- Dynamic Login / Sign Up Pills OR Student Avatar Dropdown -->
@@ -410,11 +369,14 @@
           </span>
           <span id="drawerCartBadge" class="hidden px-2 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">0</span>
         </button>
-        <button type="button" onclick="closeSideDrawer(); document.getElementById('navWishlistBtn')?.click();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
-          <i class="fa-regular fa-heart text-xs w-4 text-center text-orange-500"></i>
-          <span>Saved Wishlist</span>
+        <button type="button" id="navWishlistBtn" onclick="closeSideDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <span class="flex items-center gap-3">
+            <i class="fa-regular fa-heart text-xs w-4 text-center text-orange-500"></i>
+            <span>Saved Wishlist</span>
+          </span>
+          <span id="navWishlistCount" class="hidden px-2 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">0</span>
         </button>
-        <button type="button" onclick="closeSideDrawer(); navigateToView('seller-register');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+        <button type="button" id="navBecomeSellerBtn" onclick="closeSideDrawer(); navigateToView('seller-register');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
           <i class="fa-solid fa-store text-xs w-4 text-center text-orange-500"></i>
           <span>Become a Seller</span>
         </button>
@@ -439,7 +401,7 @@
           </span>
           <span id="drawerRequestsBadge" class="hidden px-2 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">0</span>
         </button>
-        <button type="button" onclick="closeSideDrawer(); openAdminPanel();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+        <button type="button" id="navAdminPanelBtn" onclick="closeSideDrawer(); openAdminPanel();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
           <span class="flex items-center gap-3">
             <i class="fa-solid fa-shield-halved text-xs w-4 text-center text-orange-600"></i>
             <span>Admin Panel</span>
@@ -466,23 +428,8 @@
       </div>
     </div>
 
-    <!-- Bottom Dark Mode Toggle -->
-    <div class="p-5 border-t border-slate-100">
-      <div class="flex items-center justify-between px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-100">
-        <div class="flex items-center gap-2.5">
-          <i class="fa-regular fa-moon text-orange-500 text-sm"></i>
-          <span class="text-sm font-semibold text-slate-700">Dark mode</span>
-        </div>
-        <button type="button"
-                id="darkModeToggle"
-                role="switch"
-                aria-checked="false"
-                aria-label="Toggle dark mode"
-                onclick="toggleDarkMode()"
-                class="ck-switch">
-          <span class="ck-switch-thumb"></span>
-        </button>
-      </div>
+    <div class="p-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
+      CampusKart &bull; NUB Ashkona
     </div>
   </aside>
 
@@ -499,86 +446,86 @@
           <div id="heroSlider" role="region" aria-roledescription="carousel" aria-label="CampusKart Featured Categories" class="rounded-2xl overflow-hidden border border-orange-100 bg-gradient-to-br from-[#FFF7ED] via-orange-50/70 to-amber-50 shadow-sm relative">
 
             <!-- Slide 1: Textbooks & Notes -->
-            <article class="hero-slide is-active px-11 py-5 sm:px-14 sm:py-8 flex items-center justify-between gap-4" aria-hidden="false">
-              <div class="max-w-md space-y-3 z-10">
+            <article class="hero-slide is-active px-10 py-5 sm:px-14 sm:py-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4" aria-hidden="false">
+              <div class="w-full sm:max-w-md space-y-2.5 sm:space-y-3 z-10 text-center sm:text-left">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-orange-200 text-[11px] font-bold text-orange-600 shadow-xs">
                   <i class="fa-solid fa-graduation-cap text-[10px]"></i>
                   <span>CampusKart &bull; NUB Ashkona</span>
                 </span>
-                <h1 class="text-xl sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
+                <h1 class="text-lg sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
                   Buy, Borrow &amp; Swap Textbooks on Campus
                 </h1>
-                <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
-                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
-                  <span class="hidden sm:inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-shield-halved text-orange-500 text-[10px]"></i> Trusted NUB Students</span>
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-[11px] font-semibold text-slate-600">
+                  <span class="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
+                  <span class="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
+                  <span class="hidden sm:inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-shield-halved text-orange-500 text-[10px]"></i> Trusted NUB Students</span>
                 </div>
-                <div class="pt-1 flex items-center gap-2.5">
+                <div class="pt-1 flex items-center justify-center sm:justify-start gap-2.5">
                   <button type="button" onclick="heroSliderGoCategory('Textbooks')" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
                     <span>Explore Textbooks</span>
                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
                   </button>
-                  <button type="button" onclick="openPostModal()" class="hidden sm:inline-flex px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                  <button type="button" onclick="openPostModal()" class="inline-flex px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 text-xs font-semibold transition cursor-pointer">
                     + Sell Yours
                   </button>
                 </div>
               </div>
-              <div class="hidden sm:flex items-center justify-center w-56 md:w-64 shrink-0">
-                <img src="assets/hero-books-stack.png" alt="Academic Textbooks" onerror="this.onerror=null; this.src='assets/prod-ai-book.jpg';" class="w-full h-52 object-contain drop-shadow-md" />
+              <div class="flex items-center justify-center w-40 sm:w-56 md:w-64 shrink-0">
+                <img src="assets/hero-books-stack.png" alt="Academic Textbooks" onerror="this.onerror=null; this.src='assets/prod-ai-book.jpg';" class="w-full h-28 sm:h-52 object-contain drop-shadow-md" />
               </div>
             </article>
 
             <!-- Slide 2: Lab & IoT Hardware -->
-            <article class="hero-slide px-11 py-5 sm:px-14 sm:py-8 flex items-center justify-between gap-4 bg-gradient-to-br from-[#F0FDFA] via-teal-50/70 to-emerald-50" aria-hidden="true">
-              <div class="max-w-md space-y-3 z-10">
+            <article class="hero-slide px-10 py-5 sm:px-14 sm:py-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 bg-gradient-to-br from-[#F0FDFA] via-teal-50 to-emerald-50" aria-hidden="true">
+              <div class="w-full sm:max-w-md space-y-2.5 sm:space-y-3 z-10 text-center sm:text-left">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-teal-200 text-[11px] font-bold text-teal-700 shadow-xs">
                   <i class="fa-solid fa-microchip text-[10px]"></i>
                   <span>CampusKart &bull; Lab &amp; Hardware</span>
                 </span>
-                <h2 class="text-xl sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
+                <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
                   Arduino, DLD Kits &amp; Calculators for Exam Week
                 </h2>
-                <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
-                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
-                  <span class="hidden sm:inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-shield-halved text-teal-600 text-[10px]"></i> Trusted NUB Students</span>
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-[11px] font-semibold text-slate-600">
+                  <span class="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
+                  <span class="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
+                  <span class="hidden sm:inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-shield-halved text-teal-600 text-[10px]"></i> Trusted NUB Students</span>
                 </div>
-                <div class="pt-1 flex items-center gap-2.5">
+                <div class="pt-1 flex items-center justify-center sm:justify-start gap-2.5">
                   <button type="button" onclick="heroSliderGoCategory('Electronics')" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
                     <span>Browse Lab Kits</span>
                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
                   </button>
                 </div>
               </div>
-              <div class="hidden sm:flex items-center justify-center w-56 md:w-64 shrink-0">
-                <img src="assets/hero-arduino-kit.png" alt="Arduino Lab Kit" onerror="this.onerror=null; this.src='assets/hero-breadboard.png';" class="w-full h-52 object-contain drop-shadow-md" />
+              <div class="flex items-center justify-center w-40 sm:w-56 md:w-64 shrink-0">
+                <img src="assets/hero-arduino-kit.png" alt="Arduino Lab Kit" onerror="this.onerror=null; this.src='assets/hero-breadboard.png';" class="w-full h-28 sm:h-52 object-contain drop-shadow-md" />
               </div>
             </article>
 
             <!-- Slide 3: Calculators, Stands & Campus Tech -->
-            <article class="hero-slide px-11 py-5 sm:px-14 sm:py-8 flex items-center justify-between gap-4 bg-gradient-to-br from-[#FFFBEB] via-amber-50/70 to-orange-50" aria-hidden="true">
-              <div class="max-w-md space-y-3 z-10">
+            <article class="hero-slide px-10 py-5 sm:px-14 sm:py-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 bg-gradient-to-br from-[#FFFBEB] via-amber-50 to-orange-50" aria-hidden="true">
+              <div class="w-full sm:max-w-md space-y-2.5 sm:space-y-3 z-10 text-center sm:text-left">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-amber-200 text-[11px] font-bold text-amber-700 shadow-xs">
                   <i class="fa-solid fa-calculator text-[10px]"></i>
                   <span>CampusKart &bull; Essentials</span>
                 </span>
-                <h2 class="text-xl sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
+                <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
                   Laptop Stands, Kettles &amp; Digital Study Gear
                 </h2>
-                <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
-                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
-                  <span class="hidden sm:inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-shield-halved text-amber-600 text-[10px]"></i> Trusted NUB Students</span>
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-[11px] font-semibold text-slate-600">
+                  <span class="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
+                  <span class="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
+                  <span class="hidden sm:inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-shield-halved text-amber-600 text-[10px]"></i> Trusted NUB Students</span>
                 </div>
-                <div class="pt-1 flex items-center gap-2.5">
+                <div class="pt-1 flex items-center justify-center sm:justify-start gap-2.5">
                   <button type="button" onclick="heroSliderGoCategory('Accessories')" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
                     <span>Explore Essentials</span>
                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
                   </button>
                 </div>
               </div>
-              <div class="hidden sm:flex items-center justify-center w-56 md:w-64 shrink-0">
-                <img src="assets/hero-calculator.png" alt="Scientific Calculator" onerror="this.onerror=null; this.src='assets/prod-casio-calc.jpg';" class="w-full h-52 object-contain drop-shadow-md" />
+              <div class="flex items-center justify-center w-40 sm:w-56 md:w-64 shrink-0">
+                <img src="assets/hero-calculator.png" alt="Scientific Calculator" onerror="this.onerror=null; this.src='assets/prod-casio-calc.jpg';" class="w-full h-28 sm:h-52 object-contain drop-shadow-md" />
               </div>
             </article>
 
@@ -1130,9 +1077,17 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 8: SELLER REGISTRATION PAGE (SPLIT) ==================== -->
-    <section id="viewSellerRegister" class="hidden split-auth-view w-full bg-gradient-to-br from-[#FFF7ED] via-orange-50/40 to-white py-8 sm:py-12">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+    <!-- ==================== VIEW 8: SELLER REGISTRATION PAGE (100% OPAQUE FULL-SCREEN SPLIT) ==================== -->
+    <section id="viewSellerRegister"
+             style="background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 55%, #FFEDD5 100%);"
+             class="hidden fixed inset-0 z-[3000] overflow-y-auto py-6 sm:py-10">
+      <div class="min-h-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-center">
+        <div class="flex items-center justify-between mb-6">
+          <button type="button" onclick="navigateToView('home')" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-orange-200 text-xs font-semibold text-slate-700 hover:text-orange-600 shadow-xs transition cursor-pointer">
+            <i class="fa-solid fa-arrow-left text-[10px]"></i>
+            <span>Back to CampusKart</span>
+          </button>
+        </div>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <!-- Left Promotional Benefits Column -->
           <div class="lg:col-span-5 space-y-5">
@@ -1167,7 +1122,7 @@
 
           <!-- Right Seller Onboarding Card -->
           <div class="lg:col-span-7 flex justify-center lg:justify-end">
-            <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100">
+            <div class="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100">
               <div class="mb-5">
                 <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Become a CampusKart Seller</h2>
                 <p class="text-xs text-slate-500 mt-0.5">Set up your student storefront profile and categories</p>
@@ -1540,10 +1495,11 @@
     </div>
   </div>
 
-  <!-- ================= VIEW 5: DEDICATED SPLIT AUTH VIEW (#authModal / #authView) ================= -->
+  <!-- ================= VIEW 9: DEDICATED SPLIT AUTH VIEW (100% OPAQUE) ================= -->
   <div id="authModal"
        onclick="if(event.target === this) closeAuthModal();"
-       class="hidden split-auth-view fixed inset-0 z-[2030] overflow-y-auto bg-gradient-to-br from-[#FFF7ED] via-orange-50/40 to-white">
+       style="background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 55%, #FFEDD5 100%);"
+       class="hidden fixed inset-0 z-[3000] overflow-y-auto bg-[#FFF7ED]">
     <div class="min-h-screen max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex flex-col justify-center relative">
       <!-- Top Back Bar -->
       <div class="flex items-center justify-between mb-6">
@@ -1649,7 +1605,7 @@
                   <input type="checkbox" id="loginRememberMe" checked class="w-4 h-4 rounded text-orange-500 border-slate-300 focus:ring-orange-500" />
                   <span>Keep me signed in</span>
                 </label>
-                <button type="button" id="forgotPasswordBtn" onclick="handleForgotPassword()" class="text-xs font-semibold text-orange-600 hover:underline cursor-pointer">
+                <button type="button" id="forgotPasswordBtn" onclick="openForgotPasswordFlow()" class="text-xs font-semibold text-orange-600 hover:underline cursor-pointer">
                   Forgot password?
                 </button>
               </div>
@@ -1670,6 +1626,84 @@
                 </button>
               </div>
             </form>
+
+            <!-- STRICT 3-STEP OTP PASSWORD RESET FLOW -->
+            <div id="forgotPasswordFlow" class="hidden space-y-4">
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <button type="button" onclick="exitForgotPasswordFlow()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-orange-600 cursor-pointer">
+                  <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                  <span>Back to Log in</span>
+                </button>
+                <span class="text-[11px] font-bold text-orange-600 uppercase tracking-wider">Reset Password</span>
+              </div>
+
+              <div id="forgotAlert" class="hidden p-3 rounded-2xl text-xs font-medium flex items-start gap-2">
+                <i id="forgotAlertIcon" class="fa-solid fa-circle-exclamation text-sm shrink-0 mt-0.5"></i>
+                <span id="forgotAlertText" class="flex-1"></span>
+              </div>
+
+              <!-- Step 1: Verify Email Exists in Supabase -->
+              <form id="forgotStep1" onsubmit="handleForgotSendOtp(event)" class="space-y-3">
+                <div class="p-3 rounded-2xl bg-[#FFF7ED] border border-orange-100 text-xs text-slate-600">
+                  Enter your registered account email. We will verify your account exists before sending a recovery OTP.
+                </div>
+                <div>
+                  <label for="forgotEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Registered Email <span class="text-rose-500">*</span></label>
+                  <input type="email" id="forgotEmailInput" required placeholder="name@nub.ac.bd" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                </div>
+                <button type="submit" id="forgotSendOtpBtn" class="w-full py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm shadow-orange-500/25 transition active:scale-95 cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60">
+                  <i id="forgotSendOtpSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-xs"></i>
+                  <span id="forgotSendOtpLabel">Send Recovery OTP</span>
+                </button>
+              </form>
+
+              <!-- Step 2: Verify 6-Digit Recovery OTP -->
+              <form id="forgotStep2" onsubmit="handleForgotVerifyOtp(event)" class="hidden space-y-3">
+                <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                  Recovery code sent to <strong id="forgotTargetEmailLabel"></strong>.
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label for="forgotOtpInput" class="block text-xs font-semibold text-slate-700">6-Digit Recovery OTP <span class="text-rose-500">*</span></label>
+                    <button type="button" onclick="handleForgotSendOtp(null, true)" class="text-[11px] font-semibold text-orange-600 hover:underline cursor-pointer">Resend OTP</button>
+                  </div>
+                  <input type="text" id="forgotOtpInput" inputmode="numeric" maxlength="8" required placeholder="Enter 6-digit code" class="w-full text-center tracking-[0.25em] font-bold text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                </div>
+                <button type="submit" id="forgotVerifyOtpBtn" class="w-full py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm shadow-orange-500/25 transition active:scale-95 cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60">
+                  <i id="forgotVerifyOtpSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-xs"></i>
+                  <span>Verify Recovery OTP</span>
+                </button>
+              </form>
+
+              <!-- Step 3: Set New Password -->
+              <form id="forgotStep3" onsubmit="handleForgotUpdatePassword(event)" class="hidden space-y-3">
+                <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">
+                  ✓ Recovery OTP verified. Set your new password below.
+                </div>
+                <div>
+                  <label for="forgotNewPassword" class="block text-xs font-semibold text-slate-700 mb-1">New Password <span class="text-rose-500">*</span></label>
+                  <div class="relative">
+                    <input type="password" id="forgotNewPassword" required minlength="6" placeholder="Min 6 characters" class="w-full text-sm px-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                    <button type="button" id="toggleForgotNewPassBtn" onclick="togglePasswordVisibility('forgotNewPassword', this)" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                      <i class="fa-solid fa-eye text-xs"></i>
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label for="forgotConfirmPassword" class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password <span class="text-rose-500">*</span></label>
+                  <div class="relative">
+                    <input type="password" id="forgotConfirmPassword" required minlength="6" placeholder="Repeat new password" class="w-full text-sm px-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                    <button type="button" id="toggleForgotConfirmPassBtn" onclick="togglePasswordVisibility('forgotConfirmPassword', this)" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                      <i class="fa-solid fa-eye text-xs"></i>
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" id="forgotUpdatePassBtn" class="w-full py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm shadow-orange-500/25 transition active:scale-95 cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60">
+                  <i id="forgotUpdatePassSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-xs"></i>
+                  <span>Update Password</span>
+                </button>
+              </form>
+            </div>
 
             <!-- CLEAN 2-STEP REGISTRATION FLOW -->
             <form id="registerForm" class="hidden space-y-3.5" novalidate>
@@ -2586,7 +2620,7 @@
   </div>
 
   <!-- ================= TOAST CONTAINER ================= -->
-  <div id="toastContainer" class="fixed top-4 right-5 z-[3000] flex flex-col items-end gap-2.5 w-[92vw] max-w-sm pointer-events-none"></div>
+  <div id="toastContainer" class="fixed top-4 right-5 z-[4000] flex flex-col items-end gap-2.5 w-[92vw] max-w-sm pointer-events-none"></div>
 
   <!-- ================= SLIDE-OVER INBOX CONVERSATIONS DRAWER ================= -->
   <div id="inboxDrawer" class="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-[2055] transform translate-x-full transition-transform duration-300 flex flex-col hidden">

@@ -1066,11 +1066,13 @@ function switchAuthTab(mode) {
   const tabRegister = document.getElementById('tabRegisterBtn');
   const formLogin = document.getElementById('loginForm');
   const formRegister = document.getElementById('registerForm');
+  const forgotFlow = document.getElementById('forgotPasswordFlow');
   const passwordSetupCard = document.getElementById('passwordSetupCard');
   const alertBox = document.getElementById('authAlert');
 
   if (alertBox) alertBox.classList.add('hidden');
   if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
+  if (forgotFlow) forgotFlow.classList.add('hidden');
 
   if (mode === 'login') {
     tabLogin?.classList.add('active', 'text-orange-600');
@@ -1454,34 +1456,259 @@ async function handleLoginSubmit(e) {
   }
 }
 
-async function handleForgotPassword() {
-  const emailInput = document.getElementById('loginEmail');
-  const emailVal = (emailInput?.value || '').trim().toLowerCase();
+let pendingForgotResetEmail = '';
+let isForgotOtpVerified = false;
 
-  if (!emailVal || !emailVal.includes('@')) {
-    showAuthAlert('Enter your @nub.ac.bd email above first, then click Forgot password.', 'warning');
+function showForgotAlert(msg, type = 'error') {
+  const box = document.getElementById('forgotAlert');
+  const text = document.getElementById('forgotAlertText');
+  const icon = document.getElementById('forgotAlertIcon');
+  if (!box || !text) return;
+
+  if (!msg) {
+    box.classList.add('hidden');
+    text.textContent = '';
+    return;
+  }
+
+  const styleMap = {
+    error: 'p-3 rounded-2xl text-xs font-medium flex items-start gap-2 bg-rose-50 border border-rose-200 text-rose-700',
+    success: 'p-3 rounded-2xl text-xs font-medium flex items-start gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700',
+    info: 'p-3 rounded-2xl text-xs font-medium flex items-start gap-2 bg-orange-50 border border-orange-200 text-orange-800',
+    warning: 'p-3 rounded-2xl text-xs font-medium flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-800'
+  };
+  box.className = styleMap[type] || styleMap.error;
+  if (icon) {
+    icon.className = type === 'success'
+      ? 'fa-solid fa-circle-check text-sm shrink-0 mt-0.5 text-emerald-600'
+      : 'fa-solid fa-circle-exclamation text-sm shrink-0 mt-0.5';
+  }
+  text.textContent = msg;
+  box.classList.remove('hidden');
+}
+
+function openForgotPasswordFlow() {
+  const flow = document.getElementById('forgotPasswordFlow');
+  const loginForm = document.getElementById('loginForm');
+  const regForm = document.getElementById('registerForm');
+  const alertBox = document.getElementById('authAlert');
+  if (!flow) return;
+
+  pendingForgotResetEmail = '';
+  isForgotOtpVerified = false;
+
+  loginForm?.classList.add('hidden');
+  regForm?.classList.add('hidden');
+  alertBox?.classList.add('hidden');
+  flow.classList.remove('hidden');
+
+  document.getElementById('forgotStep1')?.classList.remove('hidden');
+  document.getElementById('forgotStep2')?.classList.add('hidden');
+  document.getElementById('forgotStep3')?.classList.add('hidden');
+  showForgotAlert('');
+
+  const loginEmailVal = (document.getElementById('loginEmail')?.value || '').trim();
+  const forgotInput = document.getElementById('forgotEmailInput');
+  if (forgotInput && loginEmailVal.includes('@')) {
+    forgotInput.value = loginEmailVal;
+  }
+  setTimeout(() => forgotInput?.focus(), 60);
+}
+
+function exitForgotPasswordFlow() {
+  document.getElementById('forgotPasswordFlow')?.classList.add('hidden');
+  showForgotAlert('');
+  switchAuthTab('login');
+}
+
+async function handleForgotSendOtp(e, isResend = false) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  showForgotAlert('');
+
+  const emailInput = document.getElementById('forgotEmailInput');
+  const cleanEmail = (isResend && pendingForgotResetEmail ? pendingForgotResetEmail : (emailInput?.value || '')).trim().toLowerCase();
+
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    showForgotAlert('Please enter a valid registered email address.', 'error');
     emailInput?.focus();
     return;
   }
 
   const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
-  if (client && client.auth && typeof client.auth.resetPasswordForEmail === 'function') {
-    try {
-      const { error } = await client.auth.resetPasswordForEmail(emailVal, {
-        redirectTo: window.location.origin
-      });
-      if (!error) {
-        showAuthAlert(`Password reset instructions sent to ${emailVal}. Check your inbox!`, 'success');
-        showToast(`Reset link sent to ${emailVal}`, 'success');
-        return;
-      }
-    } catch (err) {
-      console.warn('Password reset notice:', err.message);
-    }
+  if (!client || !client.auth) {
+    showForgotAlert('Database verification service is unavailable. Please try again later.', 'error');
+    return;
   }
 
-  showAuthAlert(`Password recovery notice prepared for ${emailVal}. Contact admin@nub.ac.bd if you need manual reset.`, 'info');
-  showToast(`Password recovery requested for ${emailVal}`, 'info');
+  const btn = document.getElementById('forgotSendOtpBtn');
+  const spinner = document.getElementById('forgotSendOtpSpinner');
+  const label = document.getElementById('forgotSendOtpLabel');
+  if (btn) btn.disabled = true;
+  if (spinner) spinner.classList.remove('hidden');
+  if (label) label.textContent = 'Checking account...';
+
+  try {
+    // Step 1: Strictly verify the email exists in Supabase public.profiles BEFORE sending any OTP
+    const { data: profileRow, error: lookupErr } = await client
+      .from('profiles')
+      .select('id, email')
+      .ilike('email', cleanEmail)
+      .maybeSingle();
+
+    if (lookupErr || !profileRow) {
+      const notFoundMsg = 'No account found with this email address. Please sign up first.';
+      showForgotAlert(notFoundMsg, 'error');
+      showToast(notFoundMsg, 'error');
+      return;
+    }
+
+    // Step 2: Account exists — trigger Supabase 6-digit recovery OTP email
+    if (label) label.textContent = 'Sending OTP...';
+    const { error: otpErr } = await client.auth.resetPasswordForEmail(cleanEmail);
+    if (otpErr) {
+      showForgotAlert(otpErr.message || 'Unable to send recovery OTP right now. Please try again.', 'error');
+      return;
+    }
+
+    pendingForgotResetEmail = cleanEmail;
+    isForgotOtpVerified = false;
+    const targetLabel = document.getElementById('forgotTargetEmailLabel');
+    if (targetLabel) targetLabel.textContent = cleanEmail;
+    const otpInput = document.getElementById('forgotOtpInput');
+    if (otpInput) otpInput.value = '';
+
+    document.getElementById('forgotStep1')?.classList.add('hidden');
+    document.getElementById('forgotStep2')?.classList.remove('hidden');
+    document.getElementById('forgotStep3')?.classList.add('hidden');
+
+    showToast(`Recovery OTP sent to ${cleanEmail}`, 'success');
+    setTimeout(() => otpInput?.focus(), 60);
+  } catch (err) {
+    showForgotAlert(err?.message || 'Error verifying account email.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+    if (spinner) spinner.classList.add('hidden');
+    if (label) label.textContent = 'Send Recovery OTP';
+  }
+}
+
+async function handleForgotVerifyOtp(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  showForgotAlert('');
+
+  const otpCode = (document.getElementById('forgotOtpInput')?.value || '').trim();
+  if (!pendingForgotResetEmail || !/^\d{6,8}$/.test(otpCode)) {
+    showForgotAlert('Please enter the 6-digit recovery OTP sent to your email.', 'error');
+    return;
+  }
+
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (!client || !client.auth) {
+    showForgotAlert('Authentication service is unavailable.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('forgotVerifyOtpBtn');
+  const spinner = document.getElementById('forgotVerifyOtpSpinner');
+  if (btn) btn.disabled = true;
+  if (spinner) spinner.classList.remove('hidden');
+
+  try {
+    const { data, error } = await client.auth.verifyOtp({
+      email: pendingForgotResetEmail,
+      token: otpCode,
+      type: 'recovery'
+    });
+
+    if (error || !data?.session) {
+      showForgotAlert(error?.message || 'Invalid or expired recovery OTP. Please check your email and try again.', 'error');
+      return;
+    }
+
+    isForgotOtpVerified = true;
+    document.getElementById('forgotStep2')?.classList.add('hidden');
+    document.getElementById('forgotStep3')?.classList.remove('hidden');
+    showToast('OTP verified! Enter your new password.', 'success');
+    setTimeout(() => document.getElementById('forgotNewPassword')?.focus(), 60);
+  } catch (err) {
+    showForgotAlert(err?.message || 'OTP verification failed.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+    if (spinner) spinner.classList.add('hidden');
+  }
+}
+
+async function handleForgotUpdatePassword(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  showForgotAlert('');
+
+  if (!isForgotOtpVerified || !pendingForgotResetEmail) {
+    showForgotAlert('Please verify your recovery OTP first.', 'error');
+    return;
+  }
+
+  const newPass = document.getElementById('forgotNewPassword')?.value || '';
+  const confirmPass = document.getElementById('forgotConfirmPassword')?.value || '';
+
+  if (newPass.length < 6) {
+    showForgotAlert('New password must be at least 6 characters long.', 'error');
+    return;
+  }
+  if (newPass !== confirmPass) {
+    showForgotAlert('Passwords do not match. Please re-enter.', 'error');
+    return;
+  }
+
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (!client || !client.auth) {
+    showForgotAlert('Authentication service is unavailable.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('forgotUpdatePassBtn');
+  const spinner = document.getElementById('forgotUpdatePassSpinner');
+  if (btn) btn.disabled = true;
+  if (spinner) spinner.classList.remove('hidden');
+
+  try {
+    const { error } = await client.auth.updateUser({ password: newPass });
+    if (error) {
+      showForgotAlert(error.message || 'Unable to update password. Please try again.', 'error');
+      return;
+    }
+
+    // Sync local registered user password cache cleanly if matched
+    const localIdx = registeredUsers.findIndex(u => (u.email || '').toLowerCase() === pendingForgotResetEmail);
+    if (localIdx !== -1) {
+      registeredUsers[localIdx].password = newPass;
+      saveUsersToStorage();
+    }
+
+    const updatedEmail = pendingForgotResetEmail;
+    pendingForgotResetEmail = '';
+    isForgotOtpVerified = false;
+
+    document.getElementById('forgotStep1')?.reset();
+    document.getElementById('forgotStep2')?.reset();
+    document.getElementById('forgotStep3')?.reset();
+    document.getElementById('forgotPasswordFlow')?.classList.add('hidden');
+    switchAuthTab('login');
+
+    const loginEmailEl = document.getElementById('loginEmail');
+    if (loginEmailEl) loginEmailEl.value = updatedEmail;
+
+    showAuthAlert('Password updated successfully! Please log in with your new password.', 'success');
+    showToast('Password updated successfully! You can now log in.', 'success');
+  } catch (err) {
+    showForgotAlert(err?.message || 'Error updating password.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+    if (spinner) spinner.classList.add('hidden');
+  }
+}
+
+function handleForgotPassword() {
+  openForgotPasswordFlow();
 }
 
 async function handleSellerRegisterSubmit(e) {
@@ -4627,6 +4854,10 @@ function loadData() {
       });
     }
 
+    // Prune retired excess textbook seed IDs from older localStorage caches
+    const retiredSeedIds = new Set(['item-7', 'item-8', 'item-10']);
+    items = items.filter(it => !retiredSeedIds.has(String(it.id || '')));
+
     // Normalize any legacy cached items to lowercase assets/ and clean repeated Unsplash URLs
     items.forEach(it => {
       if (it.seller && it.seller.avatar && it.seller.avatar.startsWith('Assets/')) {
@@ -5694,35 +5925,16 @@ function scrollToWantedBoard(e) {
 }
 
 // =========================================================================
-// DARK MODE, SIDE DRAWER & UTILITY MODAL
+// LIGHT THEME LOCK, SIDE DRAWER & UTILITY MODAL
 // =========================================================================
 
 function initTheme() {
-  const isDark = localStorage.getItem('campuskart_dark_mode') === 'true';
-  applyTheme(isDark);
-}
-
-function applyTheme(isDark) {
-  if (isDark) {
-    document.documentElement.classList.add('dark');
-    document.documentElement.setAttribute('data-theme', 'dark');
-    document.body.classList.add('dark', 'dark-mode');
-  } else {
-    document.documentElement.classList.remove('dark');
-    document.documentElement.setAttribute('data-theme', 'light');
-    document.body.classList.remove('dark', 'dark-mode');
-  }
-  const toggleBtn = document.getElementById('darkModeToggle');
-  if (toggleBtn) {
-    toggleBtn.setAttribute('aria-checked', isDark ? 'true' : 'false');
-  }
-}
-
-function toggleDarkMode() {
-  const isCurrentlyDark = document.documentElement.classList.contains('dark');
-  const next = !isCurrentlyDark;
-  localStorage.setItem('campuskart_dark_mode', String(next));
-  applyTheme(next);
+  try {
+    localStorage.removeItem('campuskart_dark_mode');
+  } catch (_) {}
+  document.documentElement.classList.remove('dark', 'dark-mode');
+  document.documentElement.setAttribute('data-theme', 'light');
+  document.body.classList.remove('dark', 'dark-mode');
 }
 
 function openSideDrawer() {
@@ -5755,25 +5967,15 @@ function openUtilityModal(section = 'help') {
   if (!modal || !body) return;
 
   if (section === 'settings') {
-    const isDark = document.documentElement.classList.contains('dark');
     body.innerHTML = `
       <div class="space-y-4">
         <h3 class="text-lg font-bold text-slate-900">Settings</h3>
         <div class="p-4 rounded-2xl bg-slate-50 border border-gray-200 flex items-center justify-between">
           <div>
-            <p class="text-sm font-semibold text-slate-800">Dark Appearance</p>
-            <p class="text-xs text-gray-500">Switch between light and dark theme</p>
-          </div>
-          <button type="button" onclick="toggleDarkMode(); openUtilityModal('settings');" class="px-3.5 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold cursor-pointer">
-            ${isDark ? 'Disable' : 'Enable'}
-          </button>
-        </div>
-        <div class="p-4 rounded-2xl bg-slate-50 border border-gray-200 flex items-center justify-between">
-          <div>
             <p class="text-sm font-semibold text-slate-800">Demo Listings Data</p>
             <p class="text-xs text-gray-500">Restore original NUB campus catalog</p>
           </div>
-          <button type="button" onclick="resetDemoData(); closeUtilityModal();" class="px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-indigo-300 text-xs font-semibold cursor-pointer">
+          <button type="button" onclick="resetDemoData(); closeUtilityModal();" class="px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-orange-300 text-xs font-semibold cursor-pointer">
             Reset Demo
           </button>
         </div>
@@ -7291,14 +7493,14 @@ function handleCartCheckout() {
 
 function getProductGalleryImages(item) {
   const categoryExtras = {
-    'Textbooks': ['assets/hero-books-stack.png', 'assets/prod-dsa-book.jpg'],
-    'Electronics': ['assets/hero-calculator.png', 'assets/hero-arduino-kit.png'],
-    'Stationery & Supplies': ['assets/hero-notebook-spiral.png', 'assets/prod-drafting-set.jpg'],
-    'Appliances': ['assets/prod-desk-lamp.jpg', 'assets/prod-electric-kettle.jpg'],
-    'Accessories': ['assets/prod-laptop-stand.jpg', 'assets/hero-breadboard.png'],
-    'Virtual Product': ['assets/prod-exam-bank-notes.jpg', 'assets/prod-microprocessor-manual.jpg']
+    'Textbooks': ['assets/prod-dsa-book.jpg', 'assets/prod-database-book.jpg', 'assets/prod-ai-book.jpg'],
+    'Electronics': ['assets/prod-casio-calc.jpg', 'assets/prod-vernier-caliper.jpg', 'assets/prod-laptop-stand.jpg'],
+    'Stationery & Supplies': ['assets/prod-drafting-set.jpg', 'assets/prod-exam-bank-notes.jpg', 'assets/prod-microprocessor-manual.jpg'],
+    'Appliances': ['assets/prod-desk-lamp.jpg', 'assets/prod-electric-kettle.jpg', 'assets/prod-laptop-stand.jpg'],
+    'Accessories': ['assets/prod-laptop-stand.jpg', 'assets/prod-vernier-caliper.jpg', 'assets/prod-desk-lamp.jpg'],
+    'Virtual Product': ['assets/prod-exam-bank-notes.jpg', 'assets/prod-microprocessor-manual.jpg', 'assets/prod-database-book.jpg']
   };
-  const extras = categoryExtras[item.category] || ['assets/hero-books-stack.png', 'assets/hero-notebook-spiral.png'];
+  const extras = categoryExtras[item.category] || ['assets/prod-dsa-book.jpg', 'assets/prod-laptop-stand.jpg'];
   const pool = [item.image, ...extras].filter(Boolean);
   return Array.from(new Set(pool)).slice(0, 3);
 }
@@ -7494,8 +7696,8 @@ function renderProductDetailsView(itemId) {
           ${gallery.map((thumbUrl, idx) => `
             <button type="button"
                     onclick="selectDetailsGalleryThumb('${thumbUrl}', this)"
-                    class="details-gallery-thumb aspect-[4/3] rounded-xl overflow-hidden border-2 transition cursor-pointer ${idx === 0 ? 'border-orange-500 ring-2 ring-orange-500/30' : 'border-slate-200 hover:border-orange-300'}">
-              <img src="${thumbUrl}" alt="Thumbnail ${idx + 1}" class="w-full h-full object-cover" loading="lazy" onerror="handleItemImageError(this, '${item.category || ''}')" />
+                    class="details-gallery-thumb aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border-2 transition cursor-pointer ${idx === 0 ? 'border-orange-500 ring-2 ring-orange-500/30' : 'border-slate-200 hover:border-orange-300'}">
+              <img src="${thumbUrl}" alt="Thumbnail ${idx + 1}" class="w-full h-full object-cover" onerror="handleItemImageError(this, '${item.category || ''}')" />
             </button>
           `).join('')}
         </div>
@@ -10329,7 +10531,11 @@ if (typeof window !== 'undefined') {
   window.goToRegStep = goToRegStep;
   window.openSideDrawer = openSideDrawer;
   window.closeSideDrawer = closeSideDrawer;
-  window.toggleDarkMode = toggleDarkMode;
+  window.openForgotPasswordFlow = openForgotPasswordFlow;
+  window.exitForgotPasswordFlow = exitForgotPasswordFlow;
+  window.handleForgotSendOtp = handleForgotSendOtp;
+  window.handleForgotVerifyOtp = handleForgotVerifyOtp;
+  window.handleForgotUpdatePassword = handleForgotUpdatePassword;
   window.openUtilityModal = openUtilityModal;
   window.closeUtilityModal = closeUtilityModal;
   window.toggleFilterPanel = toggleFilterPanel;

@@ -21,19 +21,6 @@
   --shadow-card-hover: 0 12px 28px -6px rgba(249, 115, 22, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
 }
 
-html.dark,
-body.dark {
-  --bg-page: #0b1120;
-  --bg-surface: #111827;
-  --bg-subtle: #1e293b;
-  --border-subtle: #1f2937;
-  --border-light: #1e293b;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.35);
-  --shadow-card-hover: 0 14px 30px -6px rgba(99, 102, 241, 0.22);
-}
-
 html, body {
   overflow-x: hidden;
   max-width: 100%;
@@ -266,11 +253,6 @@ body {
   font-weight: 700;
 }
 
-html.dark .auth-tab.active {
-  background-color: #1e293b;
-  color: #fb923c;
-}
-
 .profile-dropdown-menu {
   animation: dropdownSlide 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   transform-origin: top right;
@@ -336,12 +318,6 @@ html.dark .auth-tab.active {
   border: 1px solid #e5e7eb;
   border-radius: 1.15rem 1.15rem 1.15rem 0.25rem;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .chat-bubble-seller {
-  background: #1e293b !important;
-  color: #f8fafc !important;
-  border-color: #334155 !important;
 }
 
 /* ==========================================================================
@@ -476,23 +452,6 @@ html.dark .auth-tab.active {
 .toast-info .toast-badge { background-color: #f1f5f9; color: #334155; }
 .toast-info .toast-progress-bar { background: linear-gradient(90deg, #94a3b8, #475569); }
 
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .campuskart-toast {
-  background: rgba(15, 23, 42, 0.96) !important;
-  color: #f8fafc !important;
-  box-shadow: 0 18px 36px -6px rgba(0, 0, 0, 0.55) !important;
-}
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-success { border-color: rgba(52, 211, 153, 0.35) !important; }
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-primary { border-color: rgba(129, 140, 248, 0.35) !important; }
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-accent { border-color: rgba(167, 139, 250, 0.35) !important; }
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-status { border-color: rgba(45, 212, 191, 0.35) !important; }
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-warning { border-color: rgba(251, 191, 36, 0.35) !important; }
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-info { border-color: #334155 !important; }
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-info .toast-icon-box,
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .toast-info .toast-badge {
-  background-color: #1e293b !important;
-  color: #cbd5e1 !important;
-}
-
 /* Custom scrollbars */
 .no-scrollbar::-webkit-scrollbar { display: none !important; }
 .no-scrollbar { -ms-overflow-style: none !important; scrollbar-width: none !important; }
@@ -503,13 +462,14 @@ html.dark .auth-tab.active {
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
 /* ==========================================================================
-   UNIGO-INSPIRED CAMPUSKART HERO SLIDER (#heroSlider)
+   LIGHT-FIRST CAMPUSKART HERO SLIDER (#heroSlider)
    ========================================================================== */
 
 #heroSlider {
   position: relative;
   width: 100%;
-  height: 290px;
+  min-height: 220px;
+  height: auto;
   overflow: hidden;
   touch-action: pan-y;
   user-select: none;
@@ -543,6 +503,15 @@ html.dark .auth-tab.active {
   transform: translate3d(0, 0, 0);
   pointer-events: auto;
   z-index: 2;
+}
+
+@media (max-width: 639px) {
+  #heroSlider .hero-slide.is-active {
+    position: relative;
+    height: auto;
+    min-height: 220px;
+    padding-bottom: 2.75rem !important;
+  }
 }
 
 #heroSlider .hero-dot-pill {
@@ -589,25 +558,6 @@ html.dark .auth-tab.active {
   background: #f97316;
   color: #ffffff;
   border-color: #f97316;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-dot-pill {
-  background-color: rgba(255, 255, 255, 0.28);
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #heroSlider .hero-dot-pill.is-active {
-  background-color: #f97316;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .hero-slider-arrow {
-  background: rgba(30, 41, 59, 0.92);
-  border-color: #334155;
-  color: #f8fafc;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .community-reply-box {
-  background-color: #0f172a !important;
-  border-color: #334155 !important;
 }
 
 /* Mobile Smoothness (< 768px): Zero nested blur & continuous keyframe animations */
@@ -675,29 +625,6 @@ html.dark .auth-tab.active {
   opacity: 0.72;
 }
 
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .wanted-card {
-  background-color: #1e293b;
-  border-color: #334155;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .urgency-urgent {
-  background-color: rgba(244, 63, 94, 0.18);
-  color: #fda4af;
-  border-color: rgba(251, 113, 133, 0.35);
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .urgency-exam {
-  background-color: rgba(245, 158, 11, 0.18);
-  color: #fcd34d;
-  border-color: rgba(251, 191, 36, 0.35);
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .urgency-standard {
-  background-color: rgba(99, 102, 241, 0.2);
-  color: #c7d2fe;
-  border-color: rgba(129, 140, 248, 0.38);
-}
-
 /* ==========================================================================
    SLIDE-OVER REALTIME CHAT DRAWER (#chatDrawer)
    ========================================================================== */
@@ -706,87 +633,6 @@ html.dark .auth-tab.active {
   box-shadow: -12px 0 36px -8px rgba(15, 23, 42, 0.18);
 }
 
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatDrawer {
-  background-color: #0f172a !important;
-  border-left-color: #334155 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatMessagesContainer {
-  background-color: #020617 !important;
-  color: #e2e8f0 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatForm {
-  background-color: #0f172a !important;
-  border-top-color: #334155 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatInput {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-  color: #f8fafc !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatInput::placeholder {
-  color: #94a3b8 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .chat-drawer-bubble-peer {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-  color: #f1f5f9 !important;
-}
-
 #inboxDrawer {
   box-shadow: -12px 0 36px -8px rgba(15, 23, 42, 0.18);
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #inboxDrawer {
-  background-color: #0f172a !important;
-  border-left-color: #334155 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #inboxConversationsContainer {
-  background-color: #020617 !important;
-  color: #e2e8f0 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .inbox-thread-row {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #meetupPillsStrip {
-  background-color: #0f172a !important;
-  border-top-color: #334155 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .meetup-pill {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-  color: #cbd5e1 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #chatOfferBar {
-  background-color: rgba(79, 70, 229, 0.18) !important;
-  border-top-color: #312e81 !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) #offerAmountInput {
-  background-color: #1e293b !important;
-  border-color: #4338ca !important;
-  color: #f8fafc !important;
-}
-
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .offer-bubble-card {
-  background-color: #1e293b !important;
-  border-color: #4338ca !important;
-  color: #f8fafc !important;
-}
-
-/* Admin & Moderation Panel Dark Mode Overrides */
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .admin-stat-card,
-:is(html.dark, body.dark, body.dark-mode, [data-theme="dark"]) .admin-row-card {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
 }
