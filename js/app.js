@@ -123,6 +123,7 @@ const STORAGE_USERS_KEY = 'campuskart_registered_users_v2';
 const STORAGE_REVIEWS_KEY = 'campuskart_reviews_v2';
 const STORAGE_REQUESTS_KEY = 'campuskart_wanted_requests_v1';
 const STORAGE_REPORTS_KEY = 'campuskart_reports_v1';
+const STORAGE_CART_KEY = 'campuskart_cart_v1';
 
 const DEMO_ADMIN_USER = {
   id: 'admin-nub-1',
@@ -241,6 +242,11 @@ let currentWantedFilter = 'all';
 let currentAdminTab = 'reports';
 let currentAdminManageSubTab = 'listings';
 let currentActiveView = 'home';
+let previousNonDetailView = 'home';
+let virtualCategoryFilter = 'All';
+let currentDetailsItemId = null;
+let currentDetailsQty = 1;
+let cart = [];
 let communitySortMode = 'latest';
 let communityDeptFilter = 'All';
 
@@ -468,11 +474,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   try {
+    loadCartFromStorage();
     renderHomeSections();
     renderItems();
     renderVirtualProducts();
     renderWantedBoard();
     renderSellersSection();
+    updateCartBadge();
   } catch (e) {
     console.error('Critical render error:', e);
   }
@@ -798,17 +806,17 @@ function updateAuthUI() {
       });
     } else {
       navContainer.innerHTML = `
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1 sm:gap-1.5">
           <button type="button"
                   id="navLoginBtn"
                   onclick="openAuthModal('login')"
-                  class="px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                  class="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] sm:text-xs font-semibold transition cursor-pointer whitespace-nowrap">
             Login
           </button>
           <button type="button"
                   id="navSignupBtn"
                   onclick="openAuthModal('register')"
-                  class="px-3.5 sm:px-4 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold shadow-xs shadow-orange-500/20 transition cursor-pointer">
+                  class="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-[11px] sm:text-xs font-semibold shadow-xs shadow-orange-500/20 transition cursor-pointer whitespace-nowrap">
             Sign Up
           </button>
         </div>
@@ -1443,6 +1451,125 @@ async function handleLoginSubmit(e) {
     const action = pendingAuthAction;
     pendingAuthAction = null;
     action();
+  }
+}
+
+async function handleForgotPassword() {
+  const emailInput = document.getElementById('loginEmail');
+  const emailVal = (emailInput?.value || '').trim().toLowerCase();
+
+  if (!emailVal || !emailVal.includes('@')) {
+    showAuthAlert('Enter your @nub.ac.bd email above first, then click Forgot password.', 'warning');
+    emailInput?.focus();
+    return;
+  }
+
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (client && client.auth && typeof client.auth.resetPasswordForEmail === 'function') {
+    try {
+      const { error } = await client.auth.resetPasswordForEmail(emailVal, {
+        redirectTo: window.location.origin
+      });
+      if (!error) {
+        showAuthAlert(`Password reset instructions sent to ${emailVal}. Check your inbox!`, 'success');
+        showToast(`Reset link sent to ${emailVal}`, 'success');
+        return;
+      }
+    } catch (err) {
+      console.warn('Password reset notice:', err.message);
+    }
+  }
+
+  showAuthAlert(`Password recovery notice prepared for ${emailVal}. Contact admin@nub.ac.bd if you need manual reset.`, 'info');
+  showToast(`Password recovery requested for ${emailVal}`, 'info');
+}
+
+async function handleSellerRegisterSubmit(e) {
+  e.preventDefault();
+  const ownerName = (document.getElementById('sellerRegOwnerName')?.value || '').trim();
+  const shopName = (document.getElementById('sellerRegShopName')?.value || '').trim();
+  const email = (document.getElementById('sellerRegEmail')?.value || '').trim().toLowerCase();
+  const phone = (document.getElementById('sellerRegPhone')?.value || '').trim();
+  const password = document.getElementById('sellerRegPassword')?.value || '';
+  const selectedCats = Array.from(document.querySelectorAll('input[name="sellerCategories"]:checked')).map(el => el.value);
+  const submitBtn = document.getElementById('sellerRegSubmitBtn');
+
+  if (!ownerName || !shopName || !email || !phone) {
+    showToast('Please complete Owner Name, Shop Name, Email, and Phone Number.', 'warning');
+    return;
+  }
+  if (!isValidNubEmail(email)) {
+    showToast('Please use an official @nub.ac.bd student email for seller onboarding.', 'warning');
+    return;
+  }
+  if (password.length < 6) {
+    showToast('Seller account password must be at least 6 characters.', 'warning');
+    return;
+  }
+  if (selectedCats.length === 0) {
+    showToast('Please select at least one selling category.', 'warning');
+    return;
+  }
+
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    let existingIdx = registeredUsers.findIndex(u => (u.email || '').toLowerCase() === email);
+    const sellerProfile = {
+      id: existingIdx !== -1 ? registeredUsers[existingIdx].id : `seller-${Date.now()}`,
+      name: ownerName,
+      shopName,
+      email,
+      phone,
+      studentId: existingIdx !== -1 ? registeredUsers[existingIdx].studentId : '202110045',
+      department: existingIdx !== -1 ? (registeredUsers[existingIdx].department || 'CSE') : 'CSE',
+      sellerCategories: selectedCats,
+      password,
+      avatar: getStudentAvatarFallback(ownerName),
+      verified: true,
+      createdAt: new Date().toISOString()
+    };
+
+    if (existingIdx !== -1) {
+      registeredUsers[existingIdx] = Object.assign({}, registeredUsers[existingIdx], sellerProfile);
+    } else {
+      registeredUsers.push(sellerProfile);
+    }
+
+    currentUser = Object.assign({}, sellerProfile);
+    saveUsersToStorage();
+    saveSessionToStorage(currentUser);
+
+    // Optional background Supabase signup/profile sync (never blocks UI)
+    const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+    if (client && client.auth) {
+      client.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: ownerName,
+            shop_name: shopName,
+            phone,
+            seller_categories: selectedCats
+          }
+        }
+      }).catch(() => {});
+    }
+
+    updateAuthUI();
+    renderSellersSection();
+    e.target.reset();
+    showToast({
+      title: `Welcome, ${shopName}!`,
+      message: `Seller account active for ${selectedCats.join(', ')}. Ready to list items!`,
+      type: 'success',
+      actionType: 'item_posted',
+      icon: 'fa-solid fa-store'
+    });
+    navigateToView('home');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
 
@@ -3589,6 +3716,9 @@ async function handleToggleSold(itemId) {
   if (detailsModal && !detailsModal.classList.contains('hidden') && detailsModal.dataset.activeItemId === String(item.id)) {
     openDetailsModal(item.id);
   }
+  if (currentActiveView === 'details' && String(currentDetailsItemId) === String(item.id)) {
+    renderProductDetailsView(item.id);
+  }
 
   if (nextStatus === 'Available') {
     showToast({
@@ -5362,48 +5492,79 @@ function syncSidebarInputsFromFilters() {
   if (sellerEl) sellerEl.value = activeFilters.sellerQuery || '';
 }
 
-function navigateToView(viewName = 'home') {
-  const validViews = ['home', 'products', 'preowned', 'virtual', 'community'];
+function navigateToView(viewName = 'home', detailItemId = null) {
+  if (viewName === 'login' || viewName === 'register') {
+    openAuthModal(viewName);
+    return;
+  }
+
+  const validViews = ['home', 'products', 'preowned', 'virtual', 'community', 'cart', 'details', 'seller-register'];
   const target = validViews.includes(viewName) ? viewName : 'home';
+  if (currentActiveView && currentActiveView !== 'details') {
+    previousNonDetailView = currentActiveView;
+  }
   currentActiveView = target;
 
-  const viewHome = document.getElementById('viewHome');
-  const viewProducts = document.getElementById('viewProducts');
-  const viewVirtual = document.getElementById('viewVirtual');
-  const viewCommunity = document.getElementById('viewCommunity');
-  const ribbon = document.getElementById('quickFilterRibbon');
-  const titleEl = document.getElementById('productsViewTitle');
-
-  [viewHome, viewProducts, viewVirtual, viewCommunity].forEach(el => {
+  const sectionIds = [
+    'viewHome', 'viewProducts', 'viewVirtual', 'viewCommunity',
+    'viewCart', 'viewProductDetails', 'viewSellerRegister'
+  ];
+  sectionIds.forEach(id => {
+    const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
   });
 
+  const ribbon = document.getElementById('quickFilterRibbon');
+  const titleEl = document.getElementById('productsViewTitle');
+  const preownedBanner = document.getElementById('preownedBanner');
+
   if (target === 'home') {
-    viewHome?.classList.remove('hidden');
+    document.getElementById('viewHome')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.remove('hidden');
     renderHomeSections();
     renderSellersSection();
   } else if (target === 'products' || target === 'preowned') {
-    viewProducts?.classList.remove('hidden');
+    document.getElementById('viewProducts')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.remove('hidden');
     if (target === 'preowned') {
       activeFilters.condition = 'Pre-Owned';
-      if (titleEl) titleEl.textContent = 'Pre-Owned Items';
+      if (titleEl) titleEl.textContent = 'Pre-Owned Products';
+      if (preownedBanner) preownedBanner.classList.remove('hidden');
     } else {
       if (activeFilters.condition === 'Pre-Owned') activeFilters.condition = 'All';
       if (titleEl) titleEl.textContent = 'All Products';
+      if (preownedBanner) preownedBanner.classList.add('hidden');
     }
     syncSidebarInputsFromFilters();
     updateCategoryPillsUI();
     renderItems();
   } else if (target === 'virtual') {
-    viewVirtual?.classList.remove('hidden');
+    document.getElementById('viewVirtual')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.remove('hidden');
     renderVirtualProducts();
   } else if (target === 'community') {
-    viewCommunity?.classList.remove('hidden');
+    document.getElementById('viewCommunity')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.add('hidden');
     renderWantedBoard();
+  } else if (target === 'cart') {
+    document.getElementById('viewCart')?.classList.remove('hidden');
+    if (ribbon) ribbon.classList.add('hidden');
+    renderCartView();
+  } else if (target === 'details') {
+    document.getElementById('viewProductDetails')?.classList.remove('hidden');
+    if (ribbon) ribbon.classList.add('hidden');
+    renderProductDetailsView(detailItemId || currentDetailsItemId);
+  } else if (target === 'seller-register') {
+    document.getElementById('viewSellerRegister')?.classList.remove('hidden');
+    if (ribbon) ribbon.classList.add('hidden');
+    if (currentUser) {
+      const ownerEl = document.getElementById('sellerRegOwnerName');
+      const emailEl = document.getElementById('sellerRegEmail');
+      const phoneEl = document.getElementById('sellerRegPhone');
+      if (ownerEl && !ownerEl.value) ownerEl.value = currentUser.name || '';
+      if (emailEl && !emailEl.value) emailEl.value = currentUser.email || '';
+      if (phoneEl && !phoneEl.value) phoneEl.value = currentUser.phone || '';
+    }
   }
 
   document.querySelectorAll('[data-view-tab]').forEach(btn => {
@@ -6320,7 +6481,7 @@ function renderHomeSections() {
 
     const viewAllCard = `
       <div onclick="applyQuickRibbonFilter('featured')"
-           class="rounded-2xl border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/40 hover:bg-orange-50 p-4 flex flex-col items-center justify-center text-center gap-2.5 cursor-pointer transition group min-h-[210px]">
+           class="view-all-dashed-card rounded-2xl border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/40 hover:bg-orange-50 p-4 flex flex-col items-center justify-center text-center gap-2.5 cursor-pointer transition group min-h-[210px]">
         <div class="w-11 h-11 rounded-full bg-orange-100 text-orange-600 group-hover:bg-orange-500 group-hover:text-white flex items-center justify-center transition">
           <i class="fa-solid fa-arrow-right text-sm"></i>
         </div>
@@ -6355,15 +6516,41 @@ function renderHomeSections() {
   }
 }
 
+function setVirtualCategoryFilter(cat) {
+  virtualCategoryFilter = cat || 'All';
+  document.querySelectorAll('.virtual-cat-pill').forEach(btn => {
+    const val = btn.getAttribute('data-virtual-cat');
+    if (val === virtualCategoryFilter) {
+      btn.className = 'virtual-cat-pill active px-3.5 py-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold shrink-0 transition cursor-pointer';
+    } else {
+      btn.className = 'virtual-cat-pill px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-300 text-xs font-semibold shrink-0 transition cursor-pointer';
+    }
+  });
+  renderVirtualProducts();
+}
+
+function getVirtualItemSubcategory(it) {
+  if (it.virtualCategory) return it.virtualCategory;
+  const txt = `${it.title || ''} ${it.description || ''}`.toLowerCase();
+  if (/exam|question|formula|midterm|past/.test(txt)) return 'Exam Banks';
+  if (/assembly|emu8086|software|code|template|python|matlab/.test(txt)) return 'Software & Tools';
+  if (/tutor|session|mentoring|design/.test(txt)) return 'Tutoring & Services';
+  return 'Study Notes & PDFs';
+}
+
 function renderVirtualProducts() {
   const virtualGrid = document.getElementById('virtualItemsGrid');
   if (!virtualGrid) return;
 
-  const virtualItems = items.filter(it =>
+  let virtualItems = items.filter(it =>
     it.category === 'Virtual Product' ||
     it.isVirtual === true ||
     /notes|exam bank|manual|digital|software/i.test(`${it.title || ''} ${it.category || ''}`)
   );
+
+  if (virtualCategoryFilter && virtualCategoryFilter !== 'All') {
+    virtualItems = virtualItems.filter(it => getVirtualItemSubcategory(it) === virtualCategoryFilter);
+  }
 
   if (virtualItems.length === 0) {
     virtualGrid.innerHTML = `
@@ -6371,11 +6558,14 @@ function renderVirtualProducts() {
         <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg">
           <i class="fa-solid fa-globe"></i>
         </div>
-        <h3 class="text-sm font-bold text-slate-900 mb-1">No Virtual Products Yet</h3>
-        <p class="text-xs text-slate-500 mb-4">Share study notes, past exam banks, or software templates with NUB peers.</p>
-        <button type="button" onclick="openPostModal()" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer">
-          + Add Virtual Product
-        </button>
+        <h3 class="text-sm font-bold text-slate-900 mb-1">No Virtual Products Match</h3>
+        <p class="text-xs text-slate-500 mb-4">Try another digital category or list study notes, exam banks, or software templates.</p>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          ${virtualCategoryFilter !== 'All' ? `<button type="button" onclick="setVirtualCategoryFilter('All')" class="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">Show All Digital</button>` : ''}
+          <button type="button" onclick="openPostModal()" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer">
+            + Add Virtual Product
+          </button>
+        </div>
       </div>
     `;
     return;
@@ -6547,7 +6737,7 @@ function generateCardHtml(item, scopePrefix = 'main') {
     tagText = item.status === 'Completed' ? 'Completed' : 'Sold';
     tagStyle = 'bg-slate-100 text-slate-600';
   } else if (item.category === 'Virtual Product' || item.isVirtual) {
-    tagText = 'Digital';
+    tagText = 'Digital • Free Delivery';
     tagStyle = 'bg-teal-50 text-teal-700';
   } else if (item.transaction === 'Borrow') {
     tagText = 'Borrow';
@@ -6898,114 +7088,339 @@ function handleDetailsBorrowAction(itemId) {
   openRequestModal(itemId);
 }
 
-/**
- * Modern High-Conversion Item Details Modal
- */
+// =========================================================================
+// VIEW 6: SHOPPING CART & CHECKOUT CONTROLLER
+// =========================================================================
+
+function loadCartFromStorage() {
+  try {
+    const saved = localStorage.getItem(STORAGE_CART_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      cart = Array.isArray(parsed) ? parsed : [];
+    } else {
+      cart = [];
+    }
+  } catch (e) {
+    cart = [];
+  }
+}
+
+function saveCartToStorage() {
+  try {
+    localStorage.setItem(STORAGE_CART_KEY, JSON.stringify(cart));
+  } catch (e) {
+    console.warn('Could not save cart to localStorage:', e);
+  }
+}
+
+function updateCartBadge() {
+  const totalCount = cart.reduce((sum, entry) => sum + (Number(entry.quantity) || 1), 0);
+  [document.getElementById('navCartCount'), document.getElementById('drawerCartBadge')].forEach(el => {
+    if (!el) return;
+    el.textContent = String(totalCount);
+    if (totalCount > 0) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  });
+}
+
+function addToCart(itemId, qty = 1) {
+  const item = items.find(i => i.id === itemId);
+  if (!item) return;
+
+  if (isItemCompletedStatus(item.status)) {
+    showToast(`"${item.title}" is already marked as ${item.status}.`, 'warning');
+    return;
+  }
+
+  const addQty = Math.max(1, parseInt(qty, 10) || 1);
+  const existing = cart.find(entry => entry.itemId === itemId);
+  if (existing) {
+    existing.quantity = Math.min(10, (existing.quantity || 1) + addQty);
+  } else {
+    cart.push({ itemId, quantity: addQty, addedAt: new Date().toISOString() });
+  }
+
+  saveCartToStorage();
+  updateCartBadge();
+  if (currentActiveView === 'cart') renderCartView();
+
+  showToast({
+    title: 'Added to Cart!',
+    message: `${addQty}x "${item.title}" added to your CampusKart cart.`,
+    type: 'success',
+    icon: 'fa-solid fa-cart-plus'
+  });
+}
+
+function updateCartQty(itemId, delta) {
+  const idx = cart.findIndex(entry => entry.itemId === itemId);
+  if (idx === -1) return;
+  const nextQty = (Number(cart[idx].quantity) || 1) + delta;
+  if (nextQty <= 0) {
+    cart.splice(idx, 1);
+  } else {
+    cart[idx].quantity = Math.min(10, nextQty);
+  }
+  saveCartToStorage();
+  updateCartBadge();
+  renderCartView();
+}
+
+function removeFromCart(itemId) {
+  cart = cart.filter(entry => entry.itemId !== itemId);
+  saveCartToStorage();
+  updateCartBadge();
+  renderCartView();
+  showToast('Item removed from cart.', 'info');
+}
+
+function renderCartView() {
+  const emptyEl = document.getElementById('cartEmptyState');
+  const filledEl = document.getElementById('cartFilledContainer');
+  const itemsContainer = document.getElementById('cartItemsContainer');
+  const countLabel = document.getElementById('cartItemsCountLabel');
+  const subtotalEl = document.getElementById('cartSubtotalValue');
+  const totalEl = document.getElementById('cartTotalValue');
+  if (!emptyEl || !filledEl || !itemsContainer) return;
+
+  // Resolve valid items still in catalog
+  const validEntries = cart
+    .map(entry => ({ entry, item: items.find(i => i.id === entry.itemId) }))
+    .filter(pair => Boolean(pair.item));
+
+  const totalUnits = validEntries.reduce((sum, pair) => sum + (Number(pair.entry.quantity) || 1), 0);
+  if (countLabel) {
+    countLabel.textContent = `${totalUnits} item${totalUnits === 1 ? '' : 's'}`;
+  }
+
+  if (validEntries.length === 0) {
+    emptyEl.classList.remove('hidden');
+    filledEl.classList.add('hidden');
+    return;
+  }
+
+  emptyEl.classList.add('hidden');
+  filledEl.classList.remove('hidden');
+
+  let subtotal = 0;
+  itemsContainer.innerHTML = validEntries.map(({ entry, item }) => {
+    const unitPrice = Number(item.price) || 0;
+    const qty = Number(entry.quantity) || 1;
+    const lineTotal = unitPrice * qty;
+    subtotal += lineTotal;
+    const shortLoc = (item.location || 'NUB Ashkona').split(',')[0];
+
+    return `
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+        <img src="${item.image}"
+             alt="${escapeHtml(item.title)}"
+             onclick="openDetailsModal('${item.id}')"
+             class="w-full sm:w-24 h-36 sm:h-24 rounded-xl object-cover bg-slate-100 shrink-0 cursor-pointer"
+             loading="lazy"
+             onerror="handleItemImageError(this, '${item.category || ''}')" />
+
+        <div class="flex-1 min-w-0 space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold">${escapeHtml(item.category || 'Campus Item')}</span>
+            <span class="text-[11px] text-slate-400 font-mono">${escapeHtml(item.courseCode || 'General')}</span>
+          </div>
+          <h3 onclick="openDetailsModal('${item.id}')" class="text-sm font-bold text-slate-900 hover:text-orange-600 transition cursor-pointer truncate">
+            ${escapeHtml(item.title)}
+          </h3>
+          <p class="text-xs text-slate-500 truncate">
+            Seller: <span class="font-semibold text-slate-700">${escapeHtml(item.seller?.name || 'NUB Student')}</span> &bull; ${escapeHtml(shortLoc)}
+          </p>
+        </div>
+
+        <div class="flex sm:flex-col items-center sm:items-end justify-between gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
+          <div class="text-left sm:text-right">
+            <p class="text-base font-black text-orange-500">${unitPrice > 0 ? `৳${lineTotal}` : (item.priceLabel || 'FREE')}</p>
+            <p class="text-[10px] text-slate-400">${unitPrice > 0 ? `৳${unitPrice} each` : 'Campus pickup'}</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
+              <button type="button" onclick="updateCartQty('${item.id}', -1)" aria-label="Decrease quantity" class="w-7 h-7 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">-</button>
+              <span class="px-2.5 text-xs font-bold text-slate-900">${qty}</span>
+              <button type="button" onclick="updateCartQty('${item.id}', 1)" aria-label="Increase quantity" class="w-7 h-7 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">+</button>
+            </div>
+            <button type="button" onclick="removeFromCart('${item.id}')" aria-label="Remove item" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center text-xs transition cursor-pointer">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (subtotalEl) subtotalEl.textContent = `৳${subtotal}`;
+  if (totalEl) totalEl.textContent = `৳${subtotal}`;
+}
+
+function handleCartCheckout() {
+  if (cart.length === 0) {
+    showToast('Add at least one campus item to your cart before checkout.', 'warning');
+    return;
+  }
+  if (!currentUser) {
+    pendingAuthAction = () => navigateToView('cart');
+    openAuthModal('login', 'Please log in or create your NUB student account to proceed with checkout.');
+    return;
+  }
+
+  const totalUnits = cart.reduce((sum, entry) => sum + (Number(entry.quantity) || 1), 0);
+  cart = [];
+  saveCartToStorage();
+  updateCartBadge();
+  renderCartView();
+
+  showToast({
+    title: 'Campus Pickup Order Confirmed!',
+    message: `${totalUnits} item${totalUnits === 1 ? '' : 's'} reserved for Ashkona meetup. Chat with sellers in Inbox anytime.`,
+    type: 'success',
+    actionType: 'item_posted',
+    icon: 'fa-solid fa-circle-check'
+  });
+  navigateToView('home');
+}
+
+// =========================================================================
+// VIEW 7: PRODUCT DETAILS PAGE / CONVERSION VIEW
+// =========================================================================
+
+function getProductGalleryImages(item) {
+  const categoryExtras = {
+    'Textbooks': ['assets/hero-books-stack.png', 'assets/prod-dsa-book.jpg'],
+    'Electronics': ['assets/hero-calculator.png', 'assets/hero-arduino-kit.png'],
+    'Stationery & Supplies': ['assets/hero-notebook-spiral.png', 'assets/prod-drafting-set.jpg'],
+    'Appliances': ['assets/prod-desk-lamp.jpg', 'assets/prod-electric-kettle.jpg'],
+    'Accessories': ['assets/prod-laptop-stand.jpg', 'assets/hero-breadboard.png'],
+    'Virtual Product': ['assets/prod-exam-bank-notes.jpg', 'assets/prod-microprocessor-manual.jpg']
+  };
+  const extras = categoryExtras[item.category] || ['assets/hero-books-stack.png', 'assets/hero-notebook-spiral.png'];
+  const pool = [item.image, ...extras].filter(Boolean);
+  return Array.from(new Set(pool)).slice(0, 3);
+}
+
+function selectDetailsGalleryThumb(imgUrl, thumbBtn) {
+  const mainImg = document.getElementById('detailsMainImage');
+  if (mainImg && imgUrl) mainImg.src = imgUrl;
+  document.querySelectorAll('.details-gallery-thumb').forEach(btn => {
+    btn.classList.remove('border-orange-500', 'ring-2', 'ring-orange-500/30');
+    btn.classList.add('border-slate-200');
+  });
+  if (thumbBtn) {
+    thumbBtn.classList.remove('border-slate-200');
+    thumbBtn.classList.add('border-orange-500', 'ring-2', 'ring-orange-500/30');
+  }
+}
+
+function adjustDetailsQty(delta) {
+  currentDetailsQty = Math.max(1, Math.min(10, (currentDetailsQty || 1) + delta));
+  const el = document.getElementById('detailsQtyDisplay');
+  if (el) el.textContent = String(currentDetailsQty);
+}
+
+function buyNowItem(itemId) {
+  const item = items.find(i => i.id === itemId);
+  if (!item) return;
+  if (isItemCompletedStatus(item.status)) {
+    showToast(`This listing is marked as ${item.status}.`, 'warning');
+    return;
+  }
+  const existing = cart.find(e => e.itemId === itemId);
+  if (!existing) {
+    cart.push({ itemId, quantity: currentDetailsQty || 1, addedAt: new Date().toISOString() });
+    saveCartToStorage();
+    updateCartBadge();
+  }
+  navigateToView('cart');
+}
+
+function shareProductLink(itemId) {
+  const item = items.find(i => i.id === itemId);
+  const shareUrl = `${window.location.origin}${window.location.pathname}#item=${encodeURIComponent(itemId)}`;
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(shareUrl).catch(() => {});
+  }
+  showToast({
+    title: 'Share Link Copied!',
+    message: item ? `Copied link for "${item.title}" to clipboard.` : 'Product link copied!',
+    type: 'success',
+    icon: 'fa-solid fa-share-nodes'
+  });
+}
+
 function openDetailsModal(itemId) {
   let item = items.find(i => i.id === itemId);
-  if (!item) {
-    // Resilient fallback for banner links
-    if (itemId === 'ck-101') item = items.find(i => i.id === 'item-1');
-    else if (itemId === 'ck-102') item = items.find(i => i.id === 'item-2');
-    else if (itemId === 'ck-103') item = items.find(i => i.id === 'item-3');
-    else if (itemId === 'ck-104') item = items.find(i => i.id === 'item-4');
-    else if (itemId === 'ck-105') item = items.find(i => i.id === 'item-5');
-    else if (typeof itemId === 'string' && itemId.startsWith('ck-')) {
-      const idx = parseInt(itemId.replace(/\D/g, '')) - 101;
-      item = items[idx] || items[0];
-    }
+  if (!item && typeof itemId === 'string' && itemId.startsWith('ck-')) {
+    const idx = parseInt(itemId.replace(/\D/g, ''), 10) - 101;
+    item = items[idx] || items[0];
   }
   if (!item) item = items[0];
   if (!item) return;
 
-  const modal = document.getElementById('itemDetailsModal');
-  const content = document.getElementById('itemDetailsContent');
-  if (!modal || !content) return;
+  currentDetailsItemId = item.id;
+  currentDetailsQty = 1;
+
+  // Close secondary modals cleanly if switching into details view
+  document.getElementById('dashboardModal')?.classList.add('hidden');
+  document.getElementById('itemDetailsModal')?.classList.add('hidden');
+  document.body.classList.remove('overflow-hidden');
+
+  navigateToView('details', item.id);
+}
+
+function renderProductDetailsView(itemId) {
+  const item = items.find(i => i.id === itemId) || items[0];
+  const container = document.getElementById('productDetailsContent') || document.getElementById('itemDetailsContent');
+  if (!item || !container) return;
 
   const isWishlisted = wishlist.has(item.id);
-  const isOwner = currentUser && item.seller.studentId === currentUser.studentId;
-
-  // Condition Badge Styling
-  let conditionClass = 'condition-good';
-  let conditionIcon = 'fa-check-circle';
-  if (item.condition === 'Brand New') {
-    conditionClass = 'condition-brand-new';
-    conditionIcon = 'fa-certificate';
-  } else if (item.condition === 'Like New') {
-    conditionClass = 'condition-like-new';
-    conditionIcon = 'fa-sparkles';
-  } else if (item.condition === 'Fair') {
-    conditionClass = 'condition-fair';
-    conditionIcon = 'fa-tag';
-  }
-
-  // Transaction Badge Styling
-  let transactionClass = 'transaction-sell';
-  let transactionIcon = 'fa-tag';
-  let transactionLabel = 'FOR SALE';
-  if (item.transaction === 'Borrow') {
-    transactionClass = 'transaction-borrow';
-    transactionIcon = 'fa-clock';
-    transactionLabel = 'AVAILABLE TO BORROW';
-  } else if (item.transaction === 'Exchange') {
-    transactionClass = 'transaction-exchange';
-    transactionIcon = 'fa-right-left';
-    transactionLabel = 'OPEN TO EXCHANGE';
-  }
-
-  // Status Machine Message Banner
+  const isOwner = currentUser && item.seller && item.seller.studentId === currentUser.studentId;
   const isCompleted = isItemCompletedStatus(item.status);
+  const gallery = getProductGalleryImages(item);
+
+  let conditionClass = 'condition-good';
+  if (item.condition === 'Brand New') conditionClass = 'condition-brand-new';
+  else if (item.condition === 'Like New') conditionClass = 'condition-like-new';
+  else if (item.condition === 'Fair') conditionClass = 'condition-fair';
+
+  let transactionLabel = 'FOR SALE';
+  if (item.transaction === 'Borrow') transactionLabel = 'BORROW';
+  else if (item.transaction === 'Exchange') transactionLabel = 'EXCHANGE';
+
+  const hasDiscount = item.originalPrice && Number(item.originalPrice) > Number(item.price || 0);
+  const discountPct = hasDiscount ? Math.round(((Number(item.originalPrice) - Number(item.price || 0)) / Number(item.originalPrice)) * 100) : 0;
+
   let statusBannerHtml = '';
   if (isCompleted) {
     statusBannerHtml = `
       <div class="p-3 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700 flex items-center justify-between">
-        <span class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-bag-shopping text-slate-600"></i> This listing has been marked as ${item.status} by the seller</span>
+        <span class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-bag-shopping"></i> Marked as ${item.status} by seller</span>
         <span class="text-[10px] bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full font-bold">${item.status}</span>
-      </div>
-    `;
+      </div>`;
   } else if (item.status === 'Requested') {
     statusBannerHtml = `
       <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center justify-between">
-        <span class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-clock text-amber-600"></i> Request currently pending owner review</span>
-        <span class="text-[10px] bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full font-bold">Pending</span>
-      </div>
-    `;
-  } else if (item.status === 'Borrowed' || item.status === 'In Exchange') {
-    const remaining = item.borrowDetails ? getDaysRemaining(item.borrowDetails.dueDate) : { label: 'Borrowed', isUrgent: false };
-    statusBannerHtml = `
-      <div class="p-3 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900 flex items-center justify-between">
-        <span class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-arrows-spin text-purple-600"></i> Currently borrowed by a classmate (${remaining.label})</span>
-        <span class="text-[10px] bg-purple-200/80 text-purple-900 px-2 py-0.5 rounded-full font-bold">On Loan</span>
-      </div>
-    `;
+        <span class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-clock"></i> Request currently pending owner review</span>
+      </div>`;
   }
 
-  // Action Buttons Group: Owner Single-Click Sold Toggle OR Peer Actions
   let actionButtonsHtml = '';
   if (isOwner) {
     const toggleBtnLabel = isCompleted ? 'Relist as Available' : getMarkCompletedButtonLabel(item);
-    const toggleBtnClasses = isCompleted
-      ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
-      : 'bg-slate-900 hover:bg-slate-800 text-white shadow-sm';
-    const toggleBtnIcon = isCompleted ? 'fa-arrow-rotate-left' : 'fa-check-double';
-
     actionButtonsHtml = `
-      <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs w-full shadow-sm">
-        <span class="text-indigo-900 font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-user-shield text-indigo-600 text-sm"></i>
-          <span>You own this listing</span>
+      <div class="p-3.5 bg-orange-50 border border-orange-200 rounded-2xl flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <span class="text-orange-800 font-bold flex items-center gap-1.5">
+          <i class="fa-solid fa-user-shield"></i> You own this listing
         </span>
         <div class="flex items-center gap-2 flex-wrap">
-          <button type="button"
-                  id="detailsMarkSoldToggleBtn"
-                  onclick="handleToggleSold('${item.id}')"
-                  class="px-3.5 py-1.5 ${toggleBtnClasses} rounded-lg font-bold text-xs transition inline-flex items-center gap-1.5 active:scale-95 cursor-pointer">
-            <i class="fa-solid ${toggleBtnIcon} text-[10px]"></i>
-            <span>${toggleBtnLabel}</span>
+          <button type="button" id="detailsMarkSoldToggleBtn" onclick="handleToggleSold('${item.id}')" class="px-3.5 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition active:scale-95 cursor-pointer">
+            ${toggleBtnLabel}
           </button>
-          <button type="button" 
-                  onclick="closeDetailsModal(); openDashboard('listings');" 
-                  class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer">
+          <button type="button" onclick="openDashboard('listings')" class="px-3.5 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs transition active:scale-95 cursor-pointer">
             Dashboard
           </button>
         </div>
@@ -7013,320 +7428,207 @@ function openDetailsModal(itemId) {
     `;
   } else if (isCompleted) {
     actionButtonsHtml = `
-      <div class="flex flex-col sm:flex-row gap-2.5 w-full details-action-group">
-        <button type="button"
-                disabled
-                class="flex-1 py-3 px-4 bg-slate-100 border border-slate-200 text-slate-500 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
-          <i class="fa-solid fa-bag-shopping"></i>
-          <span>Listing Marked as ${item.status}</span>
-        </button>
-      </div>
+      <button type="button" disabled class="w-full py-3 px-4 bg-slate-100 border border-slate-200 text-slate-500 rounded-full text-xs sm:text-sm font-semibold cursor-not-allowed">
+        Listing Marked as ${item.status}
+      </button>
     `;
   } else {
     actionButtonsHtml = `
-      <div class="flex flex-col sm:flex-row gap-2.5 w-full details-action-group">
-        <!-- Primary Button: Chat / Make Offer -->
-        <button type="button" 
-                id="modalPrimaryOfferBtn" 
-                onclick="handleDetailsChatOfferAction('${item.id}')" 
-                class="flex-1 py-3 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-full text-xs sm:text-sm font-semibold shadow-sm shadow-indigo-600/25 transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer">
-          <i class="fa-solid fa-comments"></i>
-          <span>Chat / Make Offer</span>
-        </button>
+      <div class="space-y-3">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="text-xs font-bold text-slate-600">Quantity:</span>
+          <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
+            <button type="button" onclick="adjustDetailsQty(-1)" class="w-8 h-8 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">-</button>
+            <span id="detailsQtyDisplay" class="px-3 text-xs font-extrabold text-slate-900">${currentDetailsQty}</span>
+            <button type="button" onclick="adjustDetailsQty(1)" class="w-8 h-8 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">+</button>
+          </div>
+          <span class="text-[11px] text-emerald-600 font-semibold"><i class="fa-solid fa-check-circle mr-1"></i>Available for campus pickup</span>
+        </div>
 
-        <!-- Secondary Button: Request to Borrow -->
-        <button type="button" 
-                id="modalSecondaryBorrowBtn" 
-                onclick="handleDetailsBorrowAction('${item.id}')" 
-                class="flex-1 py-3 px-4 bg-white border border-indigo-200 hover:border-indigo-400 text-indigo-700 rounded-full text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer">
-          <i class="fa-solid fa-clock"></i>
-          <span>Request to Borrow</span>
-        </button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" onclick="addToCart('${item.id}', currentDetailsQty)" class="py-3 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-orange-500/25 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-cart-plus"></i>
+            <span>Add to Cart</span>
+          </button>
+          <button type="button" onclick="buyNowItem('${item.id}')" class="py-3 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-bolt text-orange-400"></i>
+            <span>Buy Now</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" id="modalPrimaryOfferBtn" onclick="openChatDrawer('${item.id}')" class="py-2.5 px-4 rounded-full bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <i class="fa-regular fa-comment-dots"></i>
+            <span>Chat with Seller</span>
+          </button>
+          <button type="button" id="modalSecondaryBorrowBtn" onclick="${item.transaction === 'Sell' ? `openMakeOfferModal('${item.id}')` : `handleDetailsBorrowAction('${item.id}')`}" class="py-2.5 px-4 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 hover:text-orange-600 text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid ${item.transaction === 'Sell' ? 'fa-tag' : 'fa-clock'}"></i>
+            <span>${item.transaction === 'Sell' ? 'Make an Offer' : (item.transaction === 'Exchange' ? 'Propose Swap' : 'Request Borrow')}</span>
+          </button>
+        </div>
       </div>
     `;
   }
 
-  // Seller recent peer reviews
-  const sellerReviews = reviews.filter(r => r.sellerId === item.seller.studentId).slice(0, 2);
+  const sellerReviews = reviews.filter(r => r.sellerId === item.seller?.studentId).slice(0, 2);
 
-  content.innerHTML = `
-    <div class="space-y-5">
-      <!-- 1. FULL-WIDTH ITEM IMAGE WITH CLEAN ROUNDED CORNERS -->
-      <div class="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-900 border border-slate-200/90 shadow-md group item-details-image-container">
-        <div class="relative w-full h-56 sm:h-72 md:h-84 overflow-hidden bg-slate-950">
-          <img src="${item.image}" 
-               alt="${item.title}" 
-               class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
+  container.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+      <!-- Left Column: Gallery + Specifications (6 cols) -->
+      <div class="lg:col-span-6 space-y-4">
+        <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+          <img id="detailsMainImage"
+               src="${gallery[0]}"
+               alt="${escapeHtml(item.title)}"
+               class="w-full h-full object-cover"
                onerror="handleItemImageError(this, '${item.category || ''}')" />
-          
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-black/25 pointer-events-none"></div>
-
-          <!-- Top-Left Floating Badges -->
-          <div class="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-wrap gap-2 items-center">
-            <span class="${transactionClass} px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-md flex items-center gap-1.5">
-              <i class="fa-solid ${transactionIcon}"></i>
-              ${transactionLabel}
-            </span>
-            <span class="status-pill ${isCompleted ? (item.status === 'Completed' ? 'status-completed' : 'status-sold') : (item.status === 'Requested' ? 'status-requested' : (item.status === 'Borrowed' ? 'status-borrowed' : 'status-available'))} shadow-md">
-              <i class="fa-solid ${isCompleted ? 'fa-bag-shopping' : (item.status === 'Requested' ? 'fa-clock' : (item.status === 'Borrowed' ? 'fa-arrows-spin' : 'fa-circle-check'))} text-[10px]"></i>
-              ${item.status || 'Available'}
-            </span>
+          <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+            <span class="px-2.5 py-1 rounded-lg bg-orange-500 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-xs">${transactionLabel}</span>
+            <span class="badge ${conditionClass} px-2.5 py-1 rounded-lg text-[10px] font-bold shadow-xs">${item.condition}</span>
           </div>
-
-          <!-- Top-Right Wishlist Button -->
-          <div class="absolute top-3 right-12 sm:top-4 sm:right-16">
-            <button type="button" 
-                    onclick="event.stopPropagation(); toggleWishlist('${item.id}', this);" 
-                    class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/90 hover:bg-white text-slate-700 shadow-md flex items-center justify-center transition active:scale-95" 
-                    title="${isWishlisted ? 'Remove from saved' : 'Save to wishlist'}">
-              <i class="${isWishlisted ? 'fa-solid fa-heart text-rose-500' : 'fa-regular fa-heart text-slate-600'} text-sm sm:text-base"></i>
-            </button>
-          </div>
-
-          <!-- Bottom Floating Bar on Image -->
-          <div class="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <!-- Condition Badge -->
-              <span class="badge ${item.condition === 'Good' || item.condition === 'Like New' || item.condition === 'Brand New' ? 'badge-highlight' : ''} ${conditionClass} px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold shadow-md flex items-center gap-1">
-                <i class="fa-solid ${conditionIcon} text-[10px]"></i>
-                Condition: ${item.condition}
-              </span>
-
-              <!-- Course Code Badge -->
-              <button type="button" 
-                      onclick="closeDetailsModal(); filterByCourseTag('${item.courseCode}');" 
-                      class="tag course-badge px-2.5 sm:px-3 py-1 rounded-xl text-xs font-black bg-white/95 text-slate-900 hover:text-indigo-600 hover:bg-white shadow-md flex items-center gap-1 transition cursor-pointer" 
-                      title="Filter listings by ${item.courseCode}">
-                <i class="fa-solid fa-book-open text-indigo-600 text-[10px]"></i>
-                ${item.courseCode}
-              </button>
-            </div>
-
-            <div class="text-[11px] text-white/90 font-medium bg-black/50 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 shadow-xs">
-              <i class="fa-regular fa-clock mr-1 text-slate-300"></i>Posted ${item.postedAt || item.datePosted || 'Just now'}
-            </div>
-          </div>
+          ${(item.isVirtual || item.category === 'Virtual Product') ? `<span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-teal-600 text-white text-[10px] font-bold shadow-xs"><i class="fa-solid fa-globe mr-1"></i>Digital • Free Delivery</span>` : ''}
         </div>
-      </div>
 
-      <!-- 2. TITLE, CATEGORY & PRICING HEADER -->
-      <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-slate-100">
-        <div class="space-y-1.5 flex-1 min-w-0">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2 text-xs font-semibold text-indigo-600 uppercase tracking-wider">
-              <span>${item.category}</span>
-              <span>&bull;</span>
-              <span>Course Code: ${item.courseCode}</span>
-            </div>
+        <!-- Clickable Thumbnail Strip -->
+        <div class="grid grid-cols-3 gap-2.5">
+          ${gallery.map((thumbUrl, idx) => `
             <button type="button"
-                    onclick="openReportModal('${item.id}')"
-                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-[11px] font-semibold transition cursor-pointer shrink-0">
-              <i class="fa-regular fa-flag text-[10px]"></i>
-              <span>Report Item</span>
+                    onclick="selectDetailsGalleryThumb('${thumbUrl}', this)"
+                    class="details-gallery-thumb aspect-[4/3] rounded-xl overflow-hidden border-2 transition cursor-pointer ${idx === 0 ? 'border-orange-500 ring-2 ring-orange-500/30' : 'border-slate-200 hover:border-orange-300'}">
+              <img src="${thumbUrl}" alt="Thumbnail ${idx + 1}" class="w-full h-full object-cover" loading="lazy" onerror="handleItemImageError(this, '${item.category || ''}')" />
             </button>
-          </div>
-          <h2 class="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight leading-snug break-words">
-            ${item.title}
-          </h2>
+          `).join('')}
         </div>
 
-        <!-- Pricing Tag -->
-        <div class="price-card p-3 sm:p-4 rounded-2xl bg-indigo-50/90 border border-indigo-100 shrink-0 self-start md:self-auto text-left md:text-right min-w-[150px]">
-          <span class="price-card-label text-[10px] text-indigo-500 font-extrabold uppercase tracking-wider block">Price / Borrow Fee</span>
-          <div class="flex items-baseline gap-2 mt-0.5 md:justify-end">
-            <span class="price-card-value text-2xl sm:text-3xl font-black text-indigo-700">${item.priceLabel}</span>
-            ${item.originalPrice ? `<span class="text-xs text-slate-400 line-through">${item.originalPrice}</span>` : ''}
+        <!-- Full Description & Specifications Block -->
+        <div class="product-spec-box p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">Description &amp; Syllabus Notes</h3>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(item.description || '')}</p>
           </div>
-          ${item.borrowRate ? `<span class="text-[11px] text-purple-700 font-semibold block mt-0.5"><i class="fa-solid fa-clock mr-1"></i>${item.borrowRate}</span>` : ''}
+          <div class="pt-3 border-t border-slate-200/70">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2.5">Specifications</h4>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Category</span><span class="font-bold text-slate-800">${escapeHtml(item.category)}</span></div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Condition</span><span class="font-bold text-slate-800">${escapeHtml(item.condition)}</span></div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Course Code</span><span class="font-mono font-bold text-orange-600">${escapeHtml(item.courseCode || 'General')}</span></div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Campus Pickup</span><span class="font-bold text-slate-800 truncate block">${escapeHtml((item.location || 'Ashkona').split(',')[0])}</span></div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Optional Status Warning / Active Borrow Banner -->
-      ${statusBannerHtml}
+      <!-- Right Column: Pricing, Actions, Seller Card & Direct Chat (6 cols) -->
+      <div class="lg:col-span-6 space-y-4">
+        <div class="flex items-start justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 text-xs font-bold text-orange-600 uppercase tracking-wider">
+            <span>${escapeHtml(item.category)}</span>
+            <span>&bull;</span>
+            <button type="button" onclick="filterByCourseTag('${item.courseCode}');" class="hover:underline cursor-pointer">${escapeHtml(item.courseCode || 'General')}</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="shareProductLink('${item.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 text-[11px] font-semibold transition cursor-pointer">
+              <i class="fa-solid fa-share-nodes text-[10px]"></i>
+              <span>Share</span>
+            </button>
+            <button type="button" onclick="toggleWishlist('${item.id}', this)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-700 text-[11px] font-semibold transition cursor-pointer">
+              <i class="${isWishlisted ? 'fa-solid fa-heart text-rose-500' : 'fa-regular fa-heart'} text-[11px]"></i>
+              <span>${isWishlisted ? 'Saved' : 'Wishlist'}</span>
+            </button>
+            <button type="button" onclick="openReportModal('${item.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold transition cursor-pointer">
+              <i class="fa-regular fa-flag text-[10px]"></i>
+              <span>Report</span>
+            </button>
+          </div>
+        </div>
 
-      <!-- 3. TWO-COLUMN RESPONSIVE SPLIT (7 cols Description & Safety / 5 cols Seller & Actions) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-        
-        <!-- Left Column: Description & Course Terms (7 cols) -->
-        <div class="lg:col-span-7 space-y-4">
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">${escapeHtml(item.title)}</h1>
+
+        <!-- Pricing Card -->
+        <div class="price-card p-4 rounded-2xl bg-orange-50/80 border border-orange-200/80 flex items-center justify-between gap-4">
           <div>
-            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <i class="fa-solid fa-align-left text-indigo-500"></i>
-              <span>Item & Syllabus Details</span>
-            </h4>
-            <div class="product-spec-box text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50/70 p-4 rounded-2xl border border-slate-100 whitespace-pre-line shadow-sm">
-              ${item.description}
+            <span class="price-card-label text-[10px] font-extrabold uppercase tracking-wider text-orange-600 block">Campus Price</span>
+            <div class="flex items-baseline gap-2.5 mt-0.5">
+              <span class="price-card-value text-2xl sm:text-3xl font-black text-orange-500">${escapeHtml(item.priceLabel || '৳0')}</span>
+              ${hasDiscount ? `<span class="text-sm text-slate-400 line-through">৳${item.originalPrice}</span>` : ''}
             </div>
+            ${item.borrowRate ? `<span class="text-xs font-semibold text-purple-700 block mt-0.5">${escapeHtml(item.borrowRate)}</span>` : ''}
           </div>
-
-          <!-- Borrow Terms Banner if available -->
-          ${item.borrowTerms ? `
-            <div class="product-spec-box p-3.5 bg-purple-50/80 border border-purple-200/80 rounded-2xl text-xs text-purple-900 space-y-1 shadow-sm">
-              <div class="font-bold flex items-center gap-1.5 text-purple-800">
-                <i class="fa-solid fa-calendar-check text-purple-600"></i>
-                <span>Borrow & Return Guidelines</span>
-              </div>
-              <p class="text-[11px] text-purple-700 pl-4 leading-relaxed">${item.borrowTerms}</p>
-            </div>
-          ` : ''}
-
-          <!-- Exchange Preference if available -->
-          ${item.exchangeFor ? `
-            <div class="product-spec-box p-3.5 bg-sky-50/80 border border-sky-200/80 rounded-2xl text-xs text-sky-900 space-y-1 shadow-sm">
-              <div class="font-bold flex items-center gap-1.5 text-sky-800">
-                <i class="fa-solid fa-arrows-rotate text-sky-600"></i>
-                <span>Open for Peer Exchange</span>
-              </div>
-              <p class="text-[11px] text-sky-700 pl-4 leading-relaxed">${item.exchangeFor}</p>
-            </div>
-          ` : ''}
-
-          <!-- Campus Safety Policy -->
-          <div class="guarantee-box p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start space-x-3 text-xs text-amber-900 shadow-sm">
-            <i class="fa-solid fa-shield-halved text-amber-600 text-base mt-0.5 shrink-0"></i>
-            <div class="space-y-0.5">
-              <p class="font-bold guarantee-title">NUB Campus Handover Guarantee</p>
-              <p class="guarantee-text text-amber-800 text-[11px] leading-relaxed">Meet only at designated NUB campus zones (Central Library, Student Cafeteria, CSE Department). Inspect items before concluding trades.</p>
-            </div>
-          </div>
-
-          <!-- Peer Reviews Snippet -->
-          ${sellerReviews.length > 0 ? `
-            <div class="pt-2">
-              <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
-                <span>Recent Peer Reviews</span>
-                <span class="text-amber-500 font-semibold">${item.seller.rating || 5.0} ★</span>
-              </h4>
-              <div class="space-y-2">
-                ${sellerReviews.map(r => `
-                  <div class="product-spec-box text-xs p-2.5 bg-slate-50/90 rounded-xl border border-slate-100 shadow-sm">
-                    <div class="flex items-center justify-between font-semibold text-slate-700">
-                      <span>${r.reviewerName}</span>
-                      <span class="text-amber-500">${'★'.repeat(r.rating)}</span>
-                    </div>
-                    <p class="text-slate-500 italic text-[11px] mt-0.5">"${r.comment}"</p>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
+          ${discountPct > 0 ? `<span class="px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-extrabold">${discountPct}% OFF</span>` : ''}
         </div>
 
-        <!-- Right Column: Seller Info & Conversion Action Buttons (5 cols) -->
-        <div class="lg:col-span-5 space-y-4">
-          
-          <!-- SELLER INFO CARD (Name, Masked ID, Dept, Rating, Pickup Point) -->
-          <div class="seller-card verified-student-listing p-4 sm:p-5 bg-slate-50/90 rounded-2xl border border-slate-200 space-y-3.5 shadow-sm">
-            <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-              Verified Student Listing
-            </div>
+        ${statusBannerHtml}
+        ${actionButtonsHtml}
 
-            <div class="flex items-center space-x-3.5">
-              <div class="w-12 h-12 rounded-full shrink-0 overflow-hidden ring-2 ring-indigo-300 shadow-xs">
-                <img src="${safeAvatarUrl(item.seller.avatar, item.seller.name)}" 
-                     alt="${item.seller.name}" 
-                     class="w-full h-full object-cover rounded-full" 
-                     onerror="this.onerror=null; this.src=getStudentAvatarFallback('${item.seller && item.seller.name ? item.seller.name.replace(/'/g, "\\'") : 'Student'}');" />
+        <!-- Seller Info Card -->
+        <div class="seller-card verified-student-listing p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+            <span>Verified NUB Seller</span>
+            <span class="text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Ashkona Campus</span>
+          </div>
+          <div class="flex items-center gap-3.5">
+            <img src="${safeAvatarUrl(item.seller?.avatar, item.seller?.name)}" alt="${escapeHtml(item.seller?.name || 'Student')}" class="w-12 h-12 rounded-full object-cover ring-2 ring-orange-200 shrink-0" onerror="this.onerror=null; this.src=getStudentAvatarFallback('${(item.seller?.name || 'Student').replace(/'/g, "\\'")}');" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <h3 class="seller-name text-sm font-extrabold text-slate-900 truncate">${escapeHtml(item.seller?.name || 'Verified Student')}</h3>
+                <span class="verified-pulse-badge text-emerald-500"><i class="fa-solid fa-circle-check text-[11px]"></i></span>
               </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <h4 class="seller-name text-sm font-extrabold text-slate-900 truncate">${item.seller.name}</h4>
-                  <span class="badge badge-highlight inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold shrink-0">
-                    <span class="verified-pulse-badge text-emerald-500">
-                      <i class="fa-solid fa-circle-check text-[9px]"></i>
-                    </span>
-                    <span>Verified</span>
-                  </span>
-                </div>
-                
-                <!-- Masked Student ID for Privacy -->
-                <p class="seller-meta text-[11px] text-slate-500 font-mono mt-0.5">
-                  <i class="fa-solid fa-id-card text-indigo-500 mr-1 text-[10px]"></i>ID: ${maskStudentId(item.seller.studentId)}
-                </p>
-
-                <!-- Department -->
-                <p class="seller-meta text-[11px] text-slate-600 font-medium truncate mt-0.5">
-                  <i class="fa-solid fa-graduation-cap text-indigo-500 mr-1 text-[10px]"></i>${item.seller.department || item.seller.major || 'Computer Science & Engineering (CSE)'}
-                </p>
-              </div>
-            </div>
-
-            <!-- Rating (1-5 Stars) & Response Time -->
-            <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs">
-              <div class="flex items-center gap-1">
-                <div class="flex text-xs">${renderStarRating(item.seller.rating || 5.0)}</div>
-                <span class="font-bold text-slate-800 ml-1">${item.seller.rating || 5.0}</span>
-                <span class="seller-meta text-slate-400 text-[11px]">(${item.seller.reviewsCount || 1} reviews)</span>
-              </div>
-              <span class="seller-meta text-[11px] font-semibold text-slate-500">
-                <i class="fa-regular fa-clock mr-1 text-indigo-500"></i>${item.seller.responseTime || '< 10 mins'}
-              </span>
-            </div>
-
-            <!-- Campus Pickup Point -->
-            <div class="pt-2.5 border-t border-slate-200/80 flex items-start gap-2 text-xs">
-              <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
-              <div>
-                <span class="font-bold text-slate-800 block text-[11px]">Campus Pickup Point:</span>
-                <span class="seller-location text-slate-600 text-xs">${item.location}</span>
-              </div>
+              <p class="seller-meta text-[11px] text-slate-500 font-mono">ID: ${maskStudentId(item.seller?.studentId)} &bull; ${escapeHtml((item.seller?.department || 'CSE').replace(/Computer Science & Engineering \(CSE\)/i, 'CSE'))}</p>
+              <div class="flex items-center gap-1 text-xs mt-0.5">${renderStarRating(item.seller?.rating || 5)} <span class="font-bold text-slate-700">${item.seller?.rating || 5.0}</span></div>
             </div>
           </div>
+          <div class="pt-2.5 border-t border-slate-200/80 text-xs text-slate-600 flex items-center gap-2">
+            <i class="fa-solid fa-location-dot text-orange-500"></i>
+            <span class="seller-location">${escapeHtml(item.location || 'NUB Central Library (Ashkona)')}</span>
+          </div>
+        </div>
 
-          <!-- ACTION BUTTONS: PRIMARY "CHAT / MAKE OFFER" & SECONDARY "REQUEST TO BORROW" -->
+        <!-- Guarantee Box -->
+        <div class="guarantee-box p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-start gap-3 text-xs text-amber-900">
+          <i class="fa-solid fa-shield-halved text-amber-600 text-base mt-0.5 shrink-0"></i>
+          <div>
+            <p class="font-bold guarantee-title">NUB Campus Handover Guarantee</p>
+            <p class="guarantee-text text-[11px] text-amber-800 leading-relaxed">Meet inside NUB Ashkona Campus (Library, Cafeteria, Dept Lobby) and verify items before cash payment.</p>
+          </div>
+        </div>
+
+        <!-- Direct Quick Message Box -->
+        <div class="direct-message-box product-spec-box p-3.5 bg-white rounded-2xl border border-slate-200 space-y-2">
+          <label for="studentChatInput" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Quick Message to Seller</label>
+          <div class="flex gap-2">
+            <input type="text" id="studentChatInput" value="Hi ${(item.seller?.name || 'there').split(' ')[0]}, is '${item.title.substring(0, 28)}...' still available at ${(item.location || 'campus').split(',')[0]}?" class="flex-1 text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500" />
+            <button type="button" id="sendCampusMessageBtn" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer shrink-0">Send</button>
+          </div>
+        </div>
+
+        ${sellerReviews.length > 0 ? `
           <div class="space-y-2 pt-1">
-            ${actionButtonsHtml}
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Recent Peer Reviews</h4>
+            ${sellerReviews.map(r => `
+              <div class="product-spec-box p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                <div class="flex items-center justify-between font-bold text-slate-700"><span>${escapeHtml(r.reviewerName)}</span><span class="text-amber-500">${'★'.repeat(r.rating)}</span></div>
+                <p class="text-slate-500 italic mt-0.5">"${escapeHtml(r.comment)}"</p>
+              </div>
+            `).join('')}
           </div>
-
-          <!-- DIRECT INLINE CHAT MESSAGE BOX -->
-          <div class="direct-message-box product-spec-box p-3.5 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-2">
-            <label for="studentChatInput" class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
-              <span><i class="fa-solid fa-paper-plane text-indigo-600 mr-1"></i>Direct Message to ${item.seller.name.split(' ')[0]}</span>
-              <span class="text-[10px] text-slate-400 font-normal">@nub.ac.bd</span>
-            </label>
-            <div class="flex gap-1.5">
-              <input type="text" 
-                     id="studentChatInput" 
-                     placeholder="Type message to ${item.seller.name.split(' ')[0]}..." 
-                     value="Hi ${item.seller.name.split(' ')[0]}, I am interested in '${item.title.substring(0, 30)}...'. Can we meet at ${item.location.split(',')[0]}?" 
-                     class="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              <button type="button" 
-                      id="sendCampusMessageBtn" 
-                      class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shrink-0 active:scale-95 shadow-sm">
-                <span>Send</span>
-                <i class="fa-solid fa-arrow-right text-[10px]"></i>
-              </button>
-            </div>
-            <p class="direct-message-note text-[10px] text-slate-400">Direct notifications are securely routed to the student's campus email.</p>
-          </div>
-
-        </div>
+        ` : ''}
       </div>
     </div>
   `;
 
-  // Attach direct message event listener
   document.getElementById('sendCampusMessageBtn')?.addEventListener('click', () => {
     if (!currentUser) {
-      closeDetailsModal();
-      openAuthModal('login', `Please sign in with your @nub.ac.bd account to message ${item.seller.name}.`);
+      openAuthModal('login', `Please log in with your @nub.ac.bd account to message ${item.seller?.name || 'this seller'}.`);
       return;
     }
-
     const input = document.getElementById('studentChatInput');
     const val = input ? input.value.trim() : '';
     if (!val) {
       showToast('Please type a message first', 'warning');
       return;
     }
-
-    closeDetailsModal();
     openChatDrawer(item.id, val);
   });
-
-  modal.dataset.activeItemId = String(item.id);
-  modal.classList.remove('hidden');
-  document.body.classList.add('overflow-hidden');
 }
 
 function closeDetailsModal() {
@@ -7334,6 +7636,9 @@ function closeDetailsModal() {
   if (modal) {
     modal.classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
+  }
+  if (currentActiveView === 'details') {
+    navigateToView(previousNonDetailView || 'products');
   }
 }
 
@@ -7558,10 +7863,7 @@ async function handleNewListingSubmit(e) {
       icon: 'fa-solid fa-cloud-arrow-up'
     });
 
-    const grid = document.getElementById('itemsGrid');
-    if (grid) {
-      grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    navigateToView('products');
   } finally {
     isSubmittingListing = false;
     if (submitBtn) submitBtn.disabled = false;
@@ -7812,11 +8114,11 @@ function setCommunitySort(mode) {
   const trendingBtn = document.getElementById('communitySortTrendingBtn');
   if (latestBtn && trendingBtn) {
     if (communitySortMode === 'latest') {
-      latestBtn.className = 'px-3.5 py-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold transition cursor-pointer';
-      trendingBtn.className = 'px-3.5 py-1.5 rounded-full text-slate-600 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer';
+      latestBtn.className = 'px-3.5 py-1.5 rounded-full bg-orange-500 text-white border border-orange-500 text-xs font-semibold transition cursor-pointer';
+      trendingBtn.className = 'px-3.5 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer';
     } else {
-      trendingBtn.className = 'px-3.5 py-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold transition cursor-pointer';
-      latestBtn.className = 'px-3.5 py-1.5 rounded-full text-slate-600 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer';
+      trendingBtn.className = 'px-3.5 py-1.5 rounded-full bg-orange-500 text-white border border-orange-500 text-xs font-semibold transition cursor-pointer';
+      latestBtn.className = 'px-3.5 py-1.5 rounded-full bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer';
     }
   }
   renderWantedBoard();
@@ -8023,18 +8325,82 @@ function renderWantedBoard() {
         </div>
 
         <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-          <button type="button"
-                  onclick="handleUpvoteCommunityPost('${req.id}')"
-                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${req.upvoted_by_me ? 'bg-orange-50 border-orange-200 text-orange-600' : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-orange-200'}">
-            <i class="fa-${req.upvoted_by_me ? 'solid' : 'regular'} fa-thumbs-up text-[11px]"></i>
-            <span>${votes} Helpful</span>
-          </button>
+          <div class="flex items-center gap-2">
+            <button type="button"
+                    onclick="handleUpvoteCommunityPost('${req.id}')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${req.upvoted_by_me ? 'bg-orange-50 border-orange-200 text-orange-600' : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-orange-200'}">
+              <i class="fa-${req.upvoted_by_me ? 'solid' : 'regular'} fa-thumbs-up text-[11px]"></i>
+              <span>${votes} Helpful</span>
+            </button>
+            <button type="button"
+                    onclick="toggleCommunityReplyBox('${req.id}')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 hover:border-orange-200 text-slate-600 transition cursor-pointer">
+              <i class="fa-regular fa-comment text-[11px]"></i>
+              <span>${(req.replies && req.replies.length) || 0} Replies</span>
+            </button>
+          </div>
 
           ${actionHtml}
+        </div>
+
+        <!-- Inline Expandable Reply / Answer Thread -->
+        <div id="communityReplies-${req.id}" class="${req._showReplies ? '' : 'hidden'} community-reply-box pt-3 mt-1 border-t border-slate-100 bg-slate-50/70 rounded-xl p-3 space-y-2.5">
+          ${Array.isArray(req.replies) && req.replies.length > 0 ? `
+            <div class="space-y-2">
+              ${req.replies.map(rep => `
+                <div class="bg-white rounded-xl p-2.5 border border-slate-100 text-xs">
+                  <div class="flex items-center justify-between text-[11px] mb-0.5">
+                    <span class="font-bold text-slate-800">${escapeHtml(rep.authorName || 'Student')}</span>
+                    <span class="text-slate-400">${formatRelativeTimestamp(rep.createdAt)}</span>
+                  </div>
+                  <p class="text-slate-600">${escapeHtml(rep.text)}</p>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<p class="text-[11px] text-slate-400">No replies yet. Share an answer or meetup offer below.</p>`}
+
+          <form onsubmit="handleAddCommunityReply(event, '${req.id}')" class="flex gap-2">
+            <input type="text" required maxlength="200" placeholder="Write a helpful answer or offer..." class="flex-1 text-xs px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition cursor-pointer shrink-0">Reply</button>
+          </form>
         </div>
       </article>
     `;
   }).join('');
+}
+
+function toggleCommunityReplyBox(reqId) {
+  const req = wantedRequests.find(r => String(r.id) === String(reqId));
+  if (req) {
+    req._showReplies = !req._showReplies;
+  }
+  const el = document.getElementById(`communityReplies-${reqId}`);
+  if (el) el.classList.toggle('hidden');
+}
+
+function handleAddCommunityReply(e, reqId) {
+  e.preventDefault();
+  if (!currentUser) {
+    openAuthModal('login', 'Please log in with your @nub.ac.bd account to reply to community posts.');
+    return;
+  }
+  const input = e.target.querySelector('input');
+  const text = (input?.value || '').trim();
+  if (!text) return;
+
+  const req = wantedRequests.find(r => String(r.id) === String(reqId));
+  if (!req) return;
+  if (!Array.isArray(req.replies)) req.replies = [];
+  req.replies.push({
+    id: `rep-${Date.now()}`,
+    authorName: currentUser.name || 'Verified Student',
+    text,
+    createdAt: new Date().toISOString()
+  });
+  req._showReplies = true;
+  saveWantedRequestsToStorage();
+  renderWantedBoard();
+  showToast('Reply posted!', 'success');
 }
 
 function renderDashboardWantedPanel() {
@@ -9916,7 +10282,7 @@ if (typeof window !== 'undefined') {
   window.teardownRealtimeMessaging = teardownRealtimeMessaging;
   window.handleDetailsChatOfferAction = handleDetailsChatOfferAction;
   window.handleSendChatMessage = handleSendChatMessage;
-  window.sendChatMessage = sendChatMessage;
+  window.sendChatMessage = handleSendMessage;
   window.openMakeOfferModal = openChatDrawer;
   window.closeMakeOfferModal = closeChatDrawer;
   window.openAuthModal = openAuthModal;
@@ -10001,6 +10367,22 @@ if (typeof window !== 'undefined') {
   window.handleUpvoteCommunityPost = handleUpvoteCommunityPost;
   window.renderHomeSections = renderHomeSections;
   window.renderVirtualProducts = renderVirtualProducts;
+  window.setVirtualCategoryFilter = setVirtualCategoryFilter;
+  window.addToCart = addToCart;
+  window.updateCartQty = updateCartQty;
+  window.removeFromCart = removeFromCart;
+  window.renderCartView = renderCartView;
+  window.handleCartCheckout = handleCartCheckout;
+  window.renderProductDetailsView = renderProductDetailsView;
+  window.selectDetailsGalleryThumb = selectDetailsGalleryThumb;
+  window.adjustDetailsQty = adjustDetailsQty;
+  window.buyNowItem = buyNowItem;
+  window.shareProductLink = shareProductLink;
+  window.handleSellerRegisterSubmit = handleSellerRegisterSubmit;
+  window.handleForgotPassword = handleForgotPassword;
+  window.togglePasswordVisibility = togglePasswordVisibility;
+  window.toggleCommunityReplyBox = toggleCommunityReplyBox;
+  window.handleAddCommunityReply = handleAddCommunityReply;
   window.alert = function(msg) {
     showToast({
       title: 'Campus Notice',

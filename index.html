@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="overflow-x-hidden">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -50,32 +50,32 @@
 
   <!-- ================= 1. STICKY MODERN HEADER (LIGHT-FIRST) ================= -->
   <header id="mainHeader" class="sticky-header">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between gap-2 sm:gap-3 h-16">
+    <div class="max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-6">
+      <div class="flex items-center justify-between gap-1.5 sm:gap-2.5 h-16 min-w-0">
 
         <!-- Left: Hamburger + Brand Logo + Pill Navigation -->
-        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink">
           <button type="button"
                   id="drawerToggleBtn"
                   onclick="openSideDrawer()"
                   aria-label="Open menu"
-                  class="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer shrink-0">
-            <i class="fa-solid fa-bars text-base"></i>
+                  class="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer shrink-0">
+            <i class="fa-solid fa-bars text-sm sm:text-base"></i>
           </button>
 
-          <a href="#" onclick="navigateToView('home'); return false;" class="flex items-center gap-2 group shrink-0">
-            <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center text-white shadow-sm shadow-orange-500/25 group-hover:scale-105 transition-transform">
-              <i class="fa-solid fa-bag-shopping text-sm"></i>
+          <a href="#" onclick="navigateToView('home'); return false;" class="flex items-center gap-1.5 sm:gap-2 group shrink-0">
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-orange-500 flex items-center justify-center text-white shadow-sm shadow-orange-500/25 group-hover:scale-105 transition-transform">
+              <i class="fa-solid fa-bag-shopping text-xs sm:text-sm"></i>
             </div>
-            <span class="text-lg font-extrabold tracking-tight text-slate-900">Campus<span class="text-orange-500">Kart</span></span>
+            <span class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Campus<span class="text-orange-500">Kart</span></span>
           </a>
 
           <!-- Desktop Pill Navigation Tabs -->
-          <nav class="hidden xl:flex items-center gap-1 ml-2" aria-label="Main navigation">
+          <nav class="hidden xl:flex items-center gap-0.5 ml-1 shrink-0" aria-label="Main navigation">
             <button type="button" data-view-tab="home" onclick="navigateToView('home')" class="top-nav-pill active">Home</button>
             <button type="button" data-view-tab="products" onclick="navigateToView('products')" class="top-nav-pill">All Products</button>
             <button type="button" data-view-tab="preowned" onclick="navigateToView('preowned')" class="top-nav-pill">Pre-Owned</button>
-            <button type="button" data-view-tab="virtual" onclick="navigateToView('virtual')" class="top-nav-pill">Virtual Product</button>
+            <button type="button" data-view-tab="virtual" onclick="navigateToView('virtual')" class="top-nav-pill">Virtual Products</button>
             <button type="button" data-view-tab="community" onclick="navigateToView('community')" class="top-nav-pill">
               <span>Community</span>
               <span id="navWantedCount" class="hidden px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-bold leading-none">0</span>
@@ -84,7 +84,7 @@
         </div>
 
         <!-- Center: Rounded Search Input with Attached Orange Search Button -->
-        <div class="hidden md:block flex-1 max-w-md lg:max-w-lg mx-2 relative" id="headerSearchWrapper">
+        <div class="hidden md:block flex-1 min-w-0 max-w-xs 2xl:max-w-md mx-1 relative" id="headerSearchWrapper">
           <form id="headerSearchForm" onsubmit="event.preventDefault(); handleHeaderSearch();" class="relative">
             <div class="nav-search-pill flex items-center w-full rounded-xl pl-3.5 pr-0 h-10 overflow-hidden">
               <input type="text"
@@ -132,14 +132,14 @@
         </div>
 
         <!-- Right: Actions, Become a Seller, Inbox, Wishlist & Auth -->
-        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <!-- Mobile Search Toggle -->
           <button type="button"
                   id="mobileSearchToggleBtn"
                   onclick="toggleMobileSearchBar()"
                   aria-label="Toggle search"
-                  class="md:hidden w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
-            <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                  class="md:hidden w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-solid fa-magnifying-glass text-xs"></i>
           </button>
 
           <!-- Messages Inbox Icon (Desktop & Mobile) -->
@@ -148,8 +148,8 @@
                   onclick="openInboxDrawer()"
                   aria-label="Messages Inbox"
                   title="Messages Inbox"
-                  class="hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
-            <i class="fa-regular fa-comment-dots text-base"></i>
+                  class="hidden relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-regular fa-comment-dots text-sm sm:text-base"></i>
             <span id="unreadMsgBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">0</span>
           </button>
 
@@ -157,9 +157,21 @@
                   id="mobileMessagesBtn"
                   onclick="openInboxDrawer()"
                   aria-label="Messages Inbox"
-                  class="hidden md:hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
-            <i class="fa-regular fa-comment-dots text-base"></i>
+                  class="hidden md:hidden relative w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-regular fa-comment-dots text-sm"></i>
             <span id="mobileUnreadMsgBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+          </button>
+
+          <!-- Shopping Cart Icon Button -->
+          <button type="button"
+                  id="navCartBtn"
+                  data-view-tab="cart"
+                  onclick="navigateToView('cart')"
+                  aria-label="Shopping Cart"
+                  title="Shopping Cart"
+                  class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-solid fa-cart-shopping text-xs sm:text-sm"></i>
+            <span id="navCartCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-orange-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">0</span>
           </button>
 
           <!-- Wishlist Icon Button -->
@@ -167,7 +179,7 @@
                   id="navWishlistBtn"
                   aria-label="Saved Wishlist"
                   title="Wishlist"
-                  class="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+                  class="hidden sm:flex relative w-9 h-9 rounded-full items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
             <i class="fa-regular fa-heart text-base"></i>
             <span id="navWishlistCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-orange-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">0</span>
           </button>
@@ -176,8 +188,8 @@
                   id="mobileWishlistBtn"
                   onclick="document.getElementById('navWishlistBtn')?.click()"
                   aria-label="Wishlist"
-                  class="hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
-            <i class="fa-regular fa-heart text-base"></i>
+                  class="hidden relative w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-regular fa-heart text-sm"></i>
             <span id="mobileWishlistCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-orange-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
           </button>
 
@@ -186,30 +198,32 @@
                   id="navAdminPanelBtn"
                   onclick="openAdminPanel()"
                   title="Admin &amp; Safety Panel"
-                  class="hidden xl:inline-flex relative px-2.5 py-1.5 rounded-full hover:bg-slate-100 text-xs font-semibold text-slate-600 hover:text-slate-900 items-center gap-1 transition cursor-pointer">
+                  class="hidden 2xl:inline-flex relative px-2 py-1.5 rounded-full hover:bg-slate-100 text-xs font-semibold text-slate-600 hover:text-slate-900 items-center gap-1 transition cursor-pointer">
             <i class="fa-solid fa-shield-halved text-orange-500 text-[11px]"></i>
             <span>Admin</span>
             <span id="navAdminReportBadge" class="hidden min-w-[16px] h-[16px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold inline-flex items-center justify-center">0</span>
           </button>
 
-          <!-- Become a Seller / + Add Item -->
+          <!-- Become a Seller -->
           <button type="button"
-                  onclick="openPostModal()"
-                  class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-orange-600 hover:bg-orange-50 transition cursor-pointer shrink-0">
-            <i class="fa-solid fa-plus text-[10px]"></i>
+                  id="navBecomeSellerBtn"
+                  data-view-tab="seller-register"
+                  onclick="navigateToView('seller-register')"
+                  class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-orange-600 hover:bg-orange-50 transition cursor-pointer shrink-0 whitespace-nowrap">
+            <i class="fa-solid fa-store text-[10px]"></i>
             <span>Become a Seller</span>
           </button>
 
           <!-- Dynamic Login / Sign Up Pills OR Student Avatar Dropdown -->
-          <div id="navAuthContainer" class="flex items-center gap-1.5 relative shrink-0">
+          <div id="navAuthContainer" class="flex items-center gap-1 sm:gap-1.5 relative shrink-0">
             <button type="button"
                     onclick="openAuthModal('login')"
-                    class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-slate-200 hover:border-orange-300 bg-white text-slate-700 hover:text-orange-600 text-xs font-semibold transition cursor-pointer">
+                    class="px-2.5 sm:px-3.5 py-1.5 rounded-full border border-slate-200 hover:border-orange-300 bg-white text-slate-700 hover:text-orange-600 text-[11px] sm:text-xs font-semibold transition cursor-pointer whitespace-nowrap">
               Login
             </button>
             <button type="button"
                     onclick="openAuthModal('register')"
-                    class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm shadow-orange-500/20 transition cursor-pointer">
+                    class="px-2.5 sm:px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-[11px] sm:text-xs font-semibold shadow-sm shadow-orange-500/20 transition cursor-pointer whitespace-nowrap">
               Sign Up
             </button>
           </div>
@@ -222,8 +236,10 @@
         <button type="button" data-view-tab="home" onclick="navigateToView('home')" class="top-nav-pill active text-xs py-1.5 px-3">Home</button>
         <button type="button" data-view-tab="products" onclick="navigateToView('products')" class="top-nav-pill text-xs py-1.5 px-3">All Products</button>
         <button type="button" data-view-tab="preowned" onclick="navigateToView('preowned')" class="top-nav-pill text-xs py-1.5 px-3">Pre-Owned</button>
-        <button type="button" data-view-tab="virtual" onclick="navigateToView('virtual')" class="top-nav-pill text-xs py-1.5 px-3">Virtual Product</button>
+        <button type="button" data-view-tab="virtual" onclick="navigateToView('virtual')" class="top-nav-pill text-xs py-1.5 px-3">Virtual Products</button>
         <button type="button" data-view-tab="community" onclick="navigateToView('community')" class="top-nav-pill text-xs py-1.5 px-3">Community</button>
+        <button type="button" data-view-tab="cart" onclick="navigateToView('cart')" class="top-nav-pill text-xs py-1.5 px-3">Cart</button>
+        <button type="button" data-view-tab="seller-register" onclick="navigateToView('seller-register')" class="top-nav-pill text-xs py-1.5 px-3">Become a Seller</button>
       </div>
 
       <!-- Expandable Mobile Search Bar Row -->
@@ -289,7 +305,7 @@
           <span class="w-5 h-5 rounded-full bg-teal-100 text-teal-600 flex items-center justify-center text-[10px] shrink-0">
             <i class="fa-solid fa-globe"></i>
           </span>
-          <span>Virtual Product</span>
+          <span>Virtual Products</span>
         </button>
 
         <button type="button" onclick="applyQuickRibbonFilter('featured')" class="ribbon-pill">
@@ -387,6 +403,21 @@
           <i class="fa-solid fa-globe text-xs w-4 text-center text-teal-600"></i>
           <span>Virtual Products</span>
         </button>
+        <button type="button" onclick="closeSideDrawer(); navigateToView('cart');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <span class="flex items-center gap-3">
+            <i class="fa-solid fa-cart-shopping text-xs w-4 text-center text-orange-500"></i>
+            <span>Shopping Cart</span>
+          </span>
+          <span id="drawerCartBadge" class="hidden px-2 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">0</span>
+        </button>
+        <button type="button" onclick="closeSideDrawer(); document.getElementById('navWishlistBtn')?.click();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <i class="fa-regular fa-heart text-xs w-4 text-center text-orange-500"></i>
+          <span>Saved Wishlist</span>
+        </button>
+        <button type="button" onclick="closeSideDrawer(); navigateToView('seller-register');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <i class="fa-solid fa-store text-xs w-4 text-center text-orange-500"></i>
+          <span>Become a Seller</span>
+        </button>
         <button type="button" onclick="closeSideDrawer(); navigateToView('community');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
           <span class="flex items-center gap-3">
             <i class="fa-solid fa-bullhorn text-xs w-4 text-center text-teal-600"></i>
@@ -468,7 +499,7 @@
           <div id="heroSlider" role="region" aria-roledescription="carousel" aria-label="CampusKart Featured Categories" class="rounded-2xl overflow-hidden border border-orange-100 bg-gradient-to-br from-[#FFF7ED] via-orange-50/70 to-amber-50 shadow-sm relative">
 
             <!-- Slide 1: Textbooks & Notes -->
-            <article class="hero-slide is-active p-5 sm:p-8 flex items-center justify-between gap-4" aria-hidden="false">
+            <article class="hero-slide is-active px-11 py-5 sm:px-14 sm:py-8 flex items-center justify-between gap-4" aria-hidden="false">
               <div class="max-w-md space-y-3 z-10">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-orange-200 text-[11px] font-bold text-orange-600 shadow-xs">
                   <i class="fa-solid fa-graduation-cap text-[10px]"></i>
@@ -498,7 +529,7 @@
             </article>
 
             <!-- Slide 2: Lab & IoT Hardware -->
-            <article class="hero-slide p-5 sm:p-8 flex items-center justify-between gap-4 bg-gradient-to-br from-[#F0FDFA] via-teal-50/70 to-emerald-50" aria-hidden="true">
+            <article class="hero-slide px-11 py-5 sm:px-14 sm:py-8 flex items-center justify-between gap-4 bg-gradient-to-br from-[#F0FDFA] via-teal-50/70 to-emerald-50" aria-hidden="true">
               <div class="max-w-md space-y-3 z-10">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-teal-200 text-[11px] font-bold text-teal-700 shadow-xs">
                   <i class="fa-solid fa-microchip text-[10px]"></i>
@@ -525,7 +556,7 @@
             </article>
 
             <!-- Slide 3: Calculators, Stands & Campus Tech -->
-            <article class="hero-slide p-5 sm:p-8 flex items-center justify-between gap-4 bg-gradient-to-br from-[#FFFBEB] via-amber-50/70 to-orange-50" aria-hidden="true">
+            <article class="hero-slide px-11 py-5 sm:px-14 sm:py-8 flex items-center justify-between gap-4 bg-gradient-to-br from-[#FFFBEB] via-amber-50/70 to-orange-50" aria-hidden="true">
               <div class="max-w-md space-y-3 z-10">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-amber-200 text-[11px] font-bold text-amber-700 shadow-xs">
                   <i class="fa-solid fa-calculator text-[10px]"></i>
@@ -552,11 +583,11 @@
             </article>
 
             <!-- Prev / Next Circular Arrows -->
-            <button type="button" id="heroSliderPrev" aria-label="Previous hero slide" class="hero-slider-arrow left-3">
-              <i class="fa-solid fa-chevron-left text-xs"></i>
+            <button type="button" id="heroSliderPrev" aria-label="Previous hero slide" class="hero-slider-arrow left-1.5 sm:left-3">
+              <i class="fa-solid fa-chevron-left text-[11px] sm:text-xs"></i>
             </button>
-            <button type="button" id="heroSliderNext" aria-label="Next hero slide" class="hero-slider-arrow right-3">
-              <i class="fa-solid fa-chevron-right text-xs"></i>
+            <button type="button" id="heroSliderNext" aria-label="Next hero slide" class="hero-slider-arrow right-1.5 sm:right-3">
+              <i class="fa-solid fa-chevron-right text-[11px] sm:text-xs"></i>
             </button>
 
             <!-- Bottom Center Indicator Dots -->
@@ -569,7 +600,7 @@
         </div>
 
         <!-- Right Promo Card (~35%) -->
-        <div class="lg:col-span-4 bg-gradient-to-br from-[#FFF7ED] via-orange-50 to-[#FFEDD5] border border-orange-200/80 rounded-2xl p-5 sm:p-6 flex flex-col justify-between shadow-sm">
+        <div class="hero-promo-card lg:col-span-4 bg-gradient-to-br from-[#FFF7ED] via-orange-50 to-[#FFEDD5] border border-orange-200/80 rounded-2xl p-5 sm:p-6 flex flex-col justify-between shadow-sm">
           <div class="space-y-2.5">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500 text-white text-[10px] font-bold uppercase tracking-wider">
               <i class="fa-solid fa-sparkles text-[9px]"></i>
@@ -613,7 +644,7 @@
               <span class="w-7 h-7 rounded-lg bg-orange-50 text-orange-500 flex items-center justify-center text-sm">
                 <i class="fa-solid fa-fire"></i>
               </span>
-              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Featured</h2>
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Featured Products</h2>
             </div>
             <p class="text-xs text-slate-500 mt-0.5">Hand-picked for you on NUB Ashkona Campus</p>
           </div>
@@ -762,10 +793,31 @@
               <button type="button" data-transaction="Exchange" class="transaction-tab px-2.5 py-1 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 hover:bg-orange-50 transition cursor-pointer">Swap</button>
             </div>
           </div>
+
+          <button type="button"
+                  onclick="resetFilters()"
+                  class="w-full py-2 px-3 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-xs font-bold transition cursor-pointer">
+            Clear All Filters
+          </button>
         </aside>
 
         <!-- Right Content Area -->
         <div class="flex-1 min-w-0 w-full space-y-4">
+          <!-- Pre-Owned Dedicated Context Banner (shown in Pre-Owned View) -->
+          <div id="preownedBanner" class="hidden bg-white rounded-2xl border border-slate-100 shadow-xs p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-recycle text-base"></i>
+              </div>
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-600">Pre-Owned Campus Goods</span>
+                <p class="text-xs text-slate-500">Quality used textbooks, calculators, and hostel essentials verified by NUB students.</p>
+              </div>
+            </div>
+            <button type="button" onclick="navigateToView('products')" class="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              View All Conditions
+            </button>
+          </div>
           <!-- Title & Sort Toolbar -->
           <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
             <div>
@@ -848,6 +900,15 @@
         </button>
       </div>
 
+      <!-- Virtual Products Category Filter Strip -->
+      <div id="virtualCategoryChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button type="button" data-virtual-cat="All" onclick="setVirtualCategoryFilter('All')" class="virtual-cat-pill active px-3.5 py-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold shrink-0 transition cursor-pointer">All Digital</button>
+        <button type="button" data-virtual-cat="Study Notes & PDFs" onclick="setVirtualCategoryFilter('Study Notes & PDFs')" class="virtual-cat-pill px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-300 text-xs font-semibold shrink-0 transition cursor-pointer">Study Notes &amp; PDFs</button>
+        <button type="button" data-virtual-cat="Software & Tools" onclick="setVirtualCategoryFilter('Software & Tools')" class="virtual-cat-pill px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-300 text-xs font-semibold shrink-0 transition cursor-pointer">Software &amp; Tools</button>
+        <button type="button" data-virtual-cat="Exam Banks" onclick="setVirtualCategoryFilter('Exam Banks')" class="virtual-cat-pill px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-300 text-xs font-semibold shrink-0 transition cursor-pointer">Exam Banks</button>
+        <button type="button" data-virtual-cat="Tutoring & Services" onclick="setVirtualCategoryFilter('Tutoring & Services')" class="virtual-cat-pill px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-300 text-xs font-semibold shrink-0 transition cursor-pointer">Tutoring &amp; Services</button>
+      </div>
+
       <div id="virtualItemsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
         <!-- Populated by renderVirtualProducts() -->
       </div>
@@ -880,11 +941,11 @@
               </button>
               <button type="button" data-wanted-filter="Question" onclick="filterWantedBoard('Question')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
                 <i class="fa-regular fa-circle-question w-4 text-center text-sky-500"></i>
-                <span>Question</span>
+                <span>Questions</span>
               </button>
               <button type="button" data-wanted-filter="Wanted Item" onclick="filterWantedBoard('Wanted Item')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
                 <i class="fa-solid fa-bullhorn w-4 text-center text-orange-500"></i>
-                <span>Wanted Item</span>
+                <span>Wanted Items</span>
               </button>
               <button type="button" data-wanted-filter="Study Notes" onclick="filterWantedBoard('Study Notes')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
                 <i class="fa-solid fa-book-open w-4 text-center text-teal-500"></i>
@@ -989,6 +1050,212 @@
       </section>
     </section>
 
+    <!-- ==================== VIEW 6: SHOPPING CART ==================== -->
+    <section id="viewCart" class="hidden max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-orange-500">CampusKart Checkout</span>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <span>Shopping Cart</span>
+            <span id="cartItemsCountLabel" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-200">0 items</span>
+          </h1>
+        </div>
+        <button type="button" onclick="navigateToView('products')" class="px-4 py-2 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 hover:text-orange-600 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer">
+          <i class="fa-solid fa-arrow-left text-[10px]"></i>
+          <span>Continue Shopping</span>
+        </button>
+      </div>
+
+      <!-- Empty Cart Illustration State -->
+      <div id="cartEmptyState" class="py-16 px-6 text-center bg-white rounded-3xl border border-slate-100 shadow-xs max-w-lg mx-auto">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-cart-shopping"></i>
+        </div>
+        <h2 class="text-lg font-extrabold text-slate-900 mb-1.5">Your CampusKart cart is empty</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mb-5">Browse affordable textbooks, electronics, digital study notes, and campus gear listed by NUB peers.</p>
+        <button type="button" onclick="navigateToView('products')" class="px-6 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-orange-500/25 transition active:scale-95 cursor-pointer">
+          Browse Products
+        </button>
+      </div>
+
+      <!-- Filled Cart Grid -->
+      <div id="cartFilledContainer" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div id="cartItemsContainer" class="lg:col-span-8 space-y-3"></div>
+
+        <aside id="cartSummaryCard" class="lg:col-span-4 bg-white rounded-2xl border border-slate-100 shadow-xs p-5 space-y-4 lg:sticky lg:top-24">
+          <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider pb-3 border-b border-slate-100">Order Summary</h2>
+          <div class="space-y-2.5 text-xs">
+            <div class="flex items-center justify-between text-slate-600">
+              <span>Items Subtotal</span>
+              <span id="cartSubtotalValue" class="font-bold text-slate-900">৳0</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600">
+              <span>NUB Campus Pickup</span>
+              <span class="font-bold text-emerald-600">FREE</span>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-sm">
+              <span class="font-extrabold text-slate-900">Total</span>
+              <span id="cartTotalValue" class="text-lg font-black text-orange-500">৳0</span>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-700 flex items-start gap-2">
+            <i class="fa-solid fa-shield-halved text-xs mt-0.5 shrink-0"></i>
+            <span>Pay on campus handover at Ashkona Central Library, Cafeteria, or Dept. Lobby.</span>
+          </div>
+
+          <button type="button"
+                  id="cartCheckoutBtn"
+                  onclick="handleCartCheckout()"
+                  class="w-full py-3 px-5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-orange-500/25 transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+            <span>Proceed to Checkout</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 7: PRODUCT DETAILS PAGE ==================== -->
+    <section id="viewProductDetails" class="hidden max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-5">
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" onclick="closeDetailsModal()" class="px-4 py-2 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 hover:text-orange-600 text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer">
+          <i class="fa-solid fa-arrow-left text-[10px]"></i>
+          <span>Back to Marketplace</span>
+        </button>
+        <span class="text-[11px] text-slate-400 font-medium hidden sm:inline">NUB Verified Peer Listing</span>
+      </div>
+
+      <div id="productDetailsContent" class="bg-white rounded-3xl border border-slate-100 shadow-xs p-4 sm:p-7">
+        <!-- Populated dynamically by renderProductDetailsView(itemId) -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 8: SELLER REGISTRATION PAGE (SPLIT) ==================== -->
+    <section id="viewSellerRegister" class="hidden split-auth-view w-full bg-gradient-to-br from-[#FFF7ED] via-orange-50/40 to-white py-8 sm:py-12">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <!-- Left Promotional Benefits Column -->
+          <div class="lg:col-span-5 space-y-5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-[11px] font-bold">
+              <i class="fa-solid fa-store text-[10px]"></i>
+              <span>CampusKart Campus Storefronts</span>
+            </span>
+            <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-tight">
+              Start selling to NUB peers in minutes
+            </h1>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Turn old textbooks, engineering calculators, notes, snacks, or digital kits into campus income — verified strictly for Northern University Bangladesh.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 pt-1">
+              <div class="p-3.5 rounded-2xl bg-white border border-orange-100 shadow-xs flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center shrink-0"><i class="fa-solid fa-percent"></i></div>
+                <div>
+                  <p class="text-xs font-bold text-slate-900">0% Campus Commission</p>
+                  <p class="text-[11px] text-slate-500">Keep 100% of every textbook or kit sale on Ashkona campus.</p>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-white border border-orange-100 shadow-xs flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-comments"></i></div>
+                <div>
+                  <p class="text-xs font-bold text-slate-900">Realtime Chat &amp; Price Offers</p>
+                  <p class="text-[11px] text-slate-500">Coordinate safe campus meetups at Library or Cafeteria directly.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Seller Onboarding Card -->
+          <div class="lg:col-span-7 flex justify-center lg:justify-end">
+            <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100">
+              <div class="mb-5">
+                <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Become a CampusKart Seller</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Set up your student storefront profile and categories</p>
+              </div>
+
+              <form id="sellerRegisterForm" onsubmit="handleSellerRegisterSubmit(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="sellerRegOwnerName" class="block text-xs font-semibold text-slate-700 mb-1">Owner Name <span class="text-rose-500">*</span></label>
+                    <input type="text" id="sellerRegOwnerName" required placeholder="e.g. Rifat Hasan" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                  </div>
+                  <div>
+                    <label for="sellerRegShopName" class="block text-xs font-semibold text-slate-700 mb-1">Brand / Shop Name <span class="text-rose-500">*</span></label>
+                    <input type="text" id="sellerRegShopName" required placeholder="e.g. Ashkona Book Corner" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="sellerRegEmail" class="block text-xs font-semibold text-slate-700 mb-1">NUB Email <span class="text-rose-500">*</span></label>
+                    <input type="email" id="sellerRegEmail" required placeholder="name@nub.ac.bd" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                  </div>
+                  <div>
+                    <label for="sellerRegPhone" class="block text-xs font-semibold text-slate-700 mb-1">Phone Number <span class="text-rose-500">*</span></label>
+                    <input type="tel" id="sellerRegPhone" required placeholder="+88017XXXXXXXX" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                  </div>
+                </div>
+
+                <div>
+                  <label for="sellerRegPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password <span class="text-rose-500">*</span></label>
+                  <div class="relative">
+                    <input type="password" id="sellerRegPassword" required minlength="6" placeholder="Minimum 6 characters" class="w-full text-sm px-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                    <button type="button" id="toggleSellerRegPassBtn" onclick="togglePasswordVisibility('sellerRegPassword', this)" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                      <i class="fa-solid fa-eye text-xs"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <span class="block text-xs font-semibold text-slate-700 mb-2">Selling Categories (Multi-select) <span class="text-rose-500">*</span></span>
+                  <div id="sellerCategoriesGrid" class="flex flex-wrap gap-2">
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-orange-300 has-[:checked]:bg-orange-50 has-[:checked]:border-orange-500 has-[:checked]:text-orange-700 transition">
+                      <input type="checkbox" name="sellerCategories" value="Textbooks" checked class="sr-only" />
+                      <span>Textbooks</span>
+                    </label>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-orange-300 has-[:checked]:bg-orange-50 has-[:checked]:border-orange-500 has-[:checked]:text-orange-700 transition">
+                      <input type="checkbox" name="sellerCategories" value="Electronics" class="sr-only" />
+                      <span>Electronics</span>
+                    </label>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-orange-300 has-[:checked]:bg-orange-50 has-[:checked]:border-orange-500 has-[:checked]:text-orange-700 transition">
+                      <input type="checkbox" name="sellerCategories" value="Stationery & Supplies" class="sr-only" />
+                      <span>Stationery &amp; Notes</span>
+                    </label>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-orange-300 has-[:checked]:bg-orange-50 has-[:checked]:border-orange-500 has-[:checked]:text-orange-700 transition">
+                      <input type="checkbox" name="sellerCategories" value="Appliances" class="sr-only" />
+                      <span>Appliances</span>
+                    </label>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-orange-300 has-[:checked]:bg-orange-50 has-[:checked]:border-orange-500 has-[:checked]:text-orange-700 transition">
+                      <input type="checkbox" name="sellerCategories" value="Accessories" class="sr-only" />
+                      <span>Accessories</span>
+                    </label>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-orange-300 has-[:checked]:bg-orange-50 has-[:checked]:border-orange-500 has-[:checked]:text-orange-700 transition">
+                      <input type="checkbox" name="sellerCategories" value="Virtual Product" class="sr-only" />
+                      <span>Virtual Products</span>
+                    </label>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-orange-300 has-[:checked]:bg-orange-50 has-[:checked]:border-orange-500 has-[:checked]:text-orange-700 transition">
+                      <input type="checkbox" name="sellerCategories" value="Food & Snacks" class="sr-only" />
+                      <span>Food &amp; Snacks</span>
+                    </label>
+                  </div>
+                </div>
+
+                <button type="submit" id="sellerRegSubmitBtn" class="w-full py-3 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm shadow-orange-500/25 transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+                  <span>Create Seller Account</span>
+                  <i class="fa-solid fa-arrow-right text-xs"></i>
+                </button>
+
+                <p class="text-xs text-center text-slate-500 pt-1">
+                  Already a verified seller?
+                  <button type="button" onclick="openAuthModal('login')" class="font-bold text-orange-600 hover:underline cursor-pointer">Login here</button>
+                </p>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- ================= FLOATING ACTION BUTTON (+ Add Item) ================= -->
@@ -1031,7 +1298,7 @@
         <ul class="space-y-1.5">
           <li><button type="button" onclick="navigateToView('community')" class="hover:text-orange-600 transition cursor-pointer">Community</button></li>
           <li><button type="button" onclick="navigateToView('home'); scrollToSellers();" class="hover:text-orange-600 transition cursor-pointer">Verified Sellers</button></li>
-          <li><button type="button" onclick="openPostModal()" class="hover:text-orange-600 transition cursor-pointer">Become a Seller</button></li>
+          <li><button type="button" onclick="navigateToView('seller-register')" class="hover:text-orange-600 transition cursor-pointer">Become a Seller</button></li>
         </ul>
       </div>
 
@@ -1276,7 +1543,7 @@
   <!-- ================= VIEW 5: DEDICATED SPLIT AUTH VIEW (#authModal / #authView) ================= -->
   <div id="authModal"
        onclick="if(event.target === this) closeAuthModal();"
-       class="hidden fixed inset-0 z-[2030] overflow-y-auto bg-gradient-to-br from-[#FFF7ED] via-orange-50/40 to-white">
+       class="hidden split-auth-view fixed inset-0 z-[2030] overflow-y-auto bg-gradient-to-br from-[#FFF7ED] via-orange-50/40 to-white">
     <div class="min-h-screen max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex flex-col justify-center relative">
       <!-- Top Back Bar -->
       <div class="flex items-center justify-between mb-6">
@@ -1377,10 +1644,15 @@
                 </div>
               </div>
 
-              <label class="flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
-                <input type="checkbox" id="loginRememberMe" checked class="w-4 h-4 rounded text-orange-500 border-slate-300 focus:ring-orange-500" />
-                <span>Keep me signed in</span>
-              </label>
+              <div class="flex items-center justify-between gap-2">
+                <label class="flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
+                  <input type="checkbox" id="loginRememberMe" checked class="w-4 h-4 rounded text-orange-500 border-slate-300 focus:ring-orange-500" />
+                  <span>Keep me signed in</span>
+                </label>
+                <button type="button" id="forgotPasswordBtn" onclick="handleForgotPassword()" class="text-xs font-semibold text-orange-600 hover:underline cursor-pointer">
+                  Forgot password?
+                </button>
+              </div>
 
               <button type="submit"
                       class="w-full py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm shadow-orange-500/25 transition cursor-pointer">
@@ -1563,7 +1835,7 @@
                   <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3 min-w-0">
                       <div class="relative w-12 h-12 shrink-0 rounded-full overflow-visible border-2 border-orange-500 bg-white">
-                        <img id="regAvatarPreview" src="assets/default-avatar.png" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Student');" alt="Student" class="w-full h-full object-cover rounded-full" />
+                        <img id="regAvatarPreview" src="assets/default-avatar.png" onerror="this.onerror=null; this.src='assets/default-avatar.png';" alt="Student" class="w-full h-full object-cover rounded-full" />
                         <span id="regAvatarBadge" class="verified-pulse-badge hidden absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full"></span>
                       </div>
                       <div class="min-w-0 flex-1 space-y-1">
@@ -1641,7 +1913,7 @@
       <div class="pb-4 border-b border-gray-100">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="flex items-center gap-3.5">
-            <img id="dashUserAvatar" src="" alt="Student Avatar" class="w-14 h-14 rounded-full object-cover ring-2 ring-indigo-500" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Student');" />
+            <img id="dashUserAvatar" src="assets/default-avatar.png" alt="Student Avatar" class="w-14 h-14 rounded-full object-cover ring-2 ring-orange-500" onerror="this.onerror=null; this.src='assets/default-avatar.png';" />
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <h3 id="dashUserName" class="text-lg font-bold text-slate-900">Student Name</h3>
@@ -1933,7 +2205,7 @@
             <div class="w-24 h-24 rounded-full overflow-hidden ring-4 ring-indigo-100 bg-slate-100 shadow-sm">
               <img id="editProfileAvatarPreview"
                    src="assets/default-avatar.png"
-                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('Student');"
+                   onerror="this.onerror=null; this.src='assets/default-avatar.png';"
                    alt="Student profile photo"
                    class="w-full h-full object-cover" />
             </div>
