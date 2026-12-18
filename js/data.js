@@ -215,6 +215,8 @@ const INITIAL_ITEMS = [
     transactionType: 'Sell',
     price: 650,
     priceLabel: '৳650',
+    originalPrice: 1250,
+    isNew: true,
     currency: '৳',
     borrowRate: null,
     borrowTerms: null,
@@ -319,6 +321,7 @@ const INITIAL_ITEMS = [
     category: 'Stationery & Supplies',
     courseCode: 'CSE 3373',
     condition: 'Like New',
+    isVirtual: true,
     transaction: 'Exchange',
     transactionType: 'Exchange',
     price: 0,
@@ -579,6 +582,7 @@ const INITIAL_ITEMS = [
     category: 'Stationery & Supplies',
     courseCode: 'CSE 211',
     condition: 'Like New',
+    isVirtual: true,
     transaction: 'Borrow',
     transactionType: 'Borrow',
     price: 40,
@@ -687,6 +691,7 @@ const INITIAL_ITEMS = [
     category: 'Stationery & Supplies',
     courseCode: 'EEE 101',
     condition: 'Like New',
+    isVirtual: true,
     transaction: 'Exchange',
     transactionType: 'Exchange',
     price: 0,
@@ -962,7 +967,9 @@ const CATEGORIES = [
   'Stationery & Supplies',
   'Appliances',
   'Accessories',
-  'Electronics'
+  'Electronics',
+  'Virtual Product',
+  'Food & Snacks'
 ];
 
 const POPULAR_COURSES = [
@@ -1007,7 +1014,7 @@ function getStudentInitials(name) {
 
 function getStudentAvatarFallback(name) {
   const initials = getStudentInitials(name);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dy=".3em" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="bold" font-size="36">${initials}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f97316"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dy=".3em" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="bold" font-size="36">${initials}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 

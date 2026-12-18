@@ -25,16 +25,16 @@
           },
           colors: {
             brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              200: '#c7d2fe',
-              300: '#a5b4fc',
-              400: '#818cf8',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
-              800: '#3730a3',
-              900: '#312e81',
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              300: '#fdba74',
+              400: '#fb923c',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+              800: '#9a3412',
+              900: '#7c2d12',
             }
           }
         }
@@ -46,168 +46,289 @@
   <link rel="stylesheet" href="css/custom.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col overflow-x-hidden">
+<body class="bg-[#F8FAFC] text-slate-900 antialiased min-h-screen flex flex-col overflow-x-hidden">
 
-  <!-- ================= 1. SLIM MODERN NAVBAR ================= -->
+  <!-- ================= 1. STICKY MODERN HEADER (LIGHT-FIRST) ================= -->
   <header id="mainHeader" class="sticky-header">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between gap-3 h-16">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between gap-2 sm:gap-3 h-16">
 
-        <!-- Left: Hamburger Menu + Clean CampusKart Logo -->
-        <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <!-- Left: Hamburger + Brand Logo + Pill Navigation -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
           <button type="button"
                   id="drawerToggleBtn"
                   onclick="openSideDrawer()"
                   aria-label="Open menu"
-                  class="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-indigo-600 hover:bg-indigo-50/80 transition cursor-pointer">
+                  class="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer shrink-0">
             <i class="fa-solid fa-bars text-base"></i>
           </button>
 
-          <a href="#" class="flex items-center gap-2 group">
-            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-500/25 group-hover:scale-105 transition-transform">
-              <i class="fa-solid fa-graduation-cap text-sm"></i>
+          <a href="#" onclick="navigateToView('home'); return false;" class="flex items-center gap-2 group shrink-0">
+            <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center text-white shadow-sm shadow-orange-500/25 group-hover:scale-105 transition-transform">
+              <i class="fa-solid fa-bag-shopping text-sm"></i>
             </div>
-            <span class="text-lg font-extrabold tracking-tight text-slate-900">Campus<span class="text-indigo-600">Kart</span></span>
+            <span class="text-lg font-extrabold tracking-tight text-slate-900">Campus<span class="text-orange-500">Kart</span></span>
           </a>
+
+          <!-- Desktop Pill Navigation Tabs -->
+          <nav class="hidden xl:flex items-center gap-1 ml-2" aria-label="Main navigation">
+            <button type="button" data-view-tab="home" onclick="navigateToView('home')" class="top-nav-pill active">Home</button>
+            <button type="button" data-view-tab="products" onclick="navigateToView('products')" class="top-nav-pill">All Products</button>
+            <button type="button" data-view-tab="preowned" onclick="navigateToView('preowned')" class="top-nav-pill">Pre-Owned</button>
+            <button type="button" data-view-tab="virtual" onclick="navigateToView('virtual')" class="top-nav-pill">Virtual Product</button>
+            <button type="button" data-view-tab="community" onclick="navigateToView('community')" class="top-nav-pill">
+              <span>Community</span>
+              <span id="navWantedCount" class="hidden px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-bold leading-none">0</span>
+            </button>
+          </nav>
         </div>
 
-        <!-- Center: Wide Pill Search Input with Floating Category Popover -->
-        <div class="hidden md:block flex-1 max-w-xl mx-4 relative" id="headerSearchWrapper">
+        <!-- Center: Rounded Search Input with Attached Orange Search Button -->
+        <div class="hidden md:block flex-1 max-w-md lg:max-w-lg mx-2 relative" id="headerSearchWrapper">
           <form id="headerSearchForm" onsubmit="event.preventDefault(); handleHeaderSearch();" class="relative">
-            <div class="nav-search-pill flex items-center w-full rounded-full px-4 h-10">
-              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs mr-2.5 shrink-0"></i>
+            <div class="nav-search-pill flex items-center w-full rounded-xl pl-3.5 pr-0 h-10 overflow-hidden">
               <input type="text"
                      id="headerSearchInput"
                      autocomplete="off"
-                     placeholder="Search textbooks, electronics, drawing stationery, and more..."
+                     placeholder="Search textbooks, electronics, notes, or sellers..."
                      class="search-input w-full text-xs sm:text-sm bg-transparent focus:outline-none placeholder:text-slate-400 text-slate-800" />
               <input type="hidden" id="searchInput" />
               <button type="button"
                       id="headerClearSearchBtn"
-                      class="hidden ml-2 text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                      class="hidden mr-2 text-slate-400 hover:text-slate-600 transition cursor-pointer"
                       title="Clear search">
                 <i class="fa-solid fa-circle-xmark text-xs"></i>
+              </button>
+              <button type="submit"
+                      aria-label="Search"
+                      class="h-10 px-3.5 bg-orange-500 hover:bg-orange-600 text-white flex items-center justify-center transition cursor-pointer shrink-0">
+                <i class="fa-solid fa-magnifying-glass text-xs"></i>
               </button>
             </div>
           </form>
 
-          <!-- Floating Pill List of Popular Categories (Shown on Search Focus/Click) -->
-          <div id="searchCategoryPopover" class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl border border-gray-100 shadow-xl p-3.5 z-50">
+          <!-- Floating Pill List of Popular Categories -->
+          <div id="searchCategoryPopover" class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-100 shadow-xl p-3.5 z-50">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Popular Categories</span>
-              <span class="text-[11px] text-indigo-600 font-medium">Quick jump</span>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Popular Categories</span>
+              <span class="text-[11px] text-orange-600 font-medium">Quick jump</span>
             </div>
             <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="selectSearchCategory('Textbooks')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white transition cursor-pointer">Textbooks</button>
-              <button type="button" onclick="selectSearchCategory('Electronics')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-indigo-600 hover:text-white transition cursor-pointer">Electronics</button>
-              <button type="button" onclick="selectSearchCategory('Stationery & Supplies')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-indigo-600 hover:text-white transition cursor-pointer">Stationery &amp; Supplies</button>
-              <button type="button" onclick="selectSearchCategory('Appliances')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-indigo-600 hover:text-white transition cursor-pointer">Appliances</button>
-              <button type="button" onclick="selectSearchCategory('Accessories')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-indigo-600 hover:text-white transition cursor-pointer">Accessories</button>
+              <button type="button" onclick="navigateToView('products'); selectSearchCategory('Textbooks')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-orange-50 text-orange-700 hover:bg-orange-500 hover:text-white transition cursor-pointer">Textbooks</button>
+              <button type="button" onclick="navigateToView('products'); selectSearchCategory('Electronics')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-orange-500 hover:text-white transition cursor-pointer">Electronics</button>
+              <button type="button" onclick="navigateToView('products'); selectSearchCategory('Stationery & Supplies')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-orange-500 hover:text-white transition cursor-pointer">Stationery &amp; Notes</button>
+              <button type="button" onclick="navigateToView('products'); selectSearchCategory('Appliances')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-orange-500 hover:text-white transition cursor-pointer">Appliances</button>
+              <button type="button" onclick="navigateToView('products'); selectSearchCategory('Accessories')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-orange-500 hover:text-white transition cursor-pointer">Accessories</button>
+              <button type="button" onclick="navigateToView('virtual')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 hover:bg-teal-600 hover:text-white transition cursor-pointer">Virtual Product</button>
             </div>
-            <div class="mt-2.5 pt-2.5 border-t border-gray-100 flex items-center gap-1.5 flex-wrap">
-              <span class="text-[11px] text-gray-400 mr-1">Courses:</span>
-              <button type="button" onclick="selectSearchCourse('CSE 111')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-50 border border-gray-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition cursor-pointer">CSE 111</button>
-              <button type="button" onclick="selectSearchCourse('CSE 123')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-50 border border-gray-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition cursor-pointer">CSE 123</button>
-              <button type="button" onclick="selectSearchCourse('MATH 201')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-50 border border-gray-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition cursor-pointer">MATH 201</button>
-              <button type="button" onclick="selectSearchCourse('EEE 101')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-50 border border-gray-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 transition cursor-pointer">EEE 101</button>
+            <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center gap-1.5 flex-wrap">
+              <span class="text-[11px] text-slate-400 mr-1">Courses:</span>
+              <button type="button" onclick="navigateToView('products'); selectSearchCourse('CSE 111')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-50 border border-slate-200 text-slate-600 hover:border-orange-300 hover:text-orange-600 transition cursor-pointer">CSE 111</button>
+              <button type="button" onclick="navigateToView('products'); selectSearchCourse('CSE 123')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-50 border border-slate-200 text-slate-600 hover:border-orange-300 hover:text-orange-600 transition cursor-pointer">CSE 123</button>
+              <button type="button" onclick="navigateToView('products'); selectSearchCourse('MATH 201')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-50 border border-slate-200 text-slate-600 hover:border-orange-300 hover:text-orange-600 transition cursor-pointer">MATH 201</button>
+              <button type="button" onclick="navigateToView('products'); selectSearchCourse('EEE 101')" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-50 border border-slate-200 text-slate-600 hover:border-orange-300 hover:text-orange-600 transition cursor-pointer">EEE 101</button>
             </div>
           </div>
         </div>
 
-        <!-- Right: Clean Flat Navigation Links + Indigo Sign In / Profile Pill -->
-        <div class="flex items-center gap-1 sm:gap-2 lg:gap-4 shrink-0">
-          <nav class="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-600">
-            <a href="#marketplace" onclick="scrollToMarketplace(event)" class="px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition">Browse</a>
-            <a href="#marketplace" onclick="scrollToProducts(event)" class="px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition">Products</a>
-            <a href="#wantedBoardSection" onclick="scrollToWantedBoard(event)" class="px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition inline-flex items-center gap-1.5">
-              <span>Wanted</span>
-              <span id="navWantedCount" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold inline-flex items-center justify-center">0</span>
-            </a>
-            <a href="#sellersSection" onclick="scrollToSellers(event)" class="px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition">Sellers</a>
-            <button type="button"
-                    id="navWishlistBtn"
-                    class="relative px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition flex items-center gap-1.5 cursor-pointer">
-              <span>Wishlist</span>
-              <span id="navWishlistCount" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-600 text-white text-[10px] font-bold inline-flex items-center justify-center">0</span>
-            </button>
-            <button type="button"
-                    id="navMessagesBtn"
-                    onclick="openInboxDrawer()"
-                    aria-label="Messages Inbox"
-                    class="hidden relative px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition flex items-center gap-1.5 cursor-pointer">
-              <span class="relative inline-flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                </svg>
-                <span id="unreadMsgBadge" class="hidden absolute -top-2 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold inline-flex items-center justify-center ring-2 ring-white shadow-sm">0</span>
-              </span>
-              <span>Messages</span>
-            </button>
-            <button type="button"
-                    id="navAdminPanelBtn"
-                    onclick="openAdminPanel()"
-                    class="relative px-3 py-1.5 rounded-full hover:text-indigo-600 hover:bg-indigo-50/70 transition inline-flex items-center gap-1.5 cursor-pointer">
-              <i class="fa-solid fa-shield-halved text-indigo-600 text-xs"></i>
-              <span>Admin Panel</span>
-              <span id="navAdminReportBadge" class="hidden min-w-[17px] h-[17px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold inline-flex items-center justify-center">0</span>
-            </button>
-          </nav>
+        <!-- Right: Actions, Become a Seller, Inbox, Wishlist & Auth -->
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+          <!-- Mobile Search Toggle -->
+          <button type="button"
+                  id="mobileSearchToggleBtn"
+                  onclick="toggleMobileSearchBar()"
+                  aria-label="Toggle search"
+                  class="md:hidden w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-solid fa-magnifying-glass text-sm"></i>
+          </button>
 
-          <!-- Mobile Messages Icon Shortcut (visible only when logged in) -->
+          <!-- Messages Inbox Icon (Desktop & Mobile) -->
+          <button type="button"
+                  id="navMessagesBtn"
+                  onclick="openInboxDrawer()"
+                  aria-label="Messages Inbox"
+                  title="Messages Inbox"
+                  class="hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-regular fa-comment-dots text-base"></i>
+            <span id="unreadMsgBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">0</span>
+          </button>
+
           <button type="button"
                   id="mobileMessagesBtn"
                   onclick="openInboxDrawer()"
                   aria-label="Messages Inbox"
-                  class="hidden lg:hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-            </svg>
+                  class="hidden md:hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-regular fa-comment-dots text-base"></i>
             <span id="mobileUnreadMsgBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
           </button>
 
-          <!-- Mobile Wishlist Icon Shortcut -->
+          <!-- Wishlist Icon Button -->
+          <button type="button"
+                  id="navWishlistBtn"
+                  aria-label="Saved Wishlist"
+                  title="Wishlist"
+                  class="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
+            <i class="fa-regular fa-heart text-base"></i>
+            <span id="navWishlistCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-orange-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">0</span>
+          </button>
+
           <button type="button"
                   id="mobileWishlistBtn"
                   onclick="document.getElementById('navWishlistBtn')?.click()"
                   aria-label="Wishlist"
-                  class="lg:hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
+                  class="hidden relative w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
             <i class="fa-regular fa-heart text-base"></i>
-            <span id="mobileWishlistCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+            <span id="mobileWishlistCount" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-orange-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
           </button>
 
-          <!-- Dynamic Sign In / Student Profile Container -->
-          <div id="navAuthContainer" class="flex items-center relative shrink-0">
+          <!-- Admin Panel Quick Link -->
+          <button type="button"
+                  id="navAdminPanelBtn"
+                  onclick="openAdminPanel()"
+                  title="Admin &amp; Safety Panel"
+                  class="hidden xl:inline-flex relative px-2.5 py-1.5 rounded-full hover:bg-slate-100 text-xs font-semibold text-slate-600 hover:text-slate-900 items-center gap-1 transition cursor-pointer">
+            <i class="fa-solid fa-shield-halved text-orange-500 text-[11px]"></i>
+            <span>Admin</span>
+            <span id="navAdminReportBadge" class="hidden min-w-[16px] h-[16px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold inline-flex items-center justify-center">0</span>
+          </button>
+
+          <!-- Become a Seller / + Add Item -->
+          <button type="button"
+                  onclick="openPostModal()"
+                  class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-orange-600 hover:bg-orange-50 transition cursor-pointer shrink-0">
+            <i class="fa-solid fa-plus text-[10px]"></i>
+            <span>Become a Seller</span>
+          </button>
+
+          <!-- Dynamic Login / Sign Up Pills OR Student Avatar Dropdown -->
+          <div id="navAuthContainer" class="flex items-center gap-1.5 relative shrink-0">
             <button type="button"
                     onclick="openAuthModal('login')"
-                    class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-indigo-600/20 transition cursor-pointer">
-              Sign In
+                    class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-slate-200 hover:border-orange-300 bg-white text-slate-700 hover:text-orange-600 text-xs font-semibold transition cursor-pointer">
+              Login
+            </button>
+            <button type="button"
+                    onclick="openAuthModal('register')"
+                    class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm shadow-orange-500/20 transition cursor-pointer">
+              Sign Up
             </button>
           </div>
         </div>
 
       </div>
 
-      <!-- Mobile Wide Search Bar Row -->
-      <div class="md:hidden pb-3">
+      <!-- Mobile Horizontal Scrollable Navigation Tabs -->
+      <div class="xl:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 border-t border-slate-100">
+        <button type="button" data-view-tab="home" onclick="navigateToView('home')" class="top-nav-pill active text-xs py-1.5 px-3">Home</button>
+        <button type="button" data-view-tab="products" onclick="navigateToView('products')" class="top-nav-pill text-xs py-1.5 px-3">All Products</button>
+        <button type="button" data-view-tab="preowned" onclick="navigateToView('preowned')" class="top-nav-pill text-xs py-1.5 px-3">Pre-Owned</button>
+        <button type="button" data-view-tab="virtual" onclick="navigateToView('virtual')" class="top-nav-pill text-xs py-1.5 px-3">Virtual Product</button>
+        <button type="button" data-view-tab="community" onclick="navigateToView('community')" class="top-nav-pill text-xs py-1.5 px-3">Community</button>
+      </div>
+
+      <!-- Expandable Mobile Search Bar Row -->
+      <div id="mobileSearchContainer" class="hidden md:hidden pb-3 pt-1">
         <form onsubmit="event.preventDefault(); handleHeaderSearch();" class="relative">
-          <div class="nav-search-pill flex items-center w-full rounded-full px-3.5 h-10">
-            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs mr-2 shrink-0"></i>
+          <div class="nav-search-pill flex items-center w-full rounded-xl pl-3.5 pr-0 h-10 overflow-hidden">
             <input type="text"
                    id="mobileStickySearchInput"
                    autocomplete="off"
-                   placeholder="Search textbooks, electronics, stationery..."
+                   placeholder="Search textbooks, electronics, notes..."
                    class="search-input w-full text-xs bg-transparent focus:outline-none placeholder:text-slate-400 text-slate-800" />
             <button type="button"
                     id="mobileClearSearchBtn"
-                    class="hidden ml-2 text-slate-400 hover:text-slate-600 transition"
+                    class="hidden mr-2 text-slate-400 hover:text-slate-600 transition"
                     title="Clear search">
               <i class="fa-solid fa-circle-xmark text-xs"></i>
+            </button>
+            <button type="submit" aria-label="Search" class="h-10 px-3.5 bg-orange-500 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-magnifying-glass text-xs"></i>
             </button>
           </div>
         </form>
       </div>
     </div>
   </header>
+
+  <!-- ================= SUB-HEADER QUICK FILTER RIBBON (#FFF7ED) ================= -->
+  <div id="quickFilterRibbon" class="quick-ribbon-bar w-full">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2">
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <!-- All Campus Dropdown Pill -->
+        <div class="ribbon-pill !pr-2.5">
+          <span class="w-5 h-5 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-[10px] shrink-0">
+            <i class="fa-solid fa-location-dot"></i>
+          </span>
+          <select id="ribbonCampusSelect" aria-label="Filter by campus area" onchange="applyRibbonCampusFilter(this.value)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer pr-1">
+            <option value="All Campus">All Campus</option>
+            <option value="Library">Central Library</option>
+            <option value="Cafeteria">Campus Cafeteria</option>
+            <option value="CSE">CSE / Hardware Lab</option>
+            <option value="Hall">North Hall / Gate</option>
+          </select>
+        </div>
+
+        <!-- Categories Dropdown Pill -->
+        <div class="ribbon-pill !pr-2.5">
+          <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-[10px] shrink-0">
+            <i class="fa-solid fa-grid-2 fa-border-all"></i>
+          </span>
+          <select id="ribbonCategorySelect" aria-label="Filter by category" onchange="applyRibbonCategoryFilter(this.value)" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer pr-1">
+            <option value="All Categories">Categories</option>
+            <option value="Textbooks">Textbooks</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Stationery & Supplies">Stationery &amp; Notes</option>
+            <option value="Appliances">Appliances</option>
+            <option value="Accessories">Accessories</option>
+            <option value="Virtual Product">Virtual Product</option>
+            <option value="Food & Snacks">Food &amp; Snacks</option>
+          </select>
+        </div>
+
+        <button type="button" onclick="navigateToView('virtual')" class="ribbon-pill">
+          <span class="w-5 h-5 rounded-full bg-teal-100 text-teal-600 flex items-center justify-center text-[10px] shrink-0">
+            <i class="fa-solid fa-globe"></i>
+          </span>
+          <span>Virtual Product</span>
+        </button>
+
+        <button type="button" onclick="applyQuickRibbonFilter('featured')" class="ribbon-pill">
+          <span class="w-5 h-5 rounded-full bg-orange-100 text-orange-500 flex items-center justify-center text-[10px] shrink-0">
+            <i class="fa-solid fa-fire"></i>
+          </span>
+          <span>Featured</span>
+        </button>
+
+        <button type="button" onclick="applyQuickRibbonFilter('new')" class="ribbon-pill">
+          <span class="w-5 h-5 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-[10px] shrink-0">
+            <i class="fa-solid fa-bolt"></i>
+          </span>
+          <span>New On Campus</span>
+        </button>
+
+        <button type="button" onclick="applyQuickRibbonFilter('Food & Snacks')" class="ribbon-pill">
+          <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center text-[10px] shrink-0">
+            <i class="fa-solid fa-mug-hot"></i>
+          </span>
+          <span>Food and Snacks</span>
+        </button>
+
+        <button type="button" onclick="navigateToView('preowned')" class="ribbon-pill">
+          <span class="w-5 h-5 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center text-[10px] shrink-0">
+            <i class="fa-solid fa-recycle"></i>
+          </span>
+          <span>Pre-Owned</span>
+        </button>
+
+        <button type="button" onclick="applyQuickRibbonFilter('saver')" class="ribbon-pill">
+          <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[10px] shrink-0">
+            <i class="fa-solid fa-piggy-bank"></i>
+          </span>
+          <span>Saver</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= 2. OFF-CANVAS SIDE DRAWER ================= -->
   <div id="sideDrawerBackdrop"
@@ -216,15 +337,15 @@
 
   <aside id="sideDrawer"
          aria-label="Sidebar Navigation"
-         class="fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] bg-white border-r border-gray-100 shadow-2xl z-[1600] -translate-x-full flex flex-col justify-between overflow-y-auto">
+         class="fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] bg-white border-r border-slate-100 shadow-2xl z-[1600] -translate-x-full flex flex-col justify-between overflow-y-auto">
     <div class="p-5 space-y-5">
       <!-- Drawer Header -->
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white">
-            <i class="fa-solid fa-graduation-cap text-sm"></i>
+          <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center text-white">
+            <i class="fa-solid fa-bag-shopping text-sm"></i>
           </div>
-          <span class="text-base font-extrabold tracking-tight text-slate-900">Campus<span class="text-indigo-600">Kart</span></span>
+          <span class="text-base font-extrabold tracking-tight text-slate-900">Campus<span class="text-orange-500">Kart</span></span>
         </div>
         <button type="button"
                 onclick="closeSideDrawer()"
@@ -235,57 +356,61 @@
       </div>
 
       <!-- Profile Status / Welcome Card -->
-      <div id="drawerProfileCard" class="p-4 rounded-2xl bg-slate-50 border border-gray-100">
+      <div id="drawerProfileCard" class="p-4 rounded-2xl bg-[#FFF7ED] border border-orange-100">
         <!-- Dynamically populated by updateAuthUI() -->
       </div>
 
       <!-- Primary Action Button -->
       <button type="button"
               onclick="closeSideDrawer(); openPostModal();"
-              class="w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-semibold shadow-sm shadow-indigo-600/25 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+              class="w-full py-2.5 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm shadow-orange-500/25 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
         <i class="fa-solid fa-plus text-xs"></i>
         <span>Add Item</span>
       </button>
 
       <!-- Navigation Links -->
       <div class="space-y-1">
-        <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Explore</p>
-        <a href="#marketplace" onclick="closeSideDrawer(); scrollToMarketplace(event);" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition">
-          <i class="fa-solid fa-compass text-xs w-4 text-center text-indigo-500"></i>
-          <span>Browse Marketplace</span>
-        </a>
-        <a href="#wantedBoardSection" onclick="closeSideDrawer(); scrollToWantedBoard(event);" class="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition">
-          <span class="flex items-center gap-3">
-            <i class="fa-solid fa-bullhorn text-xs w-4 text-center text-violet-500"></i>
-            <span>Looking For / Wanted</span>
-          </span>
-          <span id="drawerWantedBadge" class="hidden bg-violet-100 text-violet-700 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
-        </a>
-        <a href="#sellersSection" onclick="closeSideDrawer(); scrollToSellers(event);" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition">
-          <i class="fa-solid fa-users text-xs w-4 text-center text-indigo-500"></i>
-          <span>Verified Sellers</span>
-        </a>
-        <button type="button" onclick="closeSideDrawer(); document.getElementById('navWishlistBtn')?.click();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition cursor-pointer text-left">
-          <i class="fa-regular fa-heart text-xs w-4 text-center text-indigo-500"></i>
-          <span>Saved Wishlist</span>
+        <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Explore Views</p>
+        <button type="button" onclick="closeSideDrawer(); navigateToView('home');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <i class="fa-solid fa-house text-xs w-4 text-center text-orange-500"></i>
+          <span>Home</span>
         </button>
-        <button type="button" onclick="closeSideDrawer(); openInboxDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition cursor-pointer text-left">
+        <button type="button" onclick="closeSideDrawer(); navigateToView('products');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <i class="fa-solid fa-box-open text-xs w-4 text-center text-orange-500"></i>
+          <span>All Products</span>
+        </button>
+        <button type="button" onclick="closeSideDrawer(); navigateToView('preowned');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <i class="fa-solid fa-recycle text-xs w-4 text-center text-sky-500"></i>
+          <span>Pre-Owned</span>
+        </button>
+        <button type="button" onclick="closeSideDrawer(); navigateToView('virtual');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <i class="fa-solid fa-globe text-xs w-4 text-center text-teal-600"></i>
+          <span>Virtual Products</span>
+        </button>
+        <button type="button" onclick="closeSideDrawer(); navigateToView('community');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
           <span class="flex items-center gap-3">
-            <i class="fa-regular fa-comments text-xs w-4 text-center text-indigo-500"></i>
+            <i class="fa-solid fa-bullhorn text-xs w-4 text-center text-teal-600"></i>
+            <span>Community Feed</span>
+          </span>
+          <span id="drawerWantedBadge" class="hidden bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+        <button type="button" onclick="closeSideDrawer(); openInboxDrawer();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
+          <span class="flex items-center gap-3">
+            <i class="fa-regular fa-comments text-xs w-4 text-center text-orange-500"></i>
             <span>Messages Inbox</span>
           </span>
           <span id="drawerMessagesBadge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold">0</span>
         </button>
-        <button type="button" onclick="closeSideDrawer(); openDashboard('listings');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition cursor-pointer text-left">
+        <button type="button" onclick="closeSideDrawer(); openDashboard('listings');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
           <span class="flex items-center gap-3">
-            <i class="fa-solid fa-arrows-rotate text-xs w-4 text-center text-indigo-500"></i>
+            <i class="fa-solid fa-arrows-rotate text-xs w-4 text-center text-orange-500"></i>
             <span>My Transactions</span>
           </span>
-          <span id="drawerRequestsBadge" class="hidden px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">0</span>
+          <span id="drawerRequestsBadge" class="hidden px-2 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">0</span>
         </button>
-        <button type="button" onclick="closeSideDrawer(); openAdminPanel();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-indigo-50/70 hover:text-indigo-600 transition cursor-pointer text-left">
+        <button type="button" onclick="closeSideDrawer(); openAdminPanel();" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
           <span class="flex items-center gap-3">
-            <i class="fa-solid fa-shield-halved text-xs w-4 text-center text-indigo-600"></i>
+            <i class="fa-solid fa-shield-halved text-xs w-4 text-center text-orange-600"></i>
             <span>Admin Panel</span>
           </span>
           <span id="drawerAdminReportBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">0</span>
@@ -293,8 +418,8 @@
       </div>
 
       <!-- Support & Preferences Links -->
-      <div class="pt-3 border-t border-gray-100 space-y-1">
-        <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Support &amp; Info</p>
+      <div class="pt-3 border-t border-slate-100 space-y-1">
+        <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Support &amp; Info</p>
         <button type="button" onclick="closeSideDrawer(); openUtilityModal('help');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition cursor-pointer text-left">
           <i class="fa-regular fa-circle-question text-xs w-4 text-center text-slate-400"></i>
           <span>Help</span>
@@ -311,10 +436,10 @@
     </div>
 
     <!-- Bottom Dark Mode Toggle -->
-    <div class="p-5 border-t border-gray-100">
-      <div class="flex items-center justify-between px-3 py-2.5 rounded-2xl bg-slate-50 border border-gray-100">
+    <div class="p-5 border-t border-slate-100">
+      <div class="flex items-center justify-between px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-100">
         <div class="flex items-center gap-2.5">
-          <i class="fa-regular fa-moon text-indigo-600 text-sm"></i>
+          <i class="fa-regular fa-moon text-orange-500 text-sm"></i>
           <span class="text-sm font-semibold text-slate-700">Dark mode</span>
         </div>
         <button type="button"
@@ -330,484 +455,538 @@
     </div>
   </aside>
 
-  <!-- ================= 3. BLENDY-INSPIRED MULTI-LAYERED HERO SLIDER ================= -->
-  <section id="heroSection" class="relative w-full">
-    <div id="heroSlider" role="region" aria-roledescription="carousel" aria-label="CampusKart Featured Categories" tabindex="0">
+  <!-- ================= MAIN SPA VIEWPORT ================= -->
+  <main id="marketplace" class="flex-1 w-full pb-24 sm:pb-12">
 
-      <!-- Top Overlay Header: CampusKart Tagline + Category Tabs with Animated Underline -->
-      <div class="hero-top-overlay max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 flex flex-col md:flex-row items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 flex-wrap justify-center md:justify-start">
-          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 backdrop-blur-md border border-white/90 shadow-sm text-[11px] font-bold text-indigo-700 hero-pastel-text-dark">
-            <span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
-            <span>Buy. Sell. Donate.</span>
-          </div>
-          <span class="hidden sm:inline text-xs font-semibold text-slate-700 bg-white/65 backdrop-blur-sm px-3 py-1 rounded-full border border-white/75 hero-pastel-text-dark">
-            Northern University Bangladesh
-          </span>
-        </div>
+    <!-- ==================== VIEW 1: HOME PAGE ==================== -->
+    <section id="viewHome" class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-8">
 
-        <!-- Category Tabs + Sliding Animated Underline -->
-        <nav class="hero-tabs-track" id="heroSliderTabs" aria-label="Hero Categories">
-          <button type="button" class="hero-tab-btn is-active" data-slide-target="0" aria-pressed="true">Textbooks</button>
-          <button type="button" class="hero-tab-btn" data-slide-target="1" aria-pressed="false">Lab &amp; Kits</button>
-          <button type="button" class="hero-tab-btn" data-slide-target="2" aria-pressed="false">Gadgets</button>
-          <span id="heroSliderUnderline" class="hero-tab-underline" aria-hidden="true"></span>
-        </nav>
-      </div>
+      <!-- 2-Column Hero Banner Section (65% Slider + 35% Promo Card) -->
+      <div id="heroSection" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <!-- Left Main Slider (~65%) -->
+        <div class="lg:col-span-8">
+          <div id="heroSlider" role="region" aria-roledescription="carousel" aria-label="CampusKart Featured Categories" class="rounded-2xl overflow-hidden border border-orange-100 bg-gradient-to-br from-[#FFF7ED] via-orange-50/70 to-amber-50 shadow-sm relative">
 
-      <!-- ==================== SLIDE 1: ACADEMIC (Textbooks & Notes) ==================== -->
-      <article class="slide is-active" data-slide-index="0" data-theme-slide="academic" aria-hidden="false">
-        <div class="hero-design-stage">
-          <div class="hero-design-frame">
-            <!-- Layer 1: Giant Background Word -->
-            <div class="hero-layer layer-word">
-              <span class="hero-giant-word">BOOKS</span>
-            </div>
-
-            <!-- Layer 2: Soft Elliptical Radial Drop Shadows -->
-            <div class="hero-layer layer-shadow">
-              <div class="hero-radial-shadow" style="left: 50%; top: 72%; width: 390px; height: 64px; transform: translateX(-50%);"></div>
-              <div class="hero-radial-shadow" style="left: 17%; top: 37%; width: 155px; height: 32px;"></div>
-              <div class="hero-radial-shadow" style="left: 72%; top: 44%; width: 155px; height: 32px;"></div>
-              <div class="hero-radial-shadow" style="left: 69%; top: 73%; width: 160px; height: 28px;"></div>
-            </div>
-
-            <!-- Layer 3: Centered Hero Asset (Zero Idle Bob) — Realistic Textbook Stack Cutout + Glassmorphic Tag -->
-            <div class="hero-layer layer-center">
-              <div class="relative flex items-center justify-center">
-                <img src="assets/hero-books-stack.png" alt="Academic Textbook Bundle" onerror="this.onerror=null; this.style.opacity='0';" class="hero-photo-cutout w-[355px] h-[275px]" />
-                <div class="hero-floating-tag -top-3 right-0 sm:-right-8">
-                  🔥 Most Requested in Fall 2026
+            <!-- Slide 1: Textbooks & Notes -->
+            <article class="hero-slide is-active p-5 sm:p-8 flex items-center justify-between gap-4" aria-hidden="false">
+              <div class="max-w-md space-y-3 z-10">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-orange-200 text-[11px] font-bold text-orange-600 shadow-xs">
+                  <i class="fa-solid fa-graduation-cap text-[10px]"></i>
+                  <span>CampusKart &bull; NUB Ashkona</span>
+                </span>
+                <h1 class="text-xl sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
+                  Buy, Borrow &amp; Swap Textbooks on Campus
+                </h1>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
+                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
+                  <span class="hidden sm:inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-orange-100"><i class="fa-solid fa-shield-halved text-orange-500 text-[10px]"></i> Trusted NUB Students</span>
+                </div>
+                <div class="pt-1 flex items-center gap-2.5">
+                  <button type="button" onclick="heroSliderGoCategory('Textbooks')" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
+                    <span>Explore Textbooks</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                  </button>
+                  <button type="button" onclick="openPostModal()" class="hidden sm:inline-flex px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                    + Sell Yours
+                  </button>
                 </div>
               </div>
-            </div>
-
-            <!-- Layer 4: Crisp Photorealistic Foreground Academic Gear (Idle Vertical Bobbing) -->
-            <div class="hero-layer layer-floating">
-              <!-- Top-Left: Spiral Engineering Notebook -->
-              <div class="hero-float-item" style="left: 15%; top: 15%; --bob-duration: 4.1s; --bob-delay: -1.1s; --bob-rot-start: -9deg; --bob-rot-end: -4deg;">
-                <img src="assets/hero-notebook-spiral.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-36 h-36" />
+              <div class="hidden sm:flex items-center justify-center w-56 md:w-64 shrink-0">
+                <img src="assets/hero-books-stack.png" alt="Academic Textbooks" onerror="this.onerror=null; this.src='assets/prod-ai-book.jpg';" class="w-full h-52 object-contain drop-shadow-md" />
               </div>
+            </article>
 
-              <!-- Mid-Right: Scientific Calculator -->
-              <div class="hero-float-item" style="left: 73%; top: 17%; --bob-duration: 4.4s; --bob-delay: -2.4s; --bob-rot-start: 7deg; --bob-rot-end: 12deg;">
-                <img src="assets/hero-calculator.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-32 h-32" />
-              </div>
-
-              <!-- Bottom-Right: Metallic Parker/Lamy Pen angled ~35deg -->
-              <div class="hero-float-item" style="left: 69%; top: 58%; --bob-duration: 3.5s; --bob-delay: -0.7s; --bob-rot-start: 33deg; --bob-rot-end: 37deg;">
-                <img src="assets/hero-pen-metallic.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-44 h-24" />
-              </div>
-
-              <!-- Bottom-Left: Minimalist Wireless Earbuds Case -->
-              <div class="hero-float-item" style="left: 18%; top: 59%; --bob-duration: 4.7s; --bob-delay: -1.9s; --bob-rot-start: -6deg; --bob-rot-end: -1deg;">
-                <img src="assets/hero-earbuds.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-24 h-24" />
-              </div>
-            </div>
-
-            <!-- Layer 5: Blurred Corner Depth-of-Field Spiral Notebook Assets -->
-            <div class="hero-layer layer-corners">
-              <div class="hero-corner-asset" style="right: -4%; top: -8%; transform: rotate(24deg);">
-                <img src="assets/hero-notebook-spiral.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-56 h-56" />
-              </div>
-              <div class="hero-corner-asset" style="left: -4%; bottom: -9%; transform: rotate(-18deg);">
-                <img src="assets/hero-notebook-spiral.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-60 h-60" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bottom Overlay Bar -->
-        <div class="hero-bottom-overlay max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-center sm:justify-between items-end gap-4">
-          <div class="hero-slide-cta-card rounded-2xl px-4 sm:px-5 py-3 flex flex-col sm:flex-row items-center gap-3 sm:gap-5 max-w-2xl">
-            <div class="text-center sm:text-left">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Academic &bull; Textbooks &amp; Notes</p>
-              <h2 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">Save up to 70% on CSE, EEE &amp; BBA Textbooks</h2>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" onclick="heroSliderGoCategory('Textbooks')" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
-                <span>Browse Books</span>
-                <i class="fa-solid fa-arrow-right text-[10px]"></i>
-              </button>
-              <button type="button" onclick="openPostModal()" class="hidden sm:inline-flex px-3.5 py-2 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold transition active:scale-95 cursor-pointer">
-                + Add Item
-              </button>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <!-- ==================== SLIDE 2: HARDWARE (Lab & IoT Kits) ==================== -->
-      <article class="slide" data-slide-index="1" data-theme-slide="hardware" aria-hidden="true">
-        <div class="hero-design-stage">
-          <div class="hero-design-frame">
-            <!-- Layer 1: Giant Background Word -->
-            <div class="hero-layer layer-word">
-              <span class="hero-giant-word" style="font-size: 205px;">LAB KITS</span>
-            </div>
-
-            <!-- Layer 2: Soft Elliptical Radial Drop Shadows -->
-            <div class="hero-layer layer-shadow">
-              <div class="hero-radial-shadow" style="left: 50%; top: 70%; width: 390px; height: 68px; transform: translateX(-50%);"></div>
-              <div class="hero-radial-shadow" style="left: 17%; top: 31%; width: 160px; height: 34px;"></div>
-              <div class="hero-radial-shadow" style="left: 17%; top: 64%; width: 150px; height: 32px;"></div>
-              <div class="hero-radial-shadow" style="left: 73%; top: 44%; width: 150px; height: 32px;"></div>
-            </div>
-
-            <!-- Layer 3: Centered Hero Asset (Zero Idle Bob) — Realistic Arduino Uno R3 Cutout + Glassmorphic Tag -->
-            <div class="hero-layer layer-center">
-              <div class="relative flex items-center justify-center">
-                <img src="assets/hero-arduino-kit.png" alt="Arduino Uno R3 Board" onerror="this.onerror=null; this.style.opacity='0';" class="hero-photo-cutout w-[345px] h-[255px]" />
-                <div class="hero-floating-tag -top-3 right-0 sm:-right-8">
-                  ⚡ Popular in CSE &amp; EEE Labs
+            <!-- Slide 2: Lab & IoT Hardware -->
+            <article class="hero-slide p-5 sm:p-8 flex items-center justify-between gap-4 bg-gradient-to-br from-[#F0FDFA] via-teal-50/70 to-emerald-50" aria-hidden="true">
+              <div class="max-w-md space-y-3 z-10">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-teal-200 text-[11px] font-bold text-teal-700 shadow-xs">
+                  <i class="fa-solid fa-microchip text-[10px]"></i>
+                  <span>CampusKart &bull; Lab &amp; Hardware</span>
+                </span>
+                <h2 class="text-xl sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
+                  Arduino, DLD Kits &amp; Calculators for Exam Week
+                </h2>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
+                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
+                  <span class="hidden sm:inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-teal-100"><i class="fa-solid fa-shield-halved text-teal-600 text-[10px]"></i> Trusted NUB Students</span>
+                </div>
+                <div class="pt-1 flex items-center gap-2.5">
+                  <button type="button" onclick="heroSliderGoCategory('Electronics')" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
+                    <span>Browse Lab Kits</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                  </button>
                 </div>
               </div>
-            </div>
-
-            <!-- Layer 4: Photorealistic Floating IoT Components -->
-            <div class="hero-layer layer-floating">
-              <!-- Top-Left: Breadboard & Ultrasonic HC-SR04 Module -->
-              <div class="hero-float-item" style="left: 14%; top: 15%; --bob-duration: 3.6s; --bob-delay: -1.4s; --bob-rot-start: -6deg; --bob-rot-end: -1deg;">
-                <img src="assets/hero-breadboard.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-44 h-32" />
+              <div class="hidden sm:flex items-center justify-center w-56 md:w-64 shrink-0">
+                <img src="assets/hero-arduino-kit.png" alt="Arduino Lab Kit" onerror="this.onerror=null; this.src='assets/hero-breadboard.png';" class="w-full h-52 object-contain drop-shadow-md" />
               </div>
+            </article>
 
-              <!-- Bottom-Left: Scientific Calculator for Lab Analysis -->
-              <div class="hero-float-item" style="left: 16%; top: 56%; --bob-duration: 4.4s; --bob-delay: -2.1s; --bob-rot-start: -10deg; --bob-rot-end: -5deg;">
-                <img src="assets/hero-calculator.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-32 h-32" />
-              </div>
-
-              <!-- Top-Right: Spiral Lab Notebook -->
-              <div class="hero-float-item" style="left: 73%; top: 19%; --bob-duration: 4.0s; --bob-delay: -0.9s; --bob-rot-start: 8deg; --bob-rot-end: 13deg;">
-                <img src="assets/hero-notebook-spiral.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-32 h-32" />
-              </div>
-
-              <!-- Bottom-Right: Metallic Lab Pen angled ~35deg -->
-              <div class="hero-float-item" style="left: 71%; top: 61%; --bob-duration: 4.5s; --bob-delay: -2.6s; --bob-rot-start: 33deg; --bob-rot-end: 37deg;">
-                <img src="assets/hero-pen-metallic.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-40 h-20" />
-              </div>
-            </div>
-
-            <!-- Layer 5: Blurred Corner Depth-of-Field Lab Hardware Assets -->
-            <div class="hero-layer layer-corners">
-              <div class="hero-corner-asset" style="right: -4%; top: -7%; transform: rotate(22deg);">
-                <img src="assets/hero-breadboard.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-56 h-44" />
-              </div>
-              <div class="hero-corner-asset" style="left: -4%; bottom: -8%; transform: rotate(-16deg);">
-                <img src="assets/hero-arduino-kit.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-56 h-44" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bottom Overlay Bar -->
-        <div class="hero-bottom-overlay max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-center sm:justify-between items-end gap-4">
-          <div class="hero-slide-cta-card rounded-2xl px-4 sm:px-5 py-3 flex flex-col sm:flex-row items-center gap-3 sm:gap-5 max-w-2xl">
-            <div class="text-center sm:text-left">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-sky-600">Hardware &bull; Lab &amp; IoT Kits</p>
-              <h2 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">Borrow or Buy Arduino, DLD Breadboards &amp; Sensors</h2>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" onclick="heroSliderGoCategory('Electronics')" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
-                <span>Explore Lab Kits</span>
-                <i class="fa-solid fa-arrow-right text-[10px]"></i>
-              </button>
-              <button type="button" onclick="openPostModal()" class="hidden sm:inline-flex px-3.5 py-2 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold transition active:scale-95 cursor-pointer">
-                + Add Item
-              </button>
-            </div>
-          </div>
-        </div>
-      </article>
-
-      <!-- ==================== SLIDE 3: PERIPHERALS (Calculators & Tools) ==================== -->
-      <article class="slide" data-slide-index="2" data-theme-slide="peripherals" aria-hidden="true">
-        <div class="hero-design-stage">
-          <div class="hero-design-frame">
-            <!-- Layer 1: Giant Background Word -->
-            <div class="hero-layer layer-word">
-              <span class="hero-giant-word" style="font-size: 215px;">DEVICES</span>
-            </div>
-
-            <!-- Layer 2: Soft Elliptical Radial Drop Shadows -->
-            <div class="hero-layer layer-shadow">
-              <div class="hero-radial-shadow" style="left: 50%; top: 73%; width: 260px; height: 60px; transform: translateX(-50%);"></div>
-              <div class="hero-radial-shadow" style="left: 17%; top: 34%; width: 140px; height: 32px;"></div>
-              <div class="hero-radial-shadow" style="left: 72%; top: 41%; width: 150px; height: 32px;"></div>
-              <div class="hero-radial-shadow" style="left: 71%; top: 75%; width: 140px; height: 32px;"></div>
-            </div>
-
-            <!-- Layer 3: Centered Hero Asset (Zero Idle Bob) — Realistic Casio fx-991EX ClassWiz Cutout + Glassmorphic Tag -->
-            <div class="hero-layer layer-center">
-              <div class="relative flex items-center justify-center">
-                <img src="assets/hero-calculator.png" alt="Casio fx-991EX Scientific Calculator" onerror="this.onerror=null; this.style.opacity='0';" class="hero-photo-cutout w-[310px] h-[310px]" />
-                <div class="hero-floating-tag -top-1 right-0 sm:-right-8">
-                  🎓 Exam-Ready Campus Essentials
+            <!-- Slide 3: Calculators, Stands & Campus Tech -->
+            <article class="hero-slide p-5 sm:p-8 flex items-center justify-between gap-4 bg-gradient-to-br from-[#FFFBEB] via-amber-50/70 to-orange-50" aria-hidden="true">
+              <div class="max-w-md space-y-3 z-10">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-amber-200 text-[11px] font-bold text-amber-700 shadow-xs">
+                  <i class="fa-solid fa-calculator text-[10px]"></i>
+                  <span>CampusKart &bull; Essentials</span>
+                </span>
+                <h2 class="text-xl sm:text-3xl font-extrabold text-slate-900 leading-tight tracking-tight">
+                  Laptop Stands, Kettles &amp; Digital Study Gear
+                </h2>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-tag text-orange-500 text-[10px]"></i> Student Friendly Prices</span>
+                  <span class="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-bolt text-emerald-500 text-[10px]"></i> Fast Campus Meetup</span>
+                  <span class="hidden sm:inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-amber-100"><i class="fa-solid fa-shield-halved text-amber-600 text-[10px]"></i> Trusted NUB Students</span>
+                </div>
+                <div class="pt-1 flex items-center gap-2.5">
+                  <button type="button" onclick="heroSliderGoCategory('Accessories')" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
+                    <span>Explore Essentials</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                  </button>
                 </div>
               </div>
-            </div>
+              <div class="hidden sm:flex items-center justify-center w-56 md:w-64 shrink-0">
+                <img src="assets/hero-calculator.png" alt="Scientific Calculator" onerror="this.onerror=null; this.src='assets/prod-casio-calc.jpg';" class="w-full h-52 object-contain drop-shadow-md" />
+              </div>
+            </article>
 
-            <!-- Layer 4: Photorealistic Floating Peripherals -->
-            <div class="hero-layer layer-floating">
-              <!-- Top-Left: Minimalist Wireless Mouse -->
-              <div class="hero-float-item" style="left: 15%; top: 15%; --bob-duration: 3.4s; --bob-delay: -0.8s; --bob-rot-start: -10deg; --bob-rot-end: -4deg;">
-                <img src="assets/hero-gadgets-mouse.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-32 h-32" />
-              </div>
+            <!-- Prev / Next Circular Arrows -->
+            <button type="button" id="heroSliderPrev" aria-label="Previous hero slide" class="hero-slider-arrow left-3">
+              <i class="fa-solid fa-chevron-left text-xs"></i>
+            </button>
+            <button type="button" id="heroSliderNext" aria-label="Next hero slide" class="hero-slider-arrow right-3">
+              <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
 
-              <!-- Mid-Right: Wireless Earbuds Case -->
-              <div class="hero-float-item" style="left: 72%; top: 20%; --bob-duration: 4.2s; --bob-delay: -1.7s; --bob-rot-start: 8deg; --bob-rot-end: 13deg;">
-                <img src="assets/hero-earbuds.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-32 h-32" />
-              </div>
-
-              <!-- Bottom-Right: Metallic Pen angled ~35deg -->
-              <div class="hero-float-item" style="left: 69%; top: 61%; --bob-duration: 3.9s; --bob-delay: -2.6s; --bob-rot-start: 33deg; --bob-rot-end: 37deg;">
-                <img src="assets/hero-pen-metallic.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-40 h-20" />
-              </div>
-
-              <!-- Bottom-Left: Spiral Study Notebook -->
-              <div class="hero-float-item" style="left: 17%; top: 58%; --bob-duration: 4.6s; --bob-delay: -1.3s; --bob-rot-start: 5deg; --bob-rot-end: 10deg;">
-                <img src="assets/hero-notebook-spiral.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-32 h-32" />
-              </div>
-            </div>
-
-            <!-- Layer 5: Blurred Corner Depth-of-Field Peripherals -->
-            <div class="hero-layer layer-corners">
-              <div class="hero-corner-asset" style="right: -4%; top: -7%; transform: rotate(20deg);">
-                <img src="assets/hero-earbuds.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-52 h-52" />
-              </div>
-              <div class="hero-corner-asset" style="left: -4%; bottom: -8%; transform: rotate(-16deg);">
-                <img src="assets/hero-gadgets-mouse.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.style.display='none';" class="hero-photo-cutout w-52 h-52" />
-              </div>
+            <!-- Bottom Center Indicator Dots -->
+            <div id="heroSliderDots" class="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-white/80 px-2.5 py-1.5 rounded-full border border-orange-100 shadow-xs">
+              <button type="button" aria-label="Slide 1" aria-pressed="true" class="hero-dot-pill is-active"></button>
+              <button type="button" aria-label="Slide 2" aria-pressed="false" class="hero-dot-pill"></button>
+              <button type="button" aria-label="Slide 3" aria-pressed="false" class="hero-dot-pill"></button>
             </div>
           </div>
         </div>
 
-        <!-- Bottom Overlay Bar -->
-        <div class="hero-bottom-overlay max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-center sm:justify-between items-end gap-4">
-          <div class="hero-slide-cta-card rounded-2xl px-4 sm:px-5 py-3 flex flex-col sm:flex-row items-center gap-3 sm:gap-5 max-w-2xl">
-            <div class="text-center sm:text-left">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Peripherals &bull; Calculators &amp; Tools</p>
-              <h2 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">Exam Calculators, Mice, USB Drives &amp; Campus Tech</h2>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" onclick="heroSliderGoCategory('Accessories')" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer inline-flex items-center gap-1.5">
-                <span>Explore Gadgets</span>
-                <i class="fa-solid fa-arrow-right text-[10px]"></i>
-              </button>
-              <button type="button" onclick="openPostModal()" class="hidden sm:inline-flex px-3.5 py-2 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold transition active:scale-95 cursor-pointer">
-                + Add Item
-              </button>
-            </div>
+        <!-- Right Promo Card (~35%) -->
+        <div class="lg:col-span-4 bg-gradient-to-br from-[#FFF7ED] via-orange-50 to-[#FFEDD5] border border-orange-200/80 rounded-2xl p-5 sm:p-6 flex flex-col justify-between shadow-sm">
+          <div class="space-y-2.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500 text-white text-[10px] font-bold uppercase tracking-wider">
+              <i class="fa-solid fa-sparkles text-[9px]"></i>
+              <span>Featured Deal</span>
+            </span>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
+              FREE CAMPUS PICKUP
+            </h2>
+            <p class="text-xs sm:text-sm font-semibold text-orange-700">Special Campus Offers</p>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Zero delivery fees when you meet peers at NUB Ashkona Library, Cafeteria, or Dept Lobby.
+            </p>
           </div>
-        </div>
-      </article>
 
-      <!-- Floating Circular Corner Previous / Next Navigation Arrows -->
-      <button type="button" id="heroSliderPrev" aria-label="Previous hero slide" class="hero-slider-arrow left-3 sm:left-6">
-        <i class="fa-solid fa-arrow-left text-sm"></i>
-      </button>
-      <button type="button" id="heroSliderNext" aria-label="Next hero slide" class="hero-slider-arrow right-3 sm:right-6">
-        <i class="fa-solid fa-arrow-right text-sm"></i>
-      </button>
+          <div class="my-4 grid grid-cols-3 gap-2">
+            <button type="button" onclick="openDetailsModal('item-1')" class="bg-white rounded-xl p-1.5 border border-orange-100 shadow-xs hover:border-orange-300 transition cursor-pointer">
+              <img src="assets/prod-casio-calc.jpg" alt="Casio Calculator" class="w-full h-14 object-cover rounded-lg" loading="lazy" />
+            </button>
+            <button type="button" onclick="openDetailsModal('item-17')" class="bg-white rounded-xl p-1.5 border border-orange-100 shadow-xs hover:border-orange-300 transition cursor-pointer">
+              <img src="assets/prod-laptop-stand.jpg" alt="Laptop Stand" class="w-full h-14 object-cover rounded-lg" loading="lazy" />
+            </button>
+            <button type="button" onclick="openDetailsModal('item-18')" class="bg-white rounded-xl p-1.5 border border-orange-100 shadow-xs hover:border-orange-300 transition cursor-pointer">
+              <img src="assets/prod-electric-kettle.jpg" alt="Electric Kettle" class="w-full h-14 object-cover rounded-lg" loading="lazy" />
+            </button>
+          </div>
 
-    </div>
-  </section>
-
-  <!-- ================= 4 & 5. FILTER BAR, CATEGORY CHIPS & PRODUCT GRID ================= -->
-  <main id="marketplace" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-
-    <!-- Horizontally Scrollable Category Chips Row (with Live Counts) -->
-    <div class="mb-4">
-      <div id="categoryChipsRow" class="category-scroll-container no-scrollbar">
-        <!-- Rendered dynamically by renderCategoryChips() -->
-      </div>
-    </div>
-
-    <!-- Clean Control Bar: Filter Toggle, Sort, Items-Per-Page, Layout View Toggles -->
-    <div class="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-gray-100 mb-5">
-      <div class="flex items-center gap-2.5">
-        <button type="button"
-                id="filterToggleBtn"
-                onclick="toggleFilterPanel()"
-                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 hover:text-indigo-600 shadow-sm transition cursor-pointer">
-          <i class="fa-solid fa-sliders text-indigo-600 text-[11px]"></i>
-          <span>Filter</span>
-          <span id="activeFilterCountBadge" class="hidden px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">0</span>
-        </button>
-        <p id="resultsCount" class="text-xs sm:text-sm text-gray-500 font-medium">Loading items...</p>
-      </div>
-
-      <div class="flex items-center flex-wrap gap-2">
-        <!-- Sort Dropdown -->
-        <div class="relative">
-          <select id="sortBy"
-                  aria-label="Sort listings"
-                  class="text-xs font-semibold bg-white border border-gray-200 rounded-full pl-3.5 pr-8 py-2 text-slate-700 focus:outline-none focus:border-indigo-400 cursor-pointer appearance-none">
-            <option value="newest">Newest first</option>
-            <option value="featured">Featured</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
-          </select>
-          <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-        </div>
-
-        <!-- Items Per Page Selector -->
-        <div class="relative">
-          <select id="itemsPerPageSelect"
-                  aria-label="Items per page"
-                  class="text-xs font-semibold bg-white border border-gray-200 rounded-full pl-3.5 pr-8 py-2 text-slate-700 focus:outline-none focus:border-indigo-400 cursor-pointer appearance-none">
-            <option value="8">8 / page</option>
-            <option value="12" selected>12 / page</option>
-            <option value="16">16 / page</option>
-            <option value="all">All items</option>
-          </select>
-          <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-        </div>
-
-        <!-- Layout View Toggles (Grid / List) -->
-        <div class="inline-flex items-center p-1 rounded-full bg-white border border-gray-200">
           <button type="button"
-                  id="viewGridBtn"
-                  onclick="setViewMode('grid')"
-                  aria-label="Grid view"
-                  title="Grid view"
-                  class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-indigo-600 text-white transition cursor-pointer">
-            <i class="fa-solid fa-border-all text-[11px]"></i>
-          </button>
-          <button type="button"
-                  id="viewListBtn"
-                  onclick="setViewMode('list')"
-                  aria-label="List view"
-                  title="List view"
-                  class="w-7 h-7 rounded-full flex items-center justify-center text-xs text-gray-500 hover:text-indigo-600 transition cursor-pointer">
-            <i class="fa-solid fa-list text-[11px]"></i>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Collapsible Minimalist Filter Panel -->
-    <div id="advancedFilterPanel" class="hidden mb-6 p-4 sm:p-5 bg-white rounded-2xl border border-gray-100 shadow-sm space-y-4 animate-pop">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <!-- Course Code -->
-        <div>
-          <label for="filterCourse" class="block text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Course Code</label>
-          <select id="filterCourse" class="w-full text-xs font-medium bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-indigo-400 cursor-pointer"></select>
-        </div>
-        <!-- Category -->
-        <div>
-          <label for="filterCategory" class="block text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Category</label>
-          <select id="filterCategory" class="w-full text-xs font-medium bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-indigo-400 cursor-pointer"></select>
-        </div>
-        <!-- Condition -->
-        <div>
-          <label for="filterCondition" class="block text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">Condition</label>
-          <select id="filterCondition" class="w-full text-xs font-medium bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-indigo-400 cursor-pointer">
-            <option value="All">All Conditions</option>
-            <option value="Brand New">Brand New</option>
-            <option value="Like New">Like New</option>
-            <option value="Good">Good</option>
-            <option value="Fair">Fair</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100">
-        <!-- Transaction Type Tabs -->
-        <div class="flex items-center flex-wrap gap-1.5">
-          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mr-1">Type:</span>
-          <button type="button" data-transaction="All" class="transaction-tab px-3 py-1 text-xs font-semibold rounded-full bg-indigo-600 text-white transition cursor-pointer">All</button>
-          <button type="button" data-transaction="Sell" class="transaction-tab px-3 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-700 hover:bg-indigo-50 transition cursor-pointer">Buy / Sell</button>
-          <button type="button" data-transaction="Borrow" class="transaction-tab px-3 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-700 hover:bg-indigo-50 transition cursor-pointer">Borrow</button>
-          <button type="button" data-transaction="Exchange" class="transaction-tab px-3 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-700 hover:bg-indigo-50 transition cursor-pointer">Exchange</button>
-        </div>
-
-        <button type="button"
-                id="btnResetFilters"
-                class="text-xs font-semibold text-rose-600 hover:text-rose-700 px-3 py-1 rounded-full hover:bg-rose-50 transition cursor-pointer">
-          Reset all filters
-        </button>
-      </div>
-
-      <!-- Popular Course Chips -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-gray-100">
-        <span class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider shrink-0 mr-1">Courses:</span>
-        <div id="quickCourseChips" class="flex items-center gap-1.5 shrink-0"></div>
-      </div>
-    </div>
-
-    <!-- Active Filter Badges -->
-    <div id="activeFilterPills" class="mb-4"></div>
-
-    <!-- Responsive Product Grid: 2 Columns Mobile, 4 Columns Desktop -->
-    <div id="itemsGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
-      <!-- Rendered dynamically by renderItems() -->
-    </div>
-
-    <!-- Pagination Bar -->
-    <div id="paginationControls" class="hidden mt-8 flex items-center justify-center gap-2"></div>
-
-    <!-- ================= 6B. LOOKING FOR / WANTED REVERSE REQUEST BOARD ================= -->
-    <section id="wantedBoardSection" class="mt-16 pt-10 border-t border-gray-200/80">
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-        <div>
-          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-600 mb-1">
-            <i class="fa-solid fa-bullhorn text-[11px]"></i>
-            <span>Reverse Marketplace</span>
-          </span>
-          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Looking For / Wanted Board</h2>
-          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Need a book, calculator, or lab kit before an exam or lab? Post what you need and verified peers can reply.</p>
-        </div>
-
-        <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-          <span id="wantedOpenCountBadge" class="px-3 py-1.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200/80 text-xs font-semibold">
-            0 Open Requests
-          </span>
-          <button type="button"
-                  id="openWantedModalBtn"
-                  onclick="openWantedRequestModal()"
-                  class="px-4 py-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/20 transition inline-flex items-center gap-1.5 active:scale-95 cursor-pointer">
-            <i class="fa-solid fa-plus text-[10px]"></i>
-            <span>Post Wanted Request</span>
+                  onclick="navigateToView('products'); applyQuickRibbonFilter('featured');"
+                  class="w-full py-2.5 px-5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <span>Shop now</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
           </button>
         </div>
       </div>
 
-      <!-- Urgency / Status Filter Pills -->
-      <div class="flex items-center justify-between gap-3 flex-wrap mb-5">
-        <div id="wantedFilterChips" class="flex items-center gap-1.5 flex-wrap">
-          <button type="button" data-wanted-filter="all" onclick="filterWantedBoard('all')" class="wanted-filter-chip active px-3.5 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold transition cursor-pointer">All Requests</button>
-          <button type="button" data-wanted-filter="Open" onclick="filterWantedBoard('Open')" class="wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-indigo-300 text-xs font-semibold transition cursor-pointer">Open</button>
-          <button type="button" data-wanted-filter="Urgent (24h)" onclick="filterWantedBoard('Urgent (24h)')" class="wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-rose-300 text-xs font-semibold transition cursor-pointer">Urgent (24h)</button>
-          <button type="button" data-wanted-filter="Exam Prep" onclick="filterWantedBoard('Exam Prep')" class="wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-amber-300 text-xs font-semibold transition cursor-pointer">Exam Prep</button>
-          <button type="button" data-wanted-filter="mine" onclick="filterWantedBoard('mine')" class="wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-indigo-300 text-xs font-semibold transition cursor-pointer">My Requests</button>
+      <!-- Featured Section (6-Column Grid on Desktop) -->
+      <div id="homeFeaturedSection" class="space-y-4">
+        <div class="flex items-end justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-orange-50 text-orange-500 flex items-center justify-center text-sm">
+                <i class="fa-solid fa-fire"></i>
+              </span>
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Featured</h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Hand-picked for you on NUB Ashkona Campus</p>
+          </div>
+          <button type="button"
+                  onclick="navigateToView('products'); applyQuickRibbonFilter('featured');"
+                  class="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 cursor-pointer shrink-0">
+            <span>View All</span>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </button>
         </div>
-        <span id="wantedBoardSummaryText" class="text-xs text-gray-500 font-medium"></span>
+
+        <div id="homeFeaturedGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+          <!-- Populated dynamically by renderHomeSections() -->
+        </div>
       </div>
 
-      <div id="wantedRequestsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-        <!-- Rendered dynamically by renderWantedBoard() -->
+      <!-- New On Campus Section (6-Column Grid on Desktop) -->
+      <div id="homeNewSection" class="space-y-4">
+        <div class="flex items-end justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-sm">
+                <i class="fa-solid fa-bolt"></i>
+              </span>
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">New On Campus</h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Fresh brand new arrivals on your campus</p>
+          </div>
+          <button type="button"
+                  onclick="navigateToView('products'); applyQuickRibbonFilter('new');"
+                  class="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 cursor-pointer shrink-0">
+            <span>View All</span>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+          </button>
+        </div>
+
+        <div id="homeNewGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+          <!-- Populated dynamically by renderHomeSections() -->
+        </div>
+      </div>
+
+      <!-- Verified Campus Sellers Directory -->
+      <section id="sellersSection" class="pt-6 border-t border-slate-200/80">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 mb-1">
+              <i class="fa-solid fa-circle-check text-[11px]"></i>
+              <span>Verified NUB Community</span>
+            </span>
+            <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">Browse Sellers</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Connect directly with verified Northern University Bangladesh students on campus.</p>
+          </div>
+          <span id="sellersCountBadge" class="inline-flex items-center px-3 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200/70 text-xs font-semibold self-start sm:self-auto">
+            0 Verified Sellers
+          </span>
+        </div>
+
+        <div id="sellersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+          <!-- Rendered dynamically by renderSellersSection() -->
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== VIEW 2: ALL PRODUCTS & PRE-OWNED ==================== -->
+    <section id="viewProducts" class="hidden max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-5">
+      <!-- Category Pills Strip -->
+      <div id="categoryChipsRow" class="category-scroll-container no-scrollbar"></div>
+
+      <div class="flex flex-col lg:flex-row gap-6 items-start">
+        <!-- Left Filter Sidebar -->
+        <aside id="productsFilterSidebar" class="hidden lg:block w-full lg:w-64 shrink-0 bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-4">
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-sliders text-orange-500"></i>
+              <span>Filters</span>
+              <span id="activeFilterCountBadge" class="hidden px-1.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">0</span>
+            </h3>
+            <button type="button" id="btnResetFilters" onclick="resetFilters()" class="text-[11px] font-semibold text-orange-600 hover:underline cursor-pointer">
+              Reset
+            </button>
+          </div>
+
+          <div>
+            <label for="filterCategory" class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Category</label>
+            <select id="filterCategory" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-orange-400 cursor-pointer"></select>
+          </div>
+
+          <div>
+            <label for="filterCondition" class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Condition</label>
+            <select id="filterCondition" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-orange-400 cursor-pointer">
+              <option value="All">New &amp; Pre-Owned</option>
+              <option value="Pre-Owned">Pre-Owned Only</option>
+              <option value="Brand New">Brand New</option>
+              <option value="Like New">Like New</option>
+              <option value="Good">Good</option>
+              <option value="Fair">Fair</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="sidebarLocationSelect" class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Campus Area</label>
+            <select id="sidebarLocationSelect" onchange="applySidebarFilters()" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-orange-400 cursor-pointer">
+              <option value="All">All Campus Areas</option>
+              <option value="Library">NUB Central Library</option>
+              <option value="Cafeteria">Campus Cafeteria</option>
+              <option value="Lab">Hardware / Electronics Lab</option>
+              <option value="CSE">CSE Building / Plaza</option>
+              <option value="Hall">North Hall / Gate</option>
+            </select>
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Price Range (৳)</span>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" id="sidebarMinPrice" min="0" placeholder="Min ৳" oninput="applySidebarFilters()" class="w-full text-xs px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-orange-400" />
+              <input type="number" id="sidebarMaxPrice" min="0" placeholder="Max ৳" oninput="applySidebarFilters()" class="w-full text-xs px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-orange-400" />
+            </div>
+          </div>
+
+          <div>
+            <label for="sidebarMinRating" class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Minimum Rating</label>
+            <select id="sidebarMinRating" onchange="applySidebarFilters()" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-orange-400 cursor-pointer">
+              <option value="0">Any Rating</option>
+              <option value="4.0">4.0★ &amp; up</option>
+              <option value="4.5">4.5★ &amp; up</option>
+              <option value="4.8">4.8★ &amp; up</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="sidebarSellerSearch" class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Brand / Seller Name</label>
+            <input type="text" id="sidebarSellerSearch" placeholder="e.g. Casio or Rifat..." oninput="applySidebarFilters()" class="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-orange-400" />
+          </div>
+
+          <div>
+            <label for="filterCourse" class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Course Code</label>
+            <select id="filterCourse" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-orange-400 cursor-pointer"></select>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <span class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Transaction Type</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-transaction="All" class="transaction-tab px-2.5 py-1 text-[11px] font-semibold rounded-full bg-orange-500 text-white transition cursor-pointer">All</button>
+              <button type="button" data-transaction="Sell" class="transaction-tab px-2.5 py-1 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 hover:bg-orange-50 transition cursor-pointer">Sell</button>
+              <button type="button" data-transaction="Borrow" class="transaction-tab px-2.5 py-1 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 hover:bg-orange-50 transition cursor-pointer">Borrow</button>
+              <button type="button" data-transaction="Exchange" class="transaction-tab px-2.5 py-1 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 hover:bg-orange-50 transition cursor-pointer">Swap</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Content Area -->
+        <div class="flex-1 min-w-0 w-full space-y-4">
+          <!-- Title & Sort Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
+            <div>
+              <h2 id="productsViewTitle" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">All Products</h2>
+              <p id="resultsCount" class="text-xs text-slate-500 mt-0.5">Loading items...</p>
+            </div>
+
+            <div class="flex items-center flex-wrap gap-2">
+              <button type="button"
+                      id="filterToggleBtn"
+                      onclick="toggleFilterPanel()"
+                      class="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-xs font-semibold text-slate-700 cursor-pointer">
+                <i class="fa-solid fa-sliders text-orange-500 text-[11px]"></i>
+                <span>Filters</span>
+              </button>
+
+              <div class="relative">
+                <select id="sortBy"
+                        aria-label="Sort listings"
+                        class="text-xs font-semibold bg-white border border-slate-200 rounded-full pl-3.5 pr-8 py-2 text-slate-700 focus:outline-none focus:border-orange-400 cursor-pointer appearance-none">
+                  <option value="newest">Sort: Newest</option>
+                  <option value="featured">Sort: Featured</option>
+                  <option value="price-asc">Price: Low to High</option>
+                  <option value="price-desc">Price: High to Low</option>
+                </select>
+                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              </div>
+
+              <div class="relative hidden sm:block">
+                <select id="itemsPerPageSelect"
+                        aria-label="Items per page"
+                        class="text-xs font-semibold bg-white border border-slate-200 rounded-full pl-3.5 pr-8 py-2 text-slate-700 focus:outline-none focus:border-orange-400 cursor-pointer appearance-none">
+                  <option value="10">10 / page</option>
+                  <option value="15" selected>15 / page</option>
+                  <option value="20">20 / page</option>
+                  <option value="all">All items</option>
+                </select>
+                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              </div>
+
+              <div class="inline-flex items-center p-1 rounded-full bg-white border border-slate-200">
+                <button type="button" id="viewGridBtn" onclick="setViewMode('grid')" aria-label="Grid view" class="w-7 h-7 rounded-full flex items-center justify-center text-xs bg-orange-500 text-white transition cursor-pointer">
+                  <i class="fa-solid fa-border-all text-[11px]"></i>
+                </button>
+                <button type="button" id="viewListBtn" onclick="setViewMode('list')" aria-label="List view" class="w-7 h-7 rounded-full flex items-center justify-center text-xs text-slate-500 hover:text-orange-600 transition cursor-pointer">
+                  <i class="fa-solid fa-list text-[11px]"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="activeFilterPills"></div>
+
+          <!-- 5-Col Desktop / 2-Col Mobile Grid -->
+          <div id="itemsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
+            <!-- Populated by renderItems() -->
+          </div>
+
+          <div id="paginationControls" class="hidden pt-4 flex items-center justify-center gap-2"></div>
+        </div>
       </div>
     </section>
 
-    <!-- ================= 7. BROWSE SELLERS SECTION ================= -->
-    <section id="sellersSection" class="mt-16 pt-10 border-t border-gray-200/80">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-        <div>
-          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 mb-1">
-            <i class="fa-solid fa-circle-check text-[11px]"></i>
-            <span>Verified NUB Community</span>
-          </span>
-          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Browse Sellers</h2>
-          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Connect directly with verified Northern University Bangladesh students on campus.</p>
+    <!-- ==================== VIEW 3: VIRTUAL PRODUCTS ==================== -->
+    <section id="viewVirtual" class="hidden max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-globe"></i>
+          </div>
+          <div>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-bold uppercase tracking-wider mb-1">Digital Campus Goods</span>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Virtual Products</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Online services, software, notes &amp; digital items available on campus</p>
+          </div>
         </div>
-        <span id="sellersCountBadge" class="self-start sm:self-auto px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
-          Verified Students
-        </span>
+        <button type="button" onclick="navigateToView('home')" class="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer self-start sm:self-auto shrink-0">
+          <i class="fa-solid fa-arrow-left text-[10px]"></i>
+          <span>Back to Home</span>
+        </button>
       </div>
 
-      <div id="sellersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        <!-- Rendered dynamically by renderSellersSection() -->
+      <div id="virtualItemsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+        <!-- Populated by renderVirtualProducts() -->
       </div>
+    </section>
+
+    <!-- ==================== VIEW 4: COMMUNITY FEED (3-COLUMN) ==================== -->
+    <section id="viewCommunity" class="hidden max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6">
+      <section id="wantedBoardSection" class="space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold">Campus Community</span>
+              <span id="wantedOpenCountBadge" class="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[11px] font-bold">0 Open Posts</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1">NUB Community &amp; Wanted Feed</h1>
+          </div>
+          <span id="wantedBoardSummaryText" class="text-xs text-slate-500 font-medium"></span>
+        </div>
+
+        <!-- 3-Column Desktop Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+          <!-- Left Column: CATEGORIES -->
+          <aside class="lg:col-span-3 bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-2">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 px-2 pb-1">Categories</h3>
+            <div id="communityCategoryList" class="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" data-wanted-filter="all" onclick="filterWantedBoard('all')" class="wanted-filter-chip active flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold bg-orange-50 text-orange-600 border border-orange-200 shrink-0 cursor-pointer text-left">
+                <i class="fa-solid fa-layer-group w-4 text-center"></i>
+                <span>All Posts</span>
+              </button>
+              <button type="button" data-wanted-filter="Question" onclick="filterWantedBoard('Question')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
+                <i class="fa-regular fa-circle-question w-4 text-center text-sky-500"></i>
+                <span>Question</span>
+              </button>
+              <button type="button" data-wanted-filter="Wanted Item" onclick="filterWantedBoard('Wanted Item')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
+                <i class="fa-solid fa-bullhorn w-4 text-center text-orange-500"></i>
+                <span>Wanted Item</span>
+              </button>
+              <button type="button" data-wanted-filter="Study Notes" onclick="filterWantedBoard('Study Notes')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
+                <i class="fa-solid fa-book-open w-4 text-center text-teal-500"></i>
+                <span>Study Notes</span>
+              </button>
+              <button type="button" data-wanted-filter="Campus Life" onclick="filterWantedBoard('Campus Life')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
+                <i class="fa-solid fa-mug-saucer w-4 text-center text-amber-500"></i>
+                <span>Campus Life</span>
+              </button>
+              <button type="button" data-wanted-filter="Lost & Found" onclick="filterWantedBoard('Lost & Found')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
+                <i class="fa-solid fa-magnifying-glass-location w-4 text-center text-rose-500"></i>
+                <span>Lost &amp; Found</span>
+              </button>
+              <button type="button" data-wanted-filter="mine" onclick="filterWantedBoard('mine')" class="wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left">
+                <i class="fa-regular fa-user w-4 text-center text-slate-500"></i>
+                <span>My Posts</span>
+              </button>
+            </div>
+          </aside>
+
+          <!-- Center Column: Composer Box + Latest/Trending Feed -->
+          <div class="lg:col-span-6 space-y-4">
+            <!-- Inline Community Composer (Synced with Supabase requests table) -->
+            <form id="communityComposerForm" onsubmit="handleCommunityComposerSubmit(event)" class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-3">
+              <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 font-bold text-xs">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </div>
+                <div class="flex-1 space-y-2">
+                  <input type="text"
+                         id="communityTitleInput"
+                         required
+                         maxlength="120"
+                         placeholder="Ask a question, share notes, or post a wanted request..."
+                         class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                  <textarea id="communityNoteInput"
+                            rows="2"
+                            maxlength="280"
+                            placeholder="Optional campus details, meetup spot, or course notes..."
+                            class="w-full text-xs px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"></textarea>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select id="communityCategorySelect" class="text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-none focus:border-orange-400">
+                  <option value="Wanted Item">Wanted Item</option>
+                  <option value="Question">Question</option>
+                  <option value="Study Notes">Study Notes</option>
+                  <option value="Campus Life">Campus Life</option>
+                  <option value="Lost & Found">Lost &amp; Found</option>
+                </select>
+                <input type="text" id="communityCourseInput" placeholder="Course (e.g. CSE 123)" class="text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-orange-400 uppercase" />
+                <input type="text" id="communityBudgetInput" placeholder="Budget (e.g. ৳500)" class="text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-orange-400" />
+              </div>
+
+              <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                <span class="text-[11px] text-slate-400">Visible to all verified NUB peers</span>
+                <button type="submit" id="communityPostBtn" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-xs transition active:scale-95 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60">
+                  <i id="communityPostSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-[10px]"></i>
+                  <span id="communityPostLabel">Create Post</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Latest / Trending Tabs -->
+            <div class="flex items-center justify-between bg-white rounded-2xl border border-slate-100 px-3 py-2">
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="communitySortLatestBtn" onclick="setCommunitySort('latest')" class="px-3.5 py-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold transition cursor-pointer">Latest</button>
+                <button type="button" id="communitySortTrendingBtn" onclick="setCommunitySort('trending')" class="px-3.5 py-1.5 rounded-full text-slate-600 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer">Trending</button>
+              </div>
+              <button type="button" onclick="openWantedRequestModal()" class="text-xs font-semibold text-orange-600 hover:underline cursor-pointer">
+                + Detailed Request Modal
+              </button>
+            </div>
+
+            <!-- Community Feed Cards Container -->
+            <div id="wantedRequestsGrid" class="space-y-3.5">
+              <!-- Populated dynamically by renderWantedBoard() -->
+            </div>
+          </div>
+
+          <!-- Right Column: FILTER BY CAMPUS/DEPT -->
+          <aside class="lg:col-span-3 bg-white rounded-2xl border border-slate-100 shadow-xs p-4 space-y-3">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 px-1">Filter by Campus/Dept</h3>
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 text-[11px] absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="communitySearchInput" oninput="renderWantedBoard()" placeholder="Search posts or courses..." class="w-full text-xs pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-orange-400" />
+            </div>
+            <div id="communityDeptFilters" class="flex flex-wrap lg:flex-col gap-1.5">
+              <button type="button" data-dept-filter="All" onclick="setCommunityDeptFilter('All')" class="community-dept-btn active px-3 py-1.5 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 text-xs font-bold text-left cursor-pointer">All Departments</button>
+              <button type="button" data-dept-filter="CSE" onclick="setCommunityDeptFilter('CSE')" class="community-dept-btn px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-50 border border-transparent text-xs font-semibold text-left cursor-pointer">CSE</button>
+              <button type="button" data-dept-filter="ECSE" onclick="setCommunityDeptFilter('ECSE')" class="community-dept-btn px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-50 border border-transparent text-xs font-semibold text-left cursor-pointer">ECSE</button>
+              <button type="button" data-dept-filter="EEE" onclick="setCommunityDeptFilter('EEE')" class="community-dept-btn px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-50 border border-transparent text-xs font-semibold text-left cursor-pointer">EEE</button>
+              <button type="button" data-dept-filter="BBA" onclick="setCommunityDeptFilter('BBA')" class="community-dept-btn px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-50 border border-transparent text-xs font-semibold text-left cursor-pointer">BBA</button>
+              <button type="button" data-dept-filter="ENG" onclick="setCommunityDeptFilter('ENG')" class="community-dept-btn px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-50 border border-transparent text-xs font-semibold text-left cursor-pointer">ENG</button>
+              <button type="button" data-dept-filter="LLB" onclick="setCommunityDeptFilter('LLB')" class="community-dept-btn px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-50 border border-transparent text-xs font-semibold text-left cursor-pointer">LLB</button>
+              <button type="button" data-dept-filter="Pharmacy" onclick="setCommunityDeptFilter('Pharmacy')" class="community-dept-btn px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-50 border border-transparent text-xs font-semibold text-left cursor-pointer">Pharmacy</button>
+            </div>
+          </aside>
+
+        </div>
+      </section>
     </section>
 
   </main>
@@ -817,27 +996,57 @@
           id="floatingAddItemBtn"
           onclick="openPostModal()"
           aria-label="Add Item"
-          class="fixed bottom-6 right-6 z-40 px-5 py-3.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer">
-    <i class="fa-solid fa-plus text-xs"></i>
-    <span>Add Item</span>
+          class="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40 w-12 h-12 sm:w-auto sm:h-auto p-0 sm:px-5 sm:py-3 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-semibold flex items-center justify-center sm:gap-2 transition active:scale-95 cursor-pointer">
+    <i class="fa-solid fa-plus text-base sm:text-xs"></i>
+    <span class="hidden sm:inline">Add Item</span>
   </button>
 
-  <!-- ================= MINIMALIST FOOTER ================= -->
-  <footer class="mt-auto bg-white border-t border-gray-100 text-xs text-gray-500">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div class="flex items-center gap-2.5">
-        <div class="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
-          <i class="fa-solid fa-graduation-cap text-xs"></i>
+  <!-- ================= CLEAN MINIMALIST WHITE FOOTER ================= -->
+  <footer class="mt-auto bg-white border-t border-slate-100 text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div class="space-y-3">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-orange-500 flex items-center justify-center text-white">
+            <i class="fa-solid fa-bag-shopping text-xs"></i>
+          </div>
+          <span class="font-extrabold text-slate-900 text-base">Campus<span class="text-orange-500">Kart</span></span>
         </div>
-        <span class="font-bold text-slate-900 text-sm">CampusKart</span>
-        <span class="text-gray-300">&bull;</span>
-        <span>Northern University Bangladesh</span>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          The verified peer-to-peer student marketplace for Northern University Bangladesh. Buy, sell, borrow, and connect safely across Ashkona Campus.
+        </p>
       </div>
-      <div class="flex items-center gap-4">
-        <button type="button" onclick="openUtilityModal('help')" class="hover:text-indigo-600 transition cursor-pointer">Help</button>
-        <button type="button" onclick="openUtilityModal('terms')" class="hover:text-indigo-600 transition cursor-pointer">Terms</button>
-        <button type="button" onclick="resetDemoData()" class="reset-demo-btn hover:text-indigo-600 transition cursor-pointer">Reset Demo</button>
+
+      <div class="space-y-2">
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-900">Explore</p>
+        <ul class="space-y-1.5">
+          <li><button type="button" onclick="navigateToView('products')" class="hover:text-orange-600 transition cursor-pointer">Products</button></li>
+          <li><button type="button" onclick="navigateToView('preowned')" class="hover:text-orange-600 transition cursor-pointer">Pre-Owned Goods</button></li>
+          <li><button type="button" onclick="navigateToView('products'); applyQuickRibbonFilter('featured');" class="hover:text-orange-600 transition cursor-pointer">Featured Deals</button></li>
+          <li><button type="button" onclick="navigateToView('virtual')" class="hover:text-orange-600 transition cursor-pointer">Virtual Products</button></li>
+        </ul>
       </div>
+
+      <div class="space-y-2">
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-900">Campus</p>
+        <ul class="space-y-1.5">
+          <li><button type="button" onclick="navigateToView('community')" class="hover:text-orange-600 transition cursor-pointer">Community</button></li>
+          <li><button type="button" onclick="navigateToView('home'); scrollToSellers();" class="hover:text-orange-600 transition cursor-pointer">Verified Sellers</button></li>
+          <li><button type="button" onclick="openPostModal()" class="hover:text-orange-600 transition cursor-pointer">Become a Seller</button></li>
+        </ul>
+      </div>
+
+      <div class="space-y-2">
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-900">Contact &amp; Support</p>
+        <ul class="space-y-1.5">
+          <li><button type="button" onclick="openUtilityModal('help')" class="hover:text-orange-600 transition cursor-pointer">Help Center</button></li>
+          <li><button type="button" onclick="openUtilityModal('terms')" class="hover:text-orange-600 transition cursor-pointer">Safety &amp; Terms</button></li>
+          <li><button type="button" onclick="openAdminPanel()" class="hover:text-orange-600 transition cursor-pointer">Moderation Panel</button></li>
+          <li><button type="button" onclick="resetDemoData()" class="reset-demo-btn hover:text-orange-600 transition cursor-pointer">Reset Demo</button></li>
+        </ul>
+      </div>
+    </div>
+    <div class="border-t border-slate-100 py-4 px-4 text-center text-[11px] text-slate-400">
+      &copy; 2026 CampusKart &bull; Northern University Bangladesh (Ashkona Campus)
     </div>
   </footer>
 
@@ -1039,7 +1248,7 @@
 
         <div class="pt-3 border-t border-gray-100 flex items-center justify-end gap-2.5">
           <button type="button" id="cancelPostModal" onclick="closePostModal()" class="px-4 py-2 rounded-full border border-gray-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
-          <button type="submit" id="postSubmitBtn" class="px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shadow-indigo-600/25 inline-flex items-center gap-2 active:scale-95 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+          <button type="submit" id="postSubmitBtn" class="px-5 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm shadow-orange-500/25 inline-flex items-center gap-2 active:scale-95 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
             <i id="postSubmitSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-[11px]"></i>
             <span id="postSubmitLabel">Publish Listing</span>
           </button>
@@ -1064,309 +1273,361 @@
     </div>
   </div>
 
-  <!-- ================= 6. CLEAN 2-STEP AUTHENTICATION & VERIFICATION MODAL ================= -->
+  <!-- ================= VIEW 5: DEDICATED SPLIT AUTH VIEW (#authModal / #authView) ================= -->
   <div id="authModal"
        onclick="if(event.target === this) closeAuthModal();"
-       class="hidden fixed inset-0 z-[2000] overflow-y-auto modal-backdrop flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-gray-100 relative my-8 animate-pop">
-
-      <button type="button"
-              id="closeAuthModalBtn"
-              onclick="closeAuthModal()"
-              class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer"
-              title="Close">
-        <i class="fa-solid fa-xmark text-sm"></i>
-      </button>
-
-      <!-- Minimal Brand Header -->
-      <div class="text-center mb-5">
-        <div class="w-11 h-11 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm">
-          <i class="fa-solid fa-graduation-cap text-lg"></i>
-        </div>
-        <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">CampusKart NUB</h3>
-        <p class="text-xs text-gray-500 mt-0.5">Verified Northern University Bangladesh portal</p>
-      </div>
-
-      <!-- Segmented Tabs: Sign In / Create Account -->
-      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-full mb-5 gap-1">
-        <button type="button"
-                id="tabLoginBtn"
-                onclick="switchAuthTab('login')"
-                class="auth-tab active py-2 text-center text-xs font-semibold rounded-full transition cursor-pointer">
-          Sign In
+       class="hidden fixed inset-0 z-[2030] overflow-y-auto bg-gradient-to-br from-[#FFF7ED] via-orange-50/40 to-white">
+    <div class="min-h-screen max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex flex-col justify-center relative">
+      <!-- Top Back Bar -->
+      <div class="flex items-center justify-between mb-6">
+        <button type="button" onclick="closeAuthModal()" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-orange-600 shadow-xs transition cursor-pointer">
+          <i class="fa-solid fa-arrow-left text-[10px]"></i>
+          <span>Back to CampusKart</span>
         </button>
-        <button type="button"
-                id="tabRegisterBtn"
-                onclick="switchAuthTab('register')"
-                class="auth-tab py-2 text-center text-xs font-semibold text-slate-500 rounded-full transition cursor-pointer">
-          Register
+        <button type="button" id="closeAuthModalBtn" onclick="closeAuthModal()" aria-label="Close" class="w-9 h-9 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-500 flex items-center justify-center transition cursor-pointer">
+          <i class="fa-solid fa-xmark text-sm"></i>
         </button>
       </div>
 
-      <div id="authNotice" class="hidden mb-4 p-3 bg-indigo-50 border border-indigo-100 rounded-2xl text-xs text-indigo-800 flex items-center gap-2">
-        <i class="fa-solid fa-circle-info text-indigo-600 shrink-0"></i>
-        <span id="authNoticeText">Please sign in to proceed.</span>
-      </div>
-
-      <div id="authAlert" class="hidden mb-4 p-3 rounded-2xl text-xs font-medium flex items-start gap-2">
-        <i id="authAlertIcon" class="fa-solid fa-circle-exclamation text-sm shrink-0 mt-0.5"></i>
-        <span id="authAlertText" class="flex-1"></span>
-      </div>
-
-      <!-- LOGIN FORM -->
-      <form id="loginForm" class="space-y-4">
-        <div>
-          <label for="loginEmail" class="block text-xs font-semibold text-slate-700 mb-1">NUB Email or Student ID</label>
-          <input type="text"
-                 id="loginEmail"
-                 required
-                 placeholder="student@nub.ac.bd or 202110045"
-                 class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
-        </div>
-
-        <div>
-          <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-          <div class="relative">
-            <input type="password"
-                   id="loginPassword"
-                   required
-                   placeholder="••••••••"
-                   class="w-full text-sm px-3.5 pr-10 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
-            <button type="button" id="toggleLoginPassBtn" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600">
-              <i class="fa-solid fa-eye text-xs"></i>
-            </button>
-          </div>
-        </div>
-
-        <label class="flex items-center gap-2 text-xs text-gray-500 cursor-pointer">
-          <input type="checkbox" id="loginRememberMe" checked class="w-4 h-4 rounded text-indigo-600 border-gray-300 focus:ring-indigo-500" />
-          <span>Keep me signed in</span>
-        </label>
-
-        <button type="submit"
-                class="w-full py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-600/25 transition cursor-pointer">
-          Sign In
-        </button>
-
-        <div class="pt-3 border-t border-gray-100 space-y-2">
-          <p class="text-[11px] text-center text-gray-400 font-medium">Presentation &amp; Moderation Demo</p>
-          <button type="button"
-                  id="demoAdminLoginBtn"
-                  onclick="handleDemoAdminLogin()"
-                  class="w-full py-2 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
-            <i class="fa-solid fa-shield-halved text-indigo-400"></i>
-            <span>Demo Admin Login (admin@nub.ac.bd)</span>
-          </button>
-        </div>
-      </form>
-
-      <!-- CLEAN 2-STEP REGISTRATION FLOW -->
-      <form id="registerForm" class="hidden space-y-4" novalidate>
-        <!-- Minimal 2-Step Indicator -->
-        <div class="flex items-center gap-2 text-xs">
-          <div id="regStepIndicator1" class="reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center">
-            1. Account &amp; OTP
-          </div>
-          <div id="regStepIndicator2" aria-disabled="true" class="reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-slate-50 text-gray-400 border border-gray-200 font-semibold text-center pointer-events-none opacity-60 cursor-not-allowed select-none">
-            2. Student ID Card
-          </div>
-        </div>
-
-        <!-- STEP 1: STUDENT EMAIL, OTP & PASSWORD -->
-        <div id="regStep1" class="space-y-3.5">
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="regEmail" class="block text-xs font-semibold text-slate-700">Student Email <span class="text-rose-500">*</span></label>
-              <span id="emailVerifiedBadge" class="hidden text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                ✓ Email Verified Successfully
-              </span>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- Left Column: Hero Trust Copy -->
+        <div class="lg:col-span-5 space-y-5 text-center lg:text-left">
+          <div class="inline-flex items-center gap-2">
+            <div class="w-10 h-10 rounded-xl bg-orange-500 flex items-center justify-center text-white shadow-sm shadow-orange-500/30">
+              <i class="fa-solid fa-bag-shopping text-base"></i>
             </div>
-            <div class="flex gap-2">
-              <input type="email"
-                     id="regEmail"
-                     required
-                     placeholder="name@nub.ac.bd or personal email"
-                     class="flex-1 text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition disabled:opacity-60 disabled:cursor-not-allowed" />
-              <button type="button"
-                      id="sendOtpBtn"
-                      onclick="sendEmailOtp()"
-                      class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-semibold border border-indigo-200 transition shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-                <span id="sendOtpBtnText">Send OTP</span>
-              </button>
-            </div>
-            <p id="emailValidationMsg" class="hidden text-[11px] mt-1"></p>
-            <span id="emailValidationIcon" class="hidden"></span>
+            <span class="text-xl font-extrabold text-slate-900 tracking-tight">Campus<span class="text-orange-500">Kart</span></span>
           </div>
 
-          <!-- OTP Verification Field (Revealed when Send OTP is clicked) -->
-          <div id="otpInputSection" class="hidden p-3 rounded-2xl bg-slate-50 border border-gray-200 space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold text-slate-700">Enter 6-digit email code</span>
-              <button type="button" id="resendCodeBtn" onclick="sendEmailOtp()" class="text-indigo-600 hover:underline font-medium cursor-pointer">Resend</button>
-            </div>
-            <div class="flex gap-2">
-              <input type="text"
-                     id="regOtpInput"
-                     inputmode="numeric"
-                     maxlength="8"
-                     value=""
-                     placeholder="Enter 6-Digit Code"
-                     class="otp-digit-input flex-1 text-center text-sm font-bold py-2 bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60" />
-              <button type="button"
-                      id="verifyOtpBtn"
-                      onclick="verifyEmailOtp()"
-                      class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-                Verify OTP
-              </button>
-            </div>
-            <p id="otpInlineError" class="hidden text-[11px] font-medium text-rose-600"></p>
-          </div>
+          <h2 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-tight">
+            Find what you need
+          </h2>
+          <p class="text-sm text-slate-600 leading-relaxed max-w-md mx-auto lg:mx-0">
+            Buy textbooks, borrow hardware kits, exchange study notes, and chat directly with Northern University Bangladesh students.
+          </p>
 
-          <!-- Password & Confirm Password -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="regPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password <span class="text-rose-500">*</span></label>
-              <div class="relative">
-                <input type="password"
-                       id="regPassword"
-                       required
-                       minlength="6"
-                       placeholder="Min 6 chars"
-                       class="w-full text-sm px-3.5 pr-9 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <button type="button" id="toggleRegPassBtn" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400">
-                  <i class="fa-solid fa-eye text-xs"></i>
-                </button>
-              </div>
+          <div class="inline-flex items-center gap-3 px-4 py-3 rounded-2xl bg-white border border-orange-200/80 shadow-xs text-left">
+            <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-shield-halved text-lg"></i>
             </div>
             <div>
-              <label for="regConfirmPassword" class="block text-xs font-semibold text-slate-700 mb-1">Confirm <span class="text-rose-500">*</span></label>
-              <div class="relative">
-                <input type="password"
-                       id="regConfirmPassword"
+              <p class="text-xs font-extrabold text-slate-900">NUB verified. Campus focused. Easy to use.</p>
+              <p class="text-[11px] text-slate-500">OTP &amp; Student ID verification protects every exchange.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Floating White Auth Card -->
+        <div class="lg:col-span-7 flex justify-center">
+          <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-xl border border-slate-100 relative animate-pop">
+
+            <div class="text-center mb-4">
+              <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">Create your account or Log in</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Official NUB Ashkona Marketplace Portal</p>
+            </div>
+
+            <!-- Segmented Tabs: Sign In / Create Account -->
+            <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-full mb-5 gap-1">
+              <button type="button"
+                      id="tabLoginBtn"
+                      onclick="switchAuthTab('login')"
+                      class="auth-tab active py-2 text-center text-xs font-semibold rounded-full transition cursor-pointer">
+                Log in
+              </button>
+              <button type="button"
+                      id="tabRegisterBtn"
+                      onclick="switchAuthTab('register')"
+                      class="auth-tab py-2 text-center text-xs font-semibold text-slate-500 rounded-full transition cursor-pointer">
+                Create account
+              </button>
+            </div>
+
+            <div id="authNotice" class="hidden mb-4 p-3 bg-orange-50 border border-orange-100 rounded-2xl text-xs text-orange-800 flex items-center gap-2">
+              <i class="fa-solid fa-circle-info text-orange-500 shrink-0"></i>
+              <span id="authNoticeText">Please sign in to proceed.</span>
+            </div>
+
+            <div id="authAlert" class="hidden mb-4 p-3 rounded-2xl text-xs font-medium flex items-start gap-2">
+              <i id="authAlertIcon" class="fa-solid fa-circle-exclamation text-sm shrink-0 mt-0.5"></i>
+              <span id="authAlertText" class="flex-1"></span>
+            </div>
+
+            <!-- LOGIN FORM -->
+            <form id="loginForm" class="space-y-4">
+              <div>
+                <label for="loginEmail" class="block text-xs font-semibold text-slate-700 mb-1">NUB Email or Student ID</label>
+                <input type="text"
+                       id="loginEmail"
                        required
-                       minlength="6"
-                       placeholder="Repeat password"
-                       class="w-full text-sm px-3.5 pr-9 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <button type="button" id="toggleRegConfirmPassBtn" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400">
-                  <i class="fa-solid fa-eye text-xs"></i>
+                       placeholder="student@nub.ac.bd or 202110045"
+                       class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition" />
+              </div>
+
+              <div>
+                <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                <div class="relative">
+                  <input type="password"
+                         id="loginPassword"
+                         required
+                         placeholder="••••••••"
+                         class="w-full text-sm px-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition" />
+                  <button type="button" id="toggleLoginPassBtn" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-eye text-xs"></i>
+                  </button>
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
+                <input type="checkbox" id="loginRememberMe" checked class="w-4 h-4 rounded text-orange-500 border-slate-300 focus:ring-orange-500" />
+                <span>Keep me signed in</span>
+              </label>
+
+              <button type="submit"
+                      class="w-full py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm shadow-orange-500/25 transition cursor-pointer">
+                Log in
+              </button>
+
+              <div class="pt-3 border-t border-slate-100 space-y-2">
+                <p class="text-[11px] text-center text-slate-400 font-medium">Presentation &amp; Moderation Demo</p>
+                <button type="button"
+                        id="demoAdminLoginBtn"
+                        onclick="handleDemoAdminLogin()"
+                        class="w-full py-2 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+                  <i class="fa-solid fa-shield-halved text-orange-400"></i>
+                  <span>Demo Admin Login (admin@nub.ac.bd)</span>
                 </button>
               </div>
-            </div>
-          </div>
+            </form>
 
-          <div>
-            <label for="regPhone" class="block text-xs font-semibold text-slate-700 mb-1">Phone Number <span class="text-gray-400 font-normal">(optional)</span></label>
-            <input type="tel"
-                   id="regPhone"
-                   placeholder="+88017XXXXXXXX"
-                   class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
-          </div>
-
-          <button type="button"
-                  id="regNextStepBtn"
-                  disabled
-                  style="opacity: 0.5; cursor: not-allowed;"
-                  onclick="goToRegStep(2)"
-                  class="w-full py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm shadow-indigo-600/20 transition active:scale-95 flex items-center justify-center gap-2">
-            <span>Continue to ID Verification</span>
-            <i class="fa-solid fa-arrow-right text-xs"></i>
-          </button>
-        </div>
-
-        <!-- STEP 2: DRAG-AND-DROP STUDENT ID CARD + BOUNDING PREVIEW + INSTANT OCR -->
-        <div id="regStep2" class="hidden space-y-3.5">
-          <div id="idCardFrontDropzone"
-               class="border-2 border-dashed border-indigo-200 hover:border-indigo-500 rounded-2xl p-5 text-center cursor-pointer transition bg-slate-50/70 hover:bg-indigo-50/30"
-               onclick="document.getElementById('idCardFrontInput').click();">
-            <input type="file" id="idCardFrontInput" accept="image/*" class="hidden" onchange="handleIdCardUpload(this, 'front')" />
-            <div id="frontDropzonePrompt" class="flex flex-col items-center justify-center gap-2 py-2">
-              <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg">
-                <i class="fa-regular fa-id-card"></i>
-              </div>
-              <p class="text-sm font-semibold text-slate-800">Drop NUB Student ID (Front)</p>
-              <p class="text-xs text-gray-400">PNG or JPG • Instant OCR verification</p>
-            </div>
-            <div id="frontPreviewContainer" class="hidden relative rounded-xl overflow-hidden max-h-44 mx-auto ocr-bounding-frame bg-white">
-              <img id="frontCardImgPreview" src="" alt="ID Preview" class="w-full h-44 object-contain mx-auto" />
-            </div>
-          </div>
-
-          <!-- Instant OCR Scanning Feedback -->
-          <div id="ocrScanningIndicator" class="hidden p-3 bg-indigo-950 text-white rounded-2xl relative overflow-hidden ocr-scanner-box">
-            <div class="ocr-scan-line"></div>
-            <div class="flex items-center gap-2.5 relative z-10">
-              <i class="fa-solid fa-circle-notch animate-spin text-indigo-300 text-xs"></i>
-              <span id="ocrScanningStatusText" class="text-xs font-medium">Scanning NUB Student ID Card...</span>
-            </div>
-          </div>
-
-          <!-- Minimal Extracted Identity Preview -->
-          <div class="p-3.5 bg-slate-50 border border-gray-200 rounded-2xl space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="relative w-12 h-12 shrink-0 rounded-full overflow-visible border-2 border-indigo-500 bg-white">
-                  <img id="regAvatarPreview" src="assets/default-avatar.png" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Student');" alt="Student" class="w-full h-full object-cover rounded-full" />
-                  <span id="regAvatarBadge" class="verified-pulse-badge hidden absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full"></span>
+            <!-- CLEAN 2-STEP REGISTRATION FLOW -->
+            <form id="registerForm" class="hidden space-y-3.5" novalidate>
+              <!-- Minimal 2-Step Indicator -->
+              <div class="flex items-center gap-2 text-xs">
+                <div id="regStepIndicator1" class="reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-orange-50 text-orange-700 border border-orange-200 font-semibold text-center">
+                  1. Account &amp; OTP
                 </div>
-                <div class="min-w-0 flex-1 space-y-1">
-                  <input type="text" id="regName" placeholder="Full Name" class="w-full text-xs font-bold px-2 py-1 bg-white border border-gray-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-                  <input type="text" id="regStudentId" placeholder="Student ID (e.g. 42240201669)" class="w-full text-[11px] font-mono px-2 py-1 bg-white border border-gray-200 rounded-lg text-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+                <div id="regStepIndicator2" aria-disabled="true" class="reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-slate-50 text-slate-400 border border-slate-200 font-semibold text-center pointer-events-none opacity-60 cursor-not-allowed select-none">
+                  2. Student ID Card
                 </div>
               </div>
-              <span id="ocrExtractedBadge" class="hidden text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shrink-0">
-                Verified ✓
-              </span>
+
+              <!-- STEP 1: STUDENT DETAILS, EMAIL, OTP & PASSWORD -->
+              <div id="regStep1" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="regFullNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Full name</label>
+                    <input type="text"
+                           id="regFullNameInput"
+                           placeholder="e.g. Rifat Hasan"
+                           oninput="syncSplitRegNameAndId()"
+                           class="w-full text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition" />
+                  </div>
+                  <div>
+                    <label for="regStudentIdInput" class="block text-xs font-semibold text-slate-700 mb-1">Student ID</label>
+                    <input type="text"
+                           id="regStudentIdInput"
+                           placeholder="e.g. 42240201669"
+                           oninput="syncSplitRegNameAndId()"
+                           class="w-full text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition" />
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label for="regEmail" class="block text-xs font-semibold text-slate-700">Email <span class="text-rose-500">*</span></label>
+                    <span id="emailVerifiedBadge" class="hidden text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      ✓ Email Verified Successfully
+                    </span>
+                  </div>
+                  <div class="flex gap-2">
+                    <input type="email"
+                           id="regEmail"
+                           required
+                           placeholder="name@nub.ac.bd"
+                           class="flex-1 text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition disabled:opacity-60 disabled:cursor-not-allowed" />
+                    <button type="button"
+                            id="sendOtpBtn"
+                            onclick="sendEmailOtp()"
+                            class="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 text-orange-700 rounded-xl text-xs font-semibold border border-orange-200 transition shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                      <span id="sendOtpBtnText">Send OTP</span>
+                    </button>
+                  </div>
+                  <p id="emailValidationMsg" class="hidden text-[11px] mt-1"></p>
+                  <span id="emailValidationIcon" class="hidden"></span>
+                </div>
+
+                <!-- OTP Verification Field -->
+                <div id="otpInputSection" class="hidden p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold text-slate-700">Enter 6-digit email code</span>
+                    <button type="button" id="resendCodeBtn" onclick="sendEmailOtp()" class="text-orange-600 hover:underline font-medium cursor-pointer">Resend</button>
+                  </div>
+                  <div class="flex gap-2">
+                    <input type="text"
+                           id="regOtpInput"
+                           inputmode="numeric"
+                           maxlength="8"
+                           value=""
+                           placeholder="Enter 6-Digit Code"
+                           class="otp-digit-input flex-1 text-center text-sm font-bold py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-60" />
+                    <button type="button"
+                            id="verifyOtpBtn"
+                            onclick="verifyEmailOtp()"
+                            class="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-semibold transition shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                      Verify OTP
+                    </button>
+                  </div>
+                  <p id="otpInlineError" class="hidden text-[11px] font-medium text-rose-600"></p>
+                </div>
+
+                <div>
+                  <label for="regPhone" class="block text-xs font-semibold text-slate-700 mb-1">Phone number (+88)</label>
+                  <input type="tel"
+                         id="regPhone"
+                         placeholder="+88017XXXXXXXX"
+                         class="w-full text-sm px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition" />
+                </div>
+
+                <!-- Password & Confirm Password -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="regPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password <span class="text-rose-500">*</span></label>
+                    <div class="relative">
+                      <input type="password"
+                             id="regPassword"
+                             required
+                             minlength="6"
+                             placeholder="Min 6 chars"
+                             class="w-full text-sm px-3.5 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                      <button type="button" id="toggleRegPassBtn" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="regConfirmPassword" class="block text-xs font-semibold text-slate-700 mb-1">Confirm <span class="text-rose-500">*</span></label>
+                    <div class="relative">
+                      <input type="password"
+                             id="regConfirmPassword"
+                             required
+                             minlength="6"
+                             placeholder="Repeat password"
+                             class="w-full text-sm px-3.5 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                      <button type="button" id="toggleRegConfirmPassBtn" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <button type="button"
+                        id="regNextStepBtn"
+                        disabled
+                        style="opacity: 0.5; cursor: not-allowed;"
+                        onclick="goToRegStep(2)"
+                        class="w-full py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm shadow-orange-500/20 transition active:scale-95 flex items-center justify-center gap-2">
+                  <span>Continue to ID Verification</span>
+                  <i class="fa-solid fa-arrow-right text-xs"></i>
+                </button>
+              </div>
+
+              <!-- STEP 2: DRAG-AND-DROP STUDENT ID CARD + OCR -->
+              <div id="regStep2" class="hidden space-y-3.5">
+                <div id="idCardFrontDropzone"
+                     class="border-2 border-dashed border-orange-200 hover:border-orange-500 rounded-2xl p-5 text-center cursor-pointer transition bg-slate-50/70 hover:bg-orange-50/40"
+                     onclick="document.getElementById('idCardFrontInput').click();">
+                  <input type="file" id="idCardFrontInput" accept="image/*" class="hidden" onchange="handleIdCardUpload(this, 'front')" />
+                  <div id="frontDropzonePrompt" class="flex flex-col items-center justify-center gap-2 py-2">
+                    <div class="w-11 h-11 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center text-lg">
+                      <i class="fa-regular fa-id-card"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-800">Drop NUB Student ID (Front)</p>
+                    <p class="text-xs text-slate-400">PNG or JPG &bull; Instant OCR verification</p>
+                  </div>
+                  <div id="frontPreviewContainer" class="hidden relative rounded-xl overflow-hidden max-h-44 mx-auto ocr-bounding-frame bg-white">
+                    <img id="frontCardImgPreview" src="" alt="ID Preview" class="w-full h-44 object-contain mx-auto" />
+                  </div>
+                </div>
+
+                <!-- Instant OCR Scanning Feedback -->
+                <div id="ocrScanningIndicator" class="hidden p-3 bg-slate-900 text-white rounded-2xl relative overflow-hidden ocr-scanner-box">
+                  <div class="ocr-scan-line"></div>
+                  <div class="flex items-center gap-2.5 relative z-10">
+                    <i class="fa-solid fa-circle-notch animate-spin text-orange-400 text-xs"></i>
+                    <span id="ocrScanningStatusText" class="text-xs font-medium">Scanning NUB Student ID Card...</span>
+                  </div>
+                </div>
+
+                <!-- Minimal Extracted Identity Preview -->
+                <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="relative w-12 h-12 shrink-0 rounded-full overflow-visible border-2 border-orange-500 bg-white">
+                        <img id="regAvatarPreview" src="assets/default-avatar.png" onerror="this.onerror=null; this.src=getStudentAvatarFallback('Student');" alt="Student" class="w-full h-full object-cover rounded-full" />
+                        <span id="regAvatarBadge" class="verified-pulse-badge hidden absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full"></span>
+                      </div>
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <input type="text" id="regName" placeholder="Full Name" class="w-full text-xs font-bold px-2 py-1 bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                        <input type="text" id="regStudentId" placeholder="Student ID (e.g. 42240201669)" class="w-full text-[11px] font-mono px-2 py-1 bg-white border border-slate-200 rounded-lg text-orange-600 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                      </div>
+                    </div>
+                    <span id="ocrExtractedBadge" class="hidden text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shrink-0">
+                      Verified ✓
+                    </span>
+                  </div>
+
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200/70">
+                    <input type="text" id="regDepartment" placeholder="Dept (ECSE)" class="text-[11px] font-medium px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                    <input type="text" id="regBloodGroup" placeholder="Blood (A+)" class="text-[11px] font-medium px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                    <input type="text" id="regSemesterEnrolled" placeholder="Semester" class="text-[11px] font-medium px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                    <input type="text" id="regValidUntil" placeholder="Valid Until" class="text-[11px] font-medium px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                  </div>
+                </div>
+
+                <label class="flex items-start gap-2 text-xs text-slate-500 cursor-pointer">
+                  <input type="checkbox" id="regTerms" required checked class="w-4 h-4 mt-0.5 rounded text-orange-500 border-slate-300 focus:ring-orange-500" />
+                  <span>I confirm I am an enrolled Northern University Bangladesh student.</span>
+                </label>
+
+                <div class="flex items-center gap-2">
+                  <button type="button"
+                          id="regBackStepBtn"
+                          onclick="goToRegStep(1)"
+                          class="px-4 py-2.5 rounded-full border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition cursor-pointer">
+                    Back
+                  </button>
+                  <button type="submit"
+                          id="submitRegBtn"
+                          class="flex-1 py-2.5 px-4 rounded-full bg-orange-500 hover:bg-orange-600 disabled:opacity-70 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm shadow-orange-500/25 transition inline-flex items-center justify-center gap-2 cursor-pointer">
+                    <i id="submitRegSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-xs"></i>
+                    <span id="submitRegBtnText">Complete Registration</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <!-- Compatibility Post-OTP Card -->
+            <div id="passwordSetupCard" class="hidden space-y-4">
+              <div class="p-3.5 bg-orange-50/80 rounded-2xl border border-orange-100 flex items-center justify-between text-xs">
+                <div class="truncate">
+                  <span id="pwdSetupStudentName" class="font-bold text-slate-900">Student</span>
+                  <span class="text-slate-400 mx-1">&bull;</span>
+                  <span id="pwdSetupEmail" class="font-mono text-orange-600"></span>
+                </div>
+                <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Verified ✓</span>
+              </div>
+              <form id="passwordSetupForm" onsubmit="event.preventDefault(); handlePasswordSetupSubmit();" class="space-y-3">
+                <input type="password" id="postOtpPassword" required minlength="6" placeholder="Create password (min 6 chars)" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl" />
+                <input type="password" id="postOtpConfirmPassword" required minlength="6" placeholder="Confirm password" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl" />
+                <button type="button" id="savePasswordCompleteBtn" onclick="handlePasswordSetupSubmit()" class="w-full py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold">
+                  <span id="savePasswordBtnText">Save &amp; Complete Registration</span>
+                </button>
+              </form>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-gray-200/70">
-              <input type="text" id="regDepartment" placeholder="Dept (ECSE)" class="text-[11px] font-medium px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-              <input type="text" id="regBloodGroup" placeholder="Blood (A+)" class="text-[11px] font-medium px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-              <input type="text" id="regSemesterEnrolled" placeholder="Semester" class="text-[11px] font-medium px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-              <input type="text" id="regValidUntil" placeholder="Valid Until" class="text-[11px] font-medium px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-            </div>
-          </div>
-
-          <label class="flex items-start gap-2 text-xs text-gray-500 cursor-pointer">
-            <input type="checkbox" id="regTerms" required checked class="w-4 h-4 mt-0.5 rounded text-indigo-600 border-gray-300 focus:ring-indigo-500" />
-            <span>I confirm I am an enrolled Northern University Bangladesh student.</span>
-          </label>
-
-          <div class="flex items-center gap-2">
-            <button type="button"
-                    id="regBackStepBtn"
-                    onclick="goToRegStep(1)"
-                    class="px-4 py-2.5 rounded-full border border-gray-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition cursor-pointer">
-              Back
-            </button>
-            <button type="submit"
-                    id="submitRegBtn"
-                    class="flex-1 py-2.5 px-4 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm shadow-indigo-600/25 transition inline-flex items-center justify-center gap-2 cursor-pointer">
-              <i id="submitRegSpinner" class="hidden fa-solid fa-circle-notch fa-spin text-xs"></i>
-              <span id="submitRegBtnText">Complete Registration</span>
-            </button>
           </div>
         </div>
-      </form>
-
-      <!-- Compatibility Post-OTP Card (Kept hidden unless explicitly invoked) -->
-      <div id="passwordSetupCard" class="hidden space-y-4">
-        <div class="p-3.5 bg-indigo-50/80 rounded-2xl border border-indigo-100 flex items-center justify-between text-xs">
-          <div class="truncate">
-            <span id="pwdSetupStudentName" class="font-bold text-slate-900">Student</span>
-            <span class="text-gray-400 mx-1">&bull;</span>
-            <span id="pwdSetupEmail" class="font-mono text-indigo-600"></span>
-          </div>
-          <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Verified ✓</span>
-        </div>
-        <form id="passwordSetupForm" onsubmit="event.preventDefault(); handlePasswordSetupSubmit();" class="space-y-3">
-          <input type="password" id="postOtpPassword" required minlength="6" placeholder="Create password (min 6 chars)" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl" />
-          <input type="password" id="postOtpConfirmPassword" required minlength="6" placeholder="Confirm password" class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl" />
-          <button type="button" id="savePasswordCompleteBtn" onclick="handlePasswordSetupSubmit()" class="w-full py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
-            <span id="savePasswordBtnText">Save &amp; Complete Registration</span>
-          </button>
-        </form>
       </div>
-
     </div>
   </div>
 
@@ -2057,7 +2318,7 @@
 
   <!-- ================= SLIDE-OVER INBOX CONVERSATIONS DRAWER ================= -->
   <div id="inboxDrawer" class="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-[2055] transform translate-x-full transition-transform duration-300 flex flex-col hidden">
-    <div class="px-4 py-3.5 bg-indigo-600 text-white flex items-center justify-between shrink-0">
+    <div class="px-4 py-3.5 bg-orange-500 text-white flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
@@ -2066,52 +2327,52 @@
         </div>
         <div class="min-w-0">
           <h3 class="font-bold text-sm truncate">Messages Inbox</h3>
-          <p id="inboxDrawerSubtext" class="text-[11px] text-indigo-100 truncate">Your NUB peer conversations</p>
+          <p id="inboxDrawerSubtext" class="text-[11px] text-orange-100 truncate">Your NUB peer conversations</p>
         </div>
       </div>
-      <button type="button" onclick="closeInboxDrawer()" aria-label="Close inbox drawer" class="text-white hover:text-slate-200 text-xl font-bold p-1 cursor-pointer">&times;</button>
+      <button type="button" onclick="closeInboxDrawer()" aria-label="Close inbox drawer" class="text-white hover:text-orange-100 text-xl font-bold p-1 cursor-pointer">&times;</button>
     </div>
     <div id="inboxConversationsContainer" class="flex-1 p-3 overflow-y-auto space-y-2.5 bg-slate-50 text-sm"></div>
   </div>
 
   <!-- ================= SLIDE-OVER REALTIME 1-ON-1 CHAT DRAWER ================= -->
   <div id="chatDrawer" class="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-2xl border-l border-slate-200 z-[2060] transform translate-x-full transition-transform duration-300 flex flex-col hidden">
-    <div class="px-4 py-3 bg-indigo-600 text-white flex items-center justify-between shrink-0">
+    <div class="px-4 py-3 bg-orange-500 text-white flex items-center justify-between shrink-0">
       <div>
         <h3 id="chatItemTitle" class="font-bold text-sm truncate w-56">Item Discussion</h3>
-        <p id="chatPeerName" class="text-xs text-indigo-100 flex items-center gap-1.5">
+        <p id="chatPeerName" class="text-xs text-orange-100 flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Connected
         </p>
       </div>
-      <button type="button" onclick="closeChatDrawer()" aria-label="Close chat drawer" class="text-white hover:text-slate-200 text-xl font-bold p-1 cursor-pointer">&times;</button>
+      <button type="button" onclick="closeChatDrawer()" aria-label="Close chat drawer" class="text-white hover:text-orange-100 text-xl font-bold p-1 cursor-pointer">&times;</button>
     </div>
 
     <div id="chatMessagesContainer" class="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50 text-sm"></div>
 
     <!-- Campus Meetup Spot Quick-Pills -->
     <div id="meetupPillsStrip" class="overflow-x-auto no-scrollbar flex items-center gap-1.5 py-2 px-3 bg-white border-t border-slate-100 shrink-0">
-      <button type="button" onclick="sendMeetupProposal('Library Ground Floor')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+      <button type="button" onclick="sendMeetupProposal('Library Ground Floor')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 border border-slate-200 hover:border-orange-200 text-[11px] font-semibold transition cursor-pointer">
         📍 Library Ground Floor
       </button>
-      <button type="button" onclick="sendMeetupProposal('Central Cafeteria')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+      <button type="button" onclick="sendMeetupProposal('Central Cafeteria')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 border border-slate-200 hover:border-orange-200 text-[11px] font-semibold transition cursor-pointer">
         ☕ Central Cafeteria
       </button>
-      <button type="button" onclick="sendMeetupProposal('Dept. Lobby')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+      <button type="button" onclick="sendMeetupProposal('Dept. Lobby')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 border border-slate-200 hover:border-orange-200 text-[11px] font-semibold transition cursor-pointer">
         🏛️ Dept. Lobby
       </button>
-      <button type="button" onclick="sendMeetupProposal('NUB Main Gate')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 text-[11px] font-semibold transition cursor-pointer">
+      <button type="button" onclick="sendMeetupProposal('NUB Main Gate')" class="meetup-pill shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 border border-slate-200 hover:border-orange-200 text-[11px] font-semibold transition cursor-pointer">
         🚪 NUB Main Gate
       </button>
     </div>
 
     <!-- Inline Make an Offer Input Bar (toggled by ৳ Offer button) -->
-    <form id="chatOfferBar" onsubmit="handleSendOfferSubmit(event)" class="hidden px-3 py-2 bg-indigo-50/80 border-t border-indigo-100 flex items-center gap-2 shrink-0">
+    <form id="chatOfferBar" onsubmit="handleSendOfferSubmit(event)" class="hidden px-3 py-2 bg-orange-50/80 border-t border-orange-100 flex items-center gap-2 shrink-0">
       <div class="relative flex-1">
-        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-indigo-600">৳</span>
+        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-orange-600">৳</span>
         <input type="number" id="offerAmountInput" min="1" step="1" placeholder="Enter offer price in ৳"
-               class="w-full pl-6 pr-2.5 py-1.5 text-xs bg-white border border-indigo-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800" />
+               class="w-full pl-6 pr-2.5 py-1.5 text-xs bg-white border border-orange-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-800" />
       </div>
-      <button type="submit" id="chatOfferSubmitBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition active:scale-95 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed">
+      <button type="submit" id="chatOfferSubmitBtn" class="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition active:scale-95 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed">
         Send Offer
       </button>
       <button type="button" onclick="toggleOfferInputBar(false)" aria-label="Cancel offer" class="px-2 py-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-white text-xs font-semibold cursor-pointer shrink-0">
@@ -2121,12 +2382,12 @@
 
     <form id="chatForm" onsubmit="handleSendMessage(event)" class="p-3 border-t bg-white flex gap-2 items-center shrink-0">
       <input type="text" id="chatInput" autocomplete="off" placeholder="Type a message or campus meetup spot..." required
-             class="flex-1 min-w-0 px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+             class="flex-1 min-w-0 px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
       <button type="button" id="toggleOfferBarBtn" onclick="toggleOfferInputBar()" title="Send a price offer"
               class="px-2.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold transition active:scale-95 cursor-pointer shrink-0">
         ৳ Offer
       </button>
-      <button type="submit" id="chatDrawerSendBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition active:scale-95 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed">
+      <button type="submit" id="chatDrawerSendBtn" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition active:scale-95 cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed">
         Send
       </button>
     </form>

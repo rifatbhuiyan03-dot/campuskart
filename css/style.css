@@ -2,48 +2,102 @@
    CampusKart - Layout, Navigation, Side Drawer & Component Styles (css/style.css)
    ========================================================================== */
 
-/* 1. Slim Modern Navbar (Frosted Minimalist) */
+/* 1. Slim Modern Navbar (Light-First UniGo Header) */
 .sticky-header {
   position: sticky;
   top: 0;
   z-index: 1000;
   width: 100%;
-  background-color: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid #f3f4f6;
-  transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  background-color: #ffffff;
+  border-bottom: 1px solid #f1f5f9;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
 .sticky-header.scrolled {
-  background-color: rgba(255, 255, 255, 0.96);
-  border-bottom-color: #e5e7eb;
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+  border-bottom-color: #e2e8f0;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06);
 }
 
 html.dark .sticky-header,
 body.dark .sticky-header {
-  background-color: rgba(17, 24, 39, 0.88);
-  border-bottom-color: #1f2937;
+  background-color: #0f172a;
+  border-bottom-color: #1e293b;
 }
 
 html.dark .sticky-header.scrolled,
 body.dark .sticky-header.scrolled {
-  background-color: rgba(17, 24, 39, 0.96);
+  background-color: #0f172a;
   box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
+}
+
+/* Header Navigation Pills */
+.top-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+  cursor: pointer;
+}
+
+.top-nav-pill:hover {
+  color: #ea580c;
+  background-color: #fff7ed;
+}
+
+.top-nav-pill.active {
+  background-color: #f97316 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -2px rgba(249, 115, 22, 0.35);
+}
+
+/* Sub-Header Quick Filter Ribbon */
+.quick-ribbon-bar {
+  background-color: #fff7ed;
+  border-bottom: 1px solid #ffedd5;
+}
+
+.ribbon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem 0.35rem 0.4rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  border: 1px solid #fed7aa;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+  cursor: pointer;
+}
+
+.ribbon-pill:hover,
+.ribbon-pill.active {
+  border-color: #f97316;
+  color: #ea580c;
+  background-color: #ffedd5;
 }
 
 /* Search Input & Quick Categories Popover */
 .nav-search-pill {
   background-color: #f8fafc;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #e2e8f0;
   transition: all 0.2s ease;
 }
 
 .nav-search-pill:focus-within {
   background-color: #ffffff;
-  border-color: #818cf8;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+  border-color: #f97316;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
 }
 
 html.dark .nav-search-pill,
@@ -95,7 +149,7 @@ body.dark-mode .nav-search-pill .search-input,
 }
 
 .ck-switch[aria-checked="true"] {
-  background-color: #4f46e5;
+  background-color: #f97316;
 }
 
 .ck-switch-thumb {
@@ -153,16 +207,16 @@ body.dark-mode .nav-search-pill .search-input,
 }
 
 .category-pill:hover {
-  border-color: #a5b4fc;
-  color: #4f46e5;
-  background-color: #eef2ff;
+  border-color: #fdba74;
+  color: #ea580c;
+  background-color: #fff7ed;
 }
 
 .category-pill.active {
-  background-color: #4f46e5 !important;
-  border-color: #4f46e5 !important;
+  background-color: #f97316 !important;
+  border-color: #f97316 !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.32);
+  box-shadow: 0 4px 12px -2px rgba(249, 115, 22, 0.32);
 }
 
 html.dark .category-pill {
@@ -172,9 +226,9 @@ html.dark .category-pill {
 }
 
 html.dark .category-pill:hover {
-  border-color: #6366f1;
-  color: #a5b4fc;
-  background-color: #1e1b4b;
+  border-color: #f97316;
+  color: #fdba74;
+  background-color: #1f2937;
 }
 
 /* 5. List View Mode for Product Cards */
@@ -206,15 +260,22 @@ html.dark .category-pill:hover {
 /* 6. Floating Action Button (+ Add Item) */
 #floatingAddItemBtn {
   z-index: 40;
-  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
-  right: calc(1.5rem + env(safe-area-inset-right, 0px));
-  box-shadow: 0 12px 28px -6px rgba(79, 70, 229, 0.45), 0 4px 12px -2px rgba(124, 58, 237, 0.25);
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  right: calc(1rem + env(safe-area-inset-right, 0px));
+  box-shadow: 0 12px 28px -6px rgba(249, 115, 22, 0.42), 0 4px 12px -2px rgba(234, 88, 12, 0.24);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+@media (min-width: 640px) {
+  #floatingAddItemBtn {
+    bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    right: calc(1.5rem + env(safe-area-inset-right, 0px));
+  }
 }
 
 #floatingAddItemBtn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 16px 32px -6px rgba(79, 70, 229, 0.52);
+  box-shadow: 0 16px 32px -6px rgba(249, 115, 22, 0.5);
 }
 
 #floatingAddItemBtn:active {

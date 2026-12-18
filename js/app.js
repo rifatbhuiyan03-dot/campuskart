@@ -240,6 +240,9 @@ let currentDashListingFilter = 'all';
 let currentWantedFilter = 'all';
 let currentAdminTab = 'reports';
 let currentAdminManageSubTab = 'listings';
+let currentActiveView = 'home';
+let communitySortMode = 'latest';
+let communityDeptFilter = 'All';
 
 let activeFilters = {
   searchQuery: '',
@@ -247,10 +250,16 @@ let activeFilters = {
   category: 'All Categories',
   transaction: 'All',
   condition: 'All',
+  locationArea: 'All',
+  minPrice: null,
+  maxPrice: null,
+  minRating: 0,
+  sellerQuery: '',
+  ribbonMode: 'all',
   sortBy: 'newest',
   showWishlistOnly: false,
   sellerId: null,
-  itemsPerPage: 12,
+  itemsPerPage: 15,
   currentPage: 1,
   viewMode: 'grid'
 };
@@ -459,7 +468,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   try {
+    renderHomeSections();
     renderItems();
+    renderVirtualProducts();
     renderWantedBoard();
     renderSellersSection();
   } catch (e) {
@@ -634,7 +645,7 @@ function getStudentInitials(name) {
 
 function getStudentAvatarFallback(name) {
   const initials = getStudentInitials(name);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f46e5"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dy=".3em" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="bold" font-size="36">${initials}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f97316"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs><rect width="100" height="100" rx="50" fill="url(#g)"/><text x="50%" y="54%" text-anchor="middle" dy=".3em" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-weight="bold" font-size="36">${initials}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
@@ -673,60 +684,60 @@ function updateAuthUI() {
         <div class="relative">
           <button type="button" 
                   id="userDropdownBtn" 
-                  class="flex items-center gap-2 py-1 pl-1.5 pr-3 rounded-full hover:bg-indigo-50/70 transition border border-gray-200 bg-white shadow-sm group cursor-pointer"
+                  class="flex items-center gap-2 py-1 pl-1.5 pr-3 rounded-full hover:bg-orange-50/80 transition border border-slate-200 bg-white shadow-xs group cursor-pointer"
                   title="${currentUser.name} (${currentUser.studentId})">
-            <div class="relative w-7 h-7 rounded-full shrink-0 ring-2 ring-indigo-500/30">
+            <div class="relative w-7 h-7 rounded-full shrink-0 ring-2 ring-orange-500/35">
               <img src="${userAvatarUrl}" 
                    alt="${currentUser.name}" 
                    class="w-full h-full object-cover rounded-full" 
                    onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
               <span class="verified-pulse-badge absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" title="Verified Student"></span>
             </div>
-            <span class="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[110px] truncate group-hover:text-indigo-600 transition-colors">${currentUser.name}</span>
-            <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
+            <span class="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[110px] truncate group-hover:text-orange-600 transition-colors">${currentUser.name}</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
           </button>
 
-          <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 z-50 profile-dropdown-menu">
-            <div class="px-4 py-3 border-b border-gray-100">
+          <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-50 profile-dropdown-menu">
+            <div class="px-4 py-3 border-b border-slate-100">
               <div class="flex items-center gap-1.5">
                 <p class="text-xs font-bold text-slate-900 truncate">${currentUser.name}</p>
-                <i class="fa-solid fa-circle-check text-indigo-600 text-[10px]"></i>
+                <i class="fa-solid fa-circle-check text-emerald-500 text-[10px]"></i>
               </div>
-              <p class="text-[11px] text-gray-500 truncate">${currentUser.email}</p>
-              <p class="text-[10px] text-indigo-600 font-mono font-semibold mt-1">ID: ${currentUser.studentId}</p>
+              <p class="text-[11px] text-slate-500 truncate">${currentUser.email}</p>
+              <p class="text-[10px] text-orange-600 font-mono font-semibold mt-1">ID: ${currentUser.studentId}</p>
             </div>
 
             <div class="py-1">
-              <button type="button" id="menuProfileBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center gap-2.5 transition cursor-pointer">
-                <i class="fa-regular fa-user text-indigo-500 text-xs w-4"></i>
+              <button type="button" id="menuProfileBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center gap-2.5 transition cursor-pointer">
+                <i class="fa-regular fa-user text-orange-500 text-xs w-4"></i>
                 <span>My Profile &amp; Listings</span>
               </button>
-              <button type="button" id="menuEditProfileBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center gap-2.5 transition cursor-pointer">
-                <i class="fa-solid fa-user-pen text-indigo-500 text-xs w-4"></i>
+              <button type="button" id="menuEditProfileBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center gap-2.5 transition cursor-pointer">
+                <i class="fa-solid fa-user-pen text-orange-500 text-xs w-4"></i>
                 <span>Edit Profile</span>
               </button>
-              <button type="button" id="menuTransactionsBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center justify-between transition cursor-pointer">
+              <button type="button" id="menuTransactionsBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center justify-between transition cursor-pointer">
                 <span class="flex items-center gap-2.5">
-                  <i class="fa-solid fa-arrows-rotate text-indigo-500 text-xs w-4"></i>
+                  <i class="fa-solid fa-arrows-rotate text-orange-500 text-xs w-4"></i>
                   <span>Transactions</span>
                 </span>
-                <span id="menuRequestBadge" class="hidden bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+                <span id="menuRequestBadge" class="hidden bg-orange-500 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">0</span>
               </button>
-              <button type="button" id="menuMessagesBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center justify-between transition cursor-pointer">
+              <button type="button" id="menuMessagesBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center justify-between transition cursor-pointer">
                 <span class="flex items-center gap-2.5">
-                  <i class="fa-regular fa-comments text-indigo-500 text-xs w-4"></i>
+                  <i class="fa-regular fa-comments text-orange-500 text-xs w-4"></i>
                   <span>Messages Inbox</span>
                 </span>
                 <span id="menuMessagesBadge" class="hidden bg-emerald-500 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">0</span>
               </button>
-              <button type="button" id="menuSavedItemsBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/60 flex items-center gap-2.5 transition cursor-pointer">
-                <i class="fa-regular fa-heart text-indigo-500 text-xs w-4"></i>
+              <button type="button" id="menuSavedItemsBtn" class="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:text-orange-600 hover:bg-orange-50/70 flex items-center gap-2.5 transition cursor-pointer">
+                <i class="fa-regular fa-heart text-orange-500 text-xs w-4"></i>
                 <span>Wishlist</span>
               </button>
               ${isAdminUser(currentUser) ? `
-                <button type="button" id="menuAdminPanelBtn" class="w-full text-left px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50/70 flex items-center justify-between transition cursor-pointer">
+                <button type="button" id="menuAdminPanelBtn" class="w-full text-left px-4 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-50/80 flex items-center justify-between transition cursor-pointer">
                   <span class="flex items-center gap-2.5">
-                    <i class="fa-solid fa-shield-halved text-indigo-600 text-xs w-4"></i>
+                    <i class="fa-solid fa-shield-halved text-orange-600 text-xs w-4"></i>
                     <span>Admin Panel</span>
                   </span>
                   <span id="menuAdminReportBadge" class="hidden bg-rose-500 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold">0</span>
@@ -734,7 +745,7 @@ function updateAuthUI() {
               ` : ''}
             </div>
 
-            <div class="border-t border-gray-100 pt-1">
+            <div class="border-t border-slate-100 pt-1">
               <button type="button" id="menuLogoutBtn" class="w-full text-left px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition cursor-pointer">
                 <i class="fa-solid fa-arrow-right-from-bracket text-xs w-4"></i>
                 <span>Sign Out</span>
@@ -774,7 +785,7 @@ function updateAuthUI() {
         activeFilters.showWishlistOnly = true;
         activeFilters.currentPage = 1;
         updateWishlistNavIndicator();
-        renderItems();
+        navigateToView('products');
         showToast(`Showing ${wishlist.size} saved items`, 'info');
       });
       document.getElementById('menuAdminPanelBtn')?.addEventListener('click', () => {
@@ -787,12 +798,20 @@ function updateAuthUI() {
       });
     } else {
       navContainer.innerHTML = `
-        <button type="button"
-                id="navLoginBtn"
-                onclick="openAuthModal('login')"
-                class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-indigo-600/20 transition cursor-pointer">
-          Sign In
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button type="button"
+                  id="navLoginBtn"
+                  onclick="openAuthModal('login')"
+                  class="px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            Login
+          </button>
+          <button type="button"
+                  id="navSignupBtn"
+                  onclick="openAuthModal('register')"
+                  class="px-3.5 sm:px-4 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold shadow-xs shadow-orange-500/20 transition cursor-pointer">
+            Sign Up
+          </button>
+        </div>
       `;
     }
   }
@@ -805,23 +824,23 @@ function updateAuthUI() {
         <div class="flex items-center gap-3 mb-3">
           <img src="${userAvatarUrl}"
                alt="${currentUser.name}"
-               class="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-500/40 shrink-0"
+               class="w-11 h-11 rounded-full object-cover ring-2 ring-orange-500/40 shrink-0"
                onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
           <div class="min-w-0">
             <div class="flex items-center gap-1">
               <p class="text-sm font-bold text-slate-900 truncate">${currentUser.name}</p>
-              <i class="fa-solid fa-circle-check text-indigo-600 text-[11px] shrink-0"></i>
+              <i class="fa-solid fa-circle-check text-emerald-500 text-[11px] shrink-0"></i>
             </div>
-            <p class="text-[11px] text-gray-500 font-mono truncate">ID: ${currentUser.studentId}</p>
-            <p class="text-[11px] text-indigo-600 font-medium truncate">${currentUser.department || 'NUB Student'}</p>
+            <p class="text-[11px] text-slate-500 font-mono truncate">ID: ${currentUser.studentId}</p>
+            <p class="text-[11px] text-orange-600 font-medium truncate">${currentUser.department || 'NUB Student'}</p>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="closeSideDrawer(); if (typeof openEditProfileModal === 'function') openEditProfileModal();" class="py-1.5 px-3 rounded-full bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white cursor-pointer col-span-2 inline-flex items-center justify-center gap-1.5 transition">
+          <button type="button" onclick="closeSideDrawer(); if (typeof openEditProfileModal === 'function') openEditProfileModal();" class="py-1.5 px-3 rounded-full bg-orange-500 hover:bg-orange-600 text-xs font-semibold text-white cursor-pointer col-span-2 inline-flex items-center justify-center gap-1.5 transition">
             <i class="fa-solid fa-user-pen text-[11px]"></i>
             <span>Edit Profile</span>
           </button>
-          <button type="button" onclick="closeSideDrawer(); openDashboard('listings');" class="py-1.5 px-3 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 cursor-pointer">
+          <button type="button" onclick="closeSideDrawer(); openDashboard('listings');" class="py-1.5 px-3 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-xs font-semibold text-slate-700 cursor-pointer">
             Dashboard
           </button>
           <button type="button" onclick="closeSideDrawer(); handleLogout();" class="py-1.5 px-3 rounded-full bg-white border border-rose-200 hover:bg-rose-50 text-xs font-semibold text-rose-600 cursor-pointer">
@@ -834,14 +853,14 @@ function updateAuthUI() {
         <div class="space-y-2.5">
           <div>
             <p class="text-sm font-bold text-slate-900">Welcome to CampusKart</p>
-            <p class="text-xs text-gray-500 mt-0.5">Sign in with your NUB student credentials to list or trade.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Sign in with your NUB student credentials to list or trade.</p>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="closeSideDrawer(); openAuthModal('login');" class="py-2 px-3 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
-              Sign In
+            <button type="button" onclick="closeSideDrawer(); openAuthModal('login');" class="py-2 px-3 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer">
+              Login
             </button>
-            <button type="button" onclick="closeSideDrawer(); openAuthModal('register');" class="py-2 px-3 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold cursor-pointer">
-              Register
+            <button type="button" onclick="closeSideDrawer(); openAuthModal('register');" class="py-2 px-3 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 text-xs font-semibold cursor-pointer">
+              Sign Up
             </button>
           </div>
         </div>
@@ -1046,23 +1065,45 @@ function switchAuthTab(mode) {
   if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
 
   if (mode === 'login') {
-    tabLogin?.classList.add('active', 'text-indigo-600');
+    tabLogin?.classList.add('active', 'text-orange-600');
     tabLogin?.classList.remove('text-slate-500');
-    tabRegister?.classList.remove('active', 'text-indigo-600');
+    tabRegister?.classList.remove('active', 'text-orange-600', 'text-indigo-600');
     tabRegister?.classList.add('text-slate-500');
 
     formLogin?.classList.remove('hidden');
     formRegister?.classList.add('hidden');
   } else {
-    tabRegister?.classList.add('active', 'text-indigo-600');
+    tabRegister?.classList.add('active', 'text-orange-600');
     tabRegister?.classList.remove('text-slate-500');
-    tabLogin?.classList.remove('active', 'text-indigo-600');
+    tabLogin?.classList.remove('active', 'text-orange-600', 'text-indigo-600');
     tabLogin?.classList.add('text-slate-500');
 
     formRegister?.classList.remove('hidden');
     formLogin?.classList.add('hidden');
     setRegistrationOtpGateUI(Boolean(isEmailVerified));
     goToRegStep(1, true);
+  }
+}
+
+function syncSplitRegNameAndId() {
+  const splitName = document.getElementById('regFullNameInput');
+  const splitId = document.getElementById('regStudentIdInput');
+  const step2Name = document.getElementById('regName');
+  const step2Id = document.getElementById('regStudentId');
+
+  if (splitName) {
+    const val = splitName.value.trim();
+    if (val) regData.fullName = val;
+    if (step2Name && !step2Name.dataset.ocrLocked && val) {
+      step2Name.value = val;
+    }
+  }
+  if (splitId) {
+    const idVal = splitId.value.trim();
+    if (idVal) regData.studentId = idVal;
+    if (step2Id && !step2Id.dataset.ocrLocked && idVal) {
+      step2Id.value = idVal;
+    }
   }
 }
 
@@ -4350,6 +4391,12 @@ function resetDemoData() {
     activeFilters.category = 'All Categories';
     activeFilters.transaction = 'All';
     activeFilters.condition = 'All';
+    activeFilters.locationArea = 'All';
+    activeFilters.minPrice = null;
+    activeFilters.maxPrice = null;
+    activeFilters.minRating = 0;
+    activeFilters.sellerQuery = '';
+    activeFilters.ribbonMode = 'all';
     activeFilters.sortBy = 'newest';
     activeFilters.showWishlistOnly = false;
     activeFilters.sellerId = null;
@@ -4785,14 +4832,9 @@ function filterByCourseTag(courseCode) {
   } else {
     activeFilters.courseCode = targetCode;
   }
-  const courseFilter = document.getElementById('filterCourse');
-  if (courseFilter) courseFilter.value = activeFilters.courseCode;
+  activeFilters.currentPage = 1;
   updateQuickCourseChipsUI();
-  renderItems();
-  const marketplace = document.getElementById('marketplace');
-  if (marketplace) {
-    marketplace.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  navigateToView('products');
 }
 if (typeof window !== 'undefined') {
   window.filterByCourseTag = filterByCourseTag;
@@ -5300,57 +5342,194 @@ let currentHeroSlide = 0;
 let heroCarouselTimer = null;
 const HERO_SLIDE_INTERVAL = 3500; // 3.5 seconds
 
+function syncSidebarInputsFromFilters() {
+  const filterCat = document.getElementById('filterCategory');
+  const filterCond = document.getElementById('filterCondition');
+  const filterCourse = document.getElementById('filterCourse');
+  const locSel = document.getElementById('sidebarLocationSelect');
+  const minEl = document.getElementById('sidebarMinPrice');
+  const maxEl = document.getElementById('sidebarMaxPrice');
+  const rateSel = document.getElementById('sidebarMinRating');
+  const sellerEl = document.getElementById('sidebarSellerSearch');
+
+  if (filterCat) filterCat.value = activeFilters.category || 'All Categories';
+  if (filterCond) filterCond.value = activeFilters.condition || 'All';
+  if (filterCourse) filterCourse.value = activeFilters.courseCode || 'All Courses';
+  if (locSel) locSel.value = activeFilters.locationArea || 'All';
+  if (minEl) minEl.value = activeFilters.minPrice !== null && activeFilters.minPrice !== '' ? activeFilters.minPrice : '';
+  if (maxEl) maxEl.value = activeFilters.maxPrice !== null && activeFilters.maxPrice !== '' ? activeFilters.maxPrice : '';
+  if (rateSel) rateSel.value = String(activeFilters.minRating || 0);
+  if (sellerEl) sellerEl.value = activeFilters.sellerQuery || '';
+}
+
+function navigateToView(viewName = 'home') {
+  const validViews = ['home', 'products', 'preowned', 'virtual', 'community'];
+  const target = validViews.includes(viewName) ? viewName : 'home';
+  currentActiveView = target;
+
+  const viewHome = document.getElementById('viewHome');
+  const viewProducts = document.getElementById('viewProducts');
+  const viewVirtual = document.getElementById('viewVirtual');
+  const viewCommunity = document.getElementById('viewCommunity');
+  const ribbon = document.getElementById('quickFilterRibbon');
+  const titleEl = document.getElementById('productsViewTitle');
+
+  [viewHome, viewProducts, viewVirtual, viewCommunity].forEach(el => {
+    if (el) el.classList.add('hidden');
+  });
+
+  if (target === 'home') {
+    viewHome?.classList.remove('hidden');
+    if (ribbon) ribbon.classList.remove('hidden');
+    renderHomeSections();
+    renderSellersSection();
+  } else if (target === 'products' || target === 'preowned') {
+    viewProducts?.classList.remove('hidden');
+    if (ribbon) ribbon.classList.remove('hidden');
+    if (target === 'preowned') {
+      activeFilters.condition = 'Pre-Owned';
+      if (titleEl) titleEl.textContent = 'Pre-Owned Items';
+    } else {
+      if (activeFilters.condition === 'Pre-Owned') activeFilters.condition = 'All';
+      if (titleEl) titleEl.textContent = 'All Products';
+    }
+    syncSidebarInputsFromFilters();
+    updateCategoryPillsUI();
+    renderItems();
+  } else if (target === 'virtual') {
+    viewVirtual?.classList.remove('hidden');
+    if (ribbon) ribbon.classList.remove('hidden');
+    renderVirtualProducts();
+  } else if (target === 'community') {
+    viewCommunity?.classList.remove('hidden');
+    if (ribbon) ribbon.classList.add('hidden');
+    renderWantedBoard();
+  }
+
+  document.querySelectorAll('[data-view-tab]').forEach(btn => {
+    const tab = btn.getAttribute('data-view-tab');
+    if (tab === target) btn.classList.add('active');
+    else btn.classList.remove('active');
+  });
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleMobileSearchBar() {
+  const box = document.getElementById('mobileSearchContainer');
+  if (!box) return;
+  box.classList.toggle('hidden');
+  if (!box.classList.contains('hidden')) {
+    setTimeout(() => document.getElementById('mobileStickySearchInput')?.focus(), 60);
+  }
+}
+
+function applyRibbonCampusFilter(val) {
+  activeFilters.locationArea = (!val || val === 'All Campus') ? 'All' : val;
+  activeFilters.currentPage = 1;
+  navigateToView('products');
+}
+
+function applyRibbonCategoryFilter(val) {
+  activeFilters.category = val || 'All Categories';
+  activeFilters.ribbonMode = 'all';
+  activeFilters.currentPage = 1;
+  navigateToView('products');
+}
+
+function applyQuickRibbonFilter(mode) {
+  activeFilters.currentPage = 1;
+  if (mode === 'featured') {
+    activeFilters.ribbonMode = 'featured';
+    activeFilters.category = 'All Categories';
+    activeFilters.sortBy = 'featured';
+    navigateToView('products');
+    const titleEl = document.getElementById('productsViewTitle');
+    if (titleEl) titleEl.textContent = 'Featured Deals';
+  } else if (mode === 'new') {
+    activeFilters.ribbonMode = 'new';
+    activeFilters.category = 'All Categories';
+    activeFilters.sortBy = 'newest';
+    navigateToView('products');
+    const titleEl = document.getElementById('productsViewTitle');
+    if (titleEl) titleEl.textContent = 'New On Campus';
+  } else if (mode === 'saver') {
+    activeFilters.ribbonMode = 'saver';
+    activeFilters.category = 'All Categories';
+    activeFilters.sortBy = 'price-asc';
+    navigateToView('products');
+    const titleEl = document.getElementById('productsViewTitle');
+    if (titleEl) titleEl.textContent = 'Campus Saver Deals';
+  } else if (mode) {
+    activeFilters.ribbonMode = 'all';
+    activeFilters.category = mode;
+    navigateToView('products');
+  }
+}
+
+function applySidebarFilters() {
+  const locSel = document.getElementById('sidebarLocationSelect');
+  const minEl = document.getElementById('sidebarMinPrice');
+  const maxEl = document.getElementById('sidebarMaxPrice');
+  const rateSel = document.getElementById('sidebarMinRating');
+  const sellerEl = document.getElementById('sidebarSellerSearch');
+
+  activeFilters.locationArea = locSel?.value || 'All';
+  activeFilters.minPrice = minEl && minEl.value !== '' ? Number(minEl.value) : null;
+  activeFilters.maxPrice = maxEl && maxEl.value !== '' ? Number(maxEl.value) : null;
+  activeFilters.minRating = rateSel ? Number(rateSel.value || 0) : 0;
+  activeFilters.sellerQuery = (sellerEl?.value || '').trim().toLowerCase();
+  activeFilters.currentPage = 1;
+  renderItems();
+}
+
 function handleHeaderSearch() {
   const input = document.getElementById('headerSearchInput') || document.getElementById('mobileStickySearchInput') || document.getElementById('searchInput');
   if (input) {
     activeFilters.searchQuery = input.value.trim().toLowerCase();
     activeFilters.currentPage = 1;
-    renderItems();
   }
   document.getElementById('searchCategoryPopover')?.classList.add('hidden');
-  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+  navigateToView('products');
 }
 
 function selectSearchCategory(cat) {
   activeFilters.category = cat;
+  activeFilters.ribbonMode = 'all';
   activeFilters.currentPage = 1;
-  const sel = document.getElementById('filterCategory');
-  if (sel) sel.value = cat;
   document.getElementById('searchCategoryPopover')?.classList.add('hidden');
-  renderCategoryChips();
-  renderItems();
-  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+  navigateToView(cat === 'Virtual Product' ? 'virtual' : 'products');
 }
 
 function selectSearchCourse(course) {
   activeFilters.courseCode = course;
   activeFilters.currentPage = 1;
-  const sel = document.getElementById('filterCourse');
-  if (sel) sel.value = course;
   document.getElementById('searchCategoryPopover')?.classList.add('hidden');
   updateQuickCourseChipsUI();
-  renderItems();
-  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+  navigateToView('products');
 }
 
 function scrollToMarketplace(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+  navigateToView('home');
 }
 
 function scrollToProducts(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  document.getElementById('itemsGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  navigateToView('products');
 }
 
 function scrollToSellers(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  document.getElementById('sellersSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  navigateToView('home');
+  setTimeout(() => {
+    document.getElementById('sellersSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
 }
 
 function scrollToWantedBoard(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
-  document.getElementById('wantedBoardSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  navigateToView('community');
 }
 
 // =========================================================================
@@ -5522,7 +5701,7 @@ function bindEvents() {
     });
     headerSearchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+        navigateToView('products');
       }
     });
   }
@@ -5533,7 +5712,7 @@ function bindEvents() {
     });
     mobileStickySearchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+        navigateToView('products');
       }
     });
   }
@@ -5558,7 +5737,18 @@ function bindEvents() {
       e.preventDefault();
       const val = (headerSearchInput?.value || searchInput?.value || mobileStickySearchInput?.value || '').trim();
       handleSearchUpdate(val, null);
-      document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('searchCategoryPopover')?.classList.add('hidden');
+      navigateToView('products');
+    });
+  }
+
+  const mobileSearchForm = document.getElementById('mobileSearchForm');
+  if (mobileSearchForm) {
+    mobileSearchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = (mobileStickySearchInput?.value || '').trim();
+      handleSearchUpdate(val, null);
+      navigateToView('products');
     });
   }
 
@@ -5659,12 +5849,12 @@ function bindEvents() {
   transactionTabs.forEach(tab => {
     tab.addEventListener('click', (e) => {
       transactionTabs.forEach(t => {
-        t.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+        t.classList.remove('bg-orange-500', 'bg-indigo-600', 'text-white', 'shadow-sm');
         t.classList.add('bg-slate-100', 'text-slate-700');
       });
       const current = e.currentTarget;
       current.classList.remove('bg-slate-100', 'text-slate-700');
-      current.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+      current.classList.add('bg-orange-500', 'text-white', 'shadow-sm');
 
       activeFilters.transaction = current.getAttribute('data-transaction');
       activeFilters.currentPage = 1;
@@ -5696,10 +5886,13 @@ function bindEvents() {
   if (wishlistNavBtn) {
     wishlistNavBtn.addEventListener('click', () => {
       activeFilters.showWishlistOnly = !activeFilters.showWishlistOnly;
+      activeFilters.currentPage = 1;
       updateWishlistNavIndicator();
-      renderItems();
       if (activeFilters.showWishlistOnly) {
+        navigateToView('products');
         showToast(`Showing ${wishlist.size} saved items`, 'info');
+      } else {
+        renderItems();
       }
     });
   }
@@ -5843,7 +6036,9 @@ function renderCategoryChips() {
     { key: 'Stationery & Supplies', label: 'Stationery & Supplies' },
     { key: 'Appliances', label: 'Appliances' },
     { key: 'Accessories', label: 'Accessories' },
-    { key: 'Electronics', label: 'Electronics' }
+    { key: 'Electronics', label: 'Electronics' },
+    { key: 'Virtual Product', label: 'Virtual Product' },
+    { key: 'Food & Snacks', label: 'Food & Snacks' }
   ];
 
   row.innerHTML = chipDefinitions.map(cat => {
@@ -5865,6 +6060,7 @@ function renderCategoryChips() {
     pill.addEventListener('click', (e) => {
       const selected = e.currentTarget.getAttribute('data-category');
       activeFilters.category = selected;
+      activeFilters.ribbonMode = 'all';
       activeFilters.currentPage = 1;
       const filterCategory = document.getElementById('filterCategory');
       if (filterCategory) filterCategory.value = selected;
@@ -5875,7 +6071,7 @@ function renderCategoryChips() {
 }
 
 function toggleFilterPanel() {
-  const panel = document.getElementById('advancedFilterPanel');
+  const panel = document.getElementById('productsFilterSidebar') || document.getElementById('advancedFilterPanel');
   if (!panel) return;
   panel.classList.toggle('hidden');
 }
@@ -5886,11 +6082,11 @@ function setViewMode(mode) {
   const listBtn = document.getElementById('viewListBtn');
   if (gridBtn && listBtn) {
     if (activeFilters.viewMode === 'grid') {
-      gridBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs bg-indigo-600 text-white transition cursor-pointer';
-      listBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs text-gray-500 hover:text-indigo-600 transition cursor-pointer';
+      gridBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs bg-orange-500 text-white transition cursor-pointer';
+      listBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs text-slate-500 hover:text-orange-600 transition cursor-pointer';
     } else {
-      listBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs bg-indigo-600 text-white transition cursor-pointer';
-      gridBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs text-gray-500 hover:text-indigo-600 transition cursor-pointer';
+      listBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs bg-orange-500 text-white transition cursor-pointer';
+      gridBtn.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs text-slate-500 hover:text-orange-600 transition cursor-pointer';
     }
   }
   renderItems();
@@ -5912,9 +6108,9 @@ function updateWishlistNavIndicator() {
   const btn = document.getElementById('navWishlistBtn');
   if (!btn) return;
   if (activeFilters.showWishlistOnly) {
-    btn.classList.add('bg-indigo-50', 'text-indigo-600');
+    btn.classList.add('bg-orange-50', 'text-orange-600');
   } else {
-    btn.classList.remove('bg-indigo-50', 'text-indigo-600');
+    btn.classList.remove('bg-orange-50', 'text-orange-600');
   }
 }
 
@@ -5924,11 +6120,17 @@ function resetFilters() {
     courseCode: 'All Courses',
     category: 'All Categories',
     transaction: 'All',
-    condition: 'All',
+    condition: currentActiveView === 'preowned' ? 'Pre-Owned' : 'All',
+    locationArea: 'All',
+    minPrice: null,
+    maxPrice: null,
+    minRating: 0,
+    sellerQuery: '',
+    ribbonMode: 'all',
     sortBy: 'newest',
     showWishlistOnly: false,
     sellerId: null,
-    itemsPerPage: activeFilters.itemsPerPage || 12,
+    itemsPerPage: activeFilters.itemsPerPage || 15,
     currentPage: 1,
     viewMode: activeFilters.viewMode || 'grid'
   };
@@ -5938,9 +6140,6 @@ function resetFilters() {
   const mobileStickySearchInput = document.getElementById('mobileStickySearchInput');
   const headerClearSearchBtn = document.getElementById('headerClearSearchBtn');
   const mobileClearSearchBtn = document.getElementById('mobileClearSearchBtn');
-  const filterCourse = document.getElementById('filterCourse');
-  const filterCategory = document.getElementById('filterCategory');
-  const filterCondition = document.getElementById('filterCondition');
   const sortBy = document.getElementById('sortBy');
 
   if (searchInput) searchInput.value = '';
@@ -5948,18 +6147,17 @@ function resetFilters() {
   if (mobileStickySearchInput) mobileStickySearchInput.value = '';
   if (headerClearSearchBtn) headerClearSearchBtn.classList.add('hidden');
   if (mobileClearSearchBtn) mobileClearSearchBtn.classList.add('hidden');
-  if (filterCourse) filterCourse.value = 'All Courses';
-  if (filterCategory) filterCategory.value = 'All Categories';
-  if (filterCondition) filterCondition.value = 'All';
   if (sortBy) sortBy.value = 'newest';
+
+  syncSidebarInputsFromFilters();
 
   const transactionTabs = document.querySelectorAll('.transaction-tab');
   transactionTabs.forEach(tab => {
     if (tab.getAttribute('data-transaction') === 'All') {
-      tab.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+      tab.classList.add('bg-orange-500', 'text-white', 'shadow-sm');
       tab.classList.remove('bg-slate-100', 'text-slate-700');
     } else {
-      tab.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+      tab.classList.remove('bg-orange-500', 'bg-indigo-600', 'text-white', 'shadow-sm');
       tab.classList.add('bg-slate-100', 'text-slate-700');
     }
   });
@@ -5983,6 +6181,43 @@ function getFilteredItems() {
 
     if (activeFilters.sellerId && item.seller?.studentId !== activeFilters.sellerId) {
       return false;
+    }
+
+    if (activeFilters.ribbonMode === 'featured' && !(item.isFeatured || item.featured)) {
+      return false;
+    }
+    if (activeFilters.ribbonMode === 'new' && !(item.isNew || item.condition === 'Brand New' || item.condition === 'Like New')) {
+      return false;
+    }
+    if (activeFilters.ribbonMode === 'saver') {
+      const hasDiscount = item.originalPrice && Number(item.originalPrice) > Number(item.price);
+      if (!hasDiscount && Number(item.price || 0) > 500) return false;
+    }
+
+    if (activeFilters.locationArea && activeFilters.locationArea !== 'All') {
+      const loc = (item.location || '').toLowerCase();
+      if (!loc.includes(activeFilters.locationArea.toLowerCase())) {
+        return false;
+      }
+    }
+
+    if (activeFilters.minPrice !== null && !Number.isNaN(activeFilters.minPrice)) {
+      if (Number(item.price || 0) < activeFilters.minPrice) return false;
+    }
+    if (activeFilters.maxPrice !== null && !Number.isNaN(activeFilters.maxPrice)) {
+      if (Number(item.price || 0) > activeFilters.maxPrice) return false;
+    }
+
+    if (activeFilters.minRating && Number(activeFilters.minRating) > 0) {
+      const rating = Number(item.seller?.rating || 5.0);
+      if (rating < Number(activeFilters.minRating)) return false;
+    }
+
+    if (activeFilters.sellerQuery) {
+      const sq = activeFilters.sellerQuery.toLowerCase();
+      const sName = (item.seller?.name || '').toLowerCase();
+      const tTitle = (item.title || '').toLowerCase();
+      if (!sName.includes(sq) && !tTitle.includes(sq)) return false;
     }
 
     if (activeFilters.searchQuery) {
@@ -6020,7 +6255,9 @@ function getFilteredItems() {
     }
 
     if (activeFilters.condition !== 'All') {
-      if ((item.condition || '').toLowerCase() !== activeFilters.condition.toLowerCase()) {
+      if (activeFilters.condition === 'Pre-Owned') {
+        if ((item.condition || '').toLowerCase() === 'brand new') return false;
+      } else if ((item.condition || '').toLowerCase() !== activeFilters.condition.toLowerCase()) {
         return false;
       }
     }
@@ -6046,10 +6283,115 @@ function goToPage(page) {
   document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function attachCardInteractiveListeners(container) {
+  if (!container) return;
+
+  container.querySelectorAll('.wishlist-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const itemId = btn.getAttribute('data-id');
+      toggleWishlist(itemId, btn);
+    });
+  });
+
+  container.querySelectorAll('.card-menu-toggle').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetId = btn.getAttribute('data-menu-id');
+      document.querySelectorAll('.card-quick-menu').forEach(m => {
+        if (m.id !== targetId) m.classList.add('hidden');
+      });
+      document.getElementById(targetId)?.classList.toggle('hidden');
+    });
+  });
+}
+
+function renderHomeSections() {
+  const featuredGrid = document.getElementById('homeFeaturedGrid');
+  const newGrid = document.getElementById('homeNewGrid');
+
+  if (featuredGrid) {
+    const available = items.filter(it => !isItemCompletedStatus(it.status));
+    const pool = available.length >= 5 ? available : items;
+    const featuredItems = [
+      ...pool.filter(it => it.isFeatured || it.featured),
+      ...pool.filter(it => !(it.isFeatured || it.featured))
+    ].slice(0, 5);
+
+    const viewAllCard = `
+      <div onclick="applyQuickRibbonFilter('featured')"
+           class="rounded-2xl border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/40 hover:bg-orange-50 p-4 flex flex-col items-center justify-center text-center gap-2.5 cursor-pointer transition group min-h-[210px]">
+        <div class="w-11 h-11 rounded-full bg-orange-100 text-orange-600 group-hover:bg-orange-500 group-hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-arrow-right text-sm"></i>
+        </div>
+        <div>
+          <p class="text-xs font-extrabold text-slate-900">View All</p>
+          <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">Browse all featured products</p>
+        </div>
+      </div>
+    `;
+
+    featuredGrid.innerHTML = featuredItems.map(item => generateCardHtml(item, 'feat')).join('') + viewAllCard;
+    attachCardInteractiveListeners(featuredGrid);
+  }
+
+  if (newGrid) {
+    const newPool = [
+      ...items.filter(it => it.isNew || it.condition === 'Brand New' || it.condition === 'Like New'),
+      ...items.filter(it => !(it.isNew || it.condition === 'Brand New' || it.condition === 'Like New'))
+    ];
+    const seen = new Set();
+    const newItems = [];
+    for (const it of newPool) {
+      if (!seen.has(it.id)) {
+        seen.add(it.id);
+        newItems.push(it);
+      }
+      if (newItems.length >= 6) break;
+    }
+
+    newGrid.innerHTML = newItems.map(item => generateCardHtml(item, 'new')).join('');
+    attachCardInteractiveListeners(newGrid);
+  }
+}
+
+function renderVirtualProducts() {
+  const virtualGrid = document.getElementById('virtualItemsGrid');
+  if (!virtualGrid) return;
+
+  const virtualItems = items.filter(it =>
+    it.category === 'Virtual Product' ||
+    it.isVirtual === true ||
+    /notes|exam bank|manual|digital|software/i.test(`${it.title || ''} ${it.category || ''}`)
+  );
+
+  if (virtualItems.length === 0) {
+    virtualGrid.innerHTML = `
+      <div class="col-span-full py-14 px-6 text-center bg-white rounded-2xl border border-dashed border-slate-200">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-globe"></i>
+        </div>
+        <h3 class="text-sm font-bold text-slate-900 mb-1">No Virtual Products Yet</h3>
+        <p class="text-xs text-slate-500 mb-4">Share study notes, past exam banks, or software templates with NUB peers.</p>
+        <button type="button" onclick="openPostModal()" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer">
+          + Add Virtual Product
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  virtualGrid.innerHTML = virtualItems.map(item => generateCardHtml(item, 'virt')).join('');
+  attachCardInteractiveListeners(virtualGrid);
+}
+
 /**
- * Render items into the 4-col desktop / 2-col mobile grid (or List view) with pagination
+ * Render items into the 5-col desktop / 2-col mobile grid (or List view) with pagination
  */
 function renderItems() {
+  renderHomeSections();
+  renderVirtualProducts();
+
   const container = document.getElementById('itemsGrid');
   const countDisplay = document.getElementById('resultsCount');
   const activeFiltersContainer = document.getElementById('activeFilterPills');
@@ -6059,11 +6401,11 @@ function renderItems() {
 
   renderCategoryChips();
 
-  // Apply layout class (Grid: 2-col mobile, 4-col desktop | List: 1-col horizontal)
+  // Apply layout class (Grid: 2-col mobile, 5-col desktop | List: 1-col horizontal)
   if (activeFilters.viewMode === 'list') {
     container.className = 'list-view';
   } else {
-    container.className = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5';
+    container.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5';
   }
 
   const filtered = getFilteredItems();
@@ -6078,15 +6420,16 @@ function renderItems() {
   if (activeFilters.category !== 'All Categories') badges.push(activeFilters.category);
   if (activeFilters.transaction !== 'All') badges.push(activeFilters.transaction);
   if (activeFilters.condition !== 'All') badges.push(activeFilters.condition);
+  if (activeFilters.locationArea !== 'All') badges.push(activeFilters.locationArea);
+  if (activeFilters.minPrice !== null || activeFilters.maxPrice !== null) badges.push('Price range');
+  if (activeFilters.minRating > 0) badges.push(`${activeFilters.minRating}★+`);
+  if (activeFilters.sellerQuery) badges.push(`"${activeFilters.sellerQuery}"`);
+  if (activeFilters.ribbonMode !== 'all') badges.push(activeFilters.ribbonMode);
   if (activeFilters.sellerId) badges.push('Seller filter');
   if (activeFilters.showWishlistOnly) badges.push('Wishlist');
 
   if (filterCountBadge) {
-    const advancedCount = [
-      activeFilters.courseCode !== 'All Courses',
-      activeFilters.transaction !== 'All',
-      activeFilters.condition !== 'All'
-    ].filter(Boolean).length;
+    const advancedCount = badges.length;
     if (advancedCount > 0) {
       filterCountBadge.textContent = advancedCount;
       filterCountBadge.classList.remove('hidden');
@@ -6099,13 +6442,13 @@ function renderItems() {
     if (badges.length > 0) {
       activeFiltersContainer.innerHTML = `
         <div class="flex items-center flex-wrap gap-1.5 py-1">
-          <span class="text-xs text-gray-500 font-medium mr-1">Active:</span>
+          <span class="text-xs text-slate-500 font-medium mr-1">Active:</span>
           ${badges.map(b => `
-            <span class="inline-flex items-center text-xs bg-indigo-50 text-indigo-700 px-3 py-0.5 rounded-full border border-indigo-100 font-medium">
-              ${b}
+            <span class="inline-flex items-center text-xs bg-orange-50 text-orange-700 px-3 py-0.5 rounded-full border border-orange-100 font-medium">
+              ${escapeHtml(b)}
             </span>
           `).join('')}
-          <button type="button" onclick="resetFilters()" class="text-xs text-indigo-600 hover:underline font-semibold ml-1 cursor-pointer">
+          <button type="button" onclick="resetFilters()" class="text-xs text-orange-600 hover:underline font-semibold ml-1 cursor-pointer">
             Clear all
           </button>
         </div>
@@ -6119,21 +6462,21 @@ function renderItems() {
     if (paginationContainer) paginationContainer.classList.add('hidden');
     const isSearchQuery = Boolean(activeFilters.searchQuery && activeFilters.searchQuery.trim().length > 0);
     container.innerHTML = `
-      <div class="col-span-full py-16 px-6 text-center bg-white rounded-3xl border border-gray-100 shadow-sm max-w-lg mx-auto my-6 animate-pop">
-        <div class="w-14 h-14 mx-auto mb-4 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-xl">
+      <div class="col-span-full py-16 px-6 text-center bg-white rounded-3xl border border-slate-100 shadow-xs max-w-lg mx-auto my-6 animate-pop">
+        <div class="w-14 h-14 mx-auto mb-4 bg-orange-50 text-orange-500 rounded-2xl flex items-center justify-center text-xl">
           <i class="fa-solid fa-magnifying-glass"></i>
         </div>
         <h3 class="text-base font-bold text-slate-900 mb-1.5">
           ${isSearchQuery ? 'No items found for this search' : 'No matching items'}
         </h3>
-        <p class="text-xs text-gray-500 mb-5">
+        <p class="text-xs text-slate-500 mb-5">
           Try clearing your active filters or search with another keyword or course code.
         </p>
         <div class="flex flex-wrap items-center justify-center gap-2.5">
-          <button type="button" onclick="resetFilters()" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+          <button type="button" onclick="resetFilters()" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer">
             Reset Filters
           </button>
-          <button type="button" onclick="openPostModal()" class="px-4 py-2 rounded-full bg-white border border-gray-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold cursor-pointer">
+          <button type="button" onclick="openPostModal()" class="px-4 py-2 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 text-xs font-semibold cursor-pointer">
             + Add Item
           </button>
         </div>
@@ -6159,8 +6502,8 @@ function renderItems() {
           pageHtml += `
             <button type="button" onclick="goToPage(${p})" class="w-8 h-8 rounded-full text-xs font-semibold transition cursor-pointer ${
               p === activeFilters.currentPage
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-white border border-gray-200 text-slate-600 hover:border-indigo-300'
+                ? 'bg-orange-500 text-white shadow-xs'
+                : 'bg-white border border-slate-200 text-slate-600 hover:border-orange-300'
             }">${p}</button>
           `;
         }
@@ -6173,129 +6516,118 @@ function renderItems() {
     paginationContainer.classList.add('hidden');
   }
 
-  container.innerHTML = pageItems.map(item => generateCardHtml(item)).join('');
-
-  container.querySelectorAll('.wishlist-toggle-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const itemId = btn.getAttribute('data-id');
-      toggleWishlist(itemId, btn);
-    });
-  });
-
-  container.querySelectorAll('.card-menu-toggle').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const targetId = btn.getAttribute('data-menu-id');
-      document.querySelectorAll('.card-quick-menu').forEach(m => {
-        if (m.id !== targetId) m.classList.add('hidden');
-      });
-      document.getElementById(targetId)?.classList.toggle('hidden');
-    });
-  });
+  container.innerHTML = pageItems.map(item => generateCardHtml(item, 'main')).join('');
+  attachCardInteractiveListeners(container);
 }
 
 /**
- * Minimalist Marketplace Product Card (Grid & List compatible)
+ * Compact UniGo-Inspired Marketplace Product Card (Grid & List compatible)
  */
-function generateCardHtml(item) {
+function generateCardHtml(item, scopePrefix = 'main') {
   const isWishlisted = wishlist.has(item.id);
   const shortLocation = (item.location || 'NUB Ashkona').split(',')[0];
+  const menuDomId = `cardMenu-${scopePrefix}-${item.id}`;
 
   // Bold Price / Free Display
   let displayPrice = item.priceLabel || '৳0';
   if (item.transaction === 'Sell' && (Number(item.price) === 0 || String(item.priceLabel).toUpperCase() === 'FREE')) {
     displayPrice = 'FREE';
   } else if (item.transaction === 'Exchange') {
-    displayPrice = 'EXCHANGE';
+    displayPrice = 'SWAP';
   }
 
-  // Clean Status Badge
   const isCompleted = isItemCompletedStatus(item.status);
-  let statusBadgeText = 'Cash accepted';
-  let statusBadgeStyle = 'bg-emerald-50 text-emerald-700 border-emerald-100';
+  const showNewBadge = !isCompleted && (item.isNew || item.condition === 'Brand New' || item.condition === 'Like New');
+  const hasOriginalPrice = item.originalPrice && Number(item.originalPrice) > Number(item.price || 0);
+
+  // Micro Status Tag
+  let tagText = 'Free Meetup';
+  let tagStyle = 'bg-emerald-50 text-emerald-700';
   if (isCompleted) {
-    statusBadgeText = item.status === 'Completed' ? 'Completed' : 'Sold';
-    statusBadgeStyle = 'bg-slate-100 text-slate-600 border-slate-200';
-  } else if (item.status === 'Requested') {
-    statusBadgeText = 'Requested';
-    statusBadgeStyle = 'bg-amber-50 text-amber-700 border-amber-200';
-  } else if (item.status === 'Borrowed' || item.status === 'In Exchange') {
-    statusBadgeText = item.status;
-    statusBadgeStyle = 'bg-violet-50 text-violet-700 border-violet-200';
-  } else if (displayPrice === 'FREE') {
-    statusBadgeText = 'Free / Donate';
-    statusBadgeStyle = 'bg-indigo-50 text-indigo-700 border-indigo-100';
+    tagText = item.status === 'Completed' ? 'Completed' : 'Sold';
+    tagStyle = 'bg-slate-100 text-slate-600';
+  } else if (item.category === 'Virtual Product' || item.isVirtual) {
+    tagText = 'Digital';
+    tagStyle = 'bg-teal-50 text-teal-700';
   } else if (item.transaction === 'Borrow') {
-    statusBadgeText = 'Borrow';
-    statusBadgeStyle = 'bg-violet-50 text-violet-700 border-violet-100';
+    tagText = 'Borrow';
+    tagStyle = 'bg-purple-50 text-purple-700';
   } else if (item.transaction === 'Exchange') {
-    statusBadgeText = 'Swap';
-    statusBadgeStyle = 'bg-sky-50 text-sky-700 border-sky-100';
+    tagText = 'Swap';
+    tagStyle = 'bg-sky-50 text-sky-700';
+  } else if (displayPrice === 'FREE') {
+    tagText = 'Donate';
+    tagStyle = 'bg-orange-50 text-orange-700';
   }
 
   const quickActionLabel = item.transaction === 'Sell' ? 'Make Offer' : (item.transaction === 'Borrow' ? 'Request Borrow' : 'Propose Swap');
   const quickActionFn = item.transaction === 'Sell' ? `openMakeOfferModal('${item.id}')` : `openRequestModal('${item.id}')`;
 
   return `
-    <article class="item-card ${isCompleted ? 'item-card-sold opacity-80' : ''} rounded-2xl overflow-hidden flex flex-col justify-between group cursor-pointer relative" onclick="openDetailsModal('${item.id}')">
+    <article class="item-card ${isCompleted ? 'item-card-sold opacity-80' : ''} bg-white rounded-2xl border border-slate-100 overflow-hidden flex flex-col justify-between group cursor-pointer relative shadow-xs hover:shadow-md transition" onclick="openDetailsModal('${item.id}')">
       <!-- Aspect-Ratio Locked Image Preview -->
-      <div class="item-card-media relative w-full aspect-[4/3] bg-slate-100 overflow-hidden shrink-0">
+      <div class="item-card-media relative w-full aspect-[4/3] bg-slate-100 overflow-hidden shrink-0 rounded-t-2xl">
         <img src="${item.image}"
-             alt="${item.title}"
+             alt="${escapeHtml(item.title)}"
              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
              loading="lazy"
              onerror="handleItemImageError(this, '${item.category || ''}')" />
-        ${isCompleted ? `<div class="pointer-events-none absolute inset-0 bg-slate-900/35 flex items-center justify-center"><span class="px-3.5 py-1 rounded-full bg-slate-900/90 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-md border border-white/20">${item.status === 'Completed' ? 'Completed' : 'Sold'}</span></div>` : ''}
+        ${isCompleted ? `<div class="pointer-events-none absolute inset-0 bg-slate-900/40 flex items-center justify-center"><span class="px-3 py-1 rounded-full bg-slate-900/90 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-md border border-white/20">${item.status === 'Completed' ? 'Completed' : 'Sold'}</span></div>` : ''}
 
-        <!-- Top Controls: 3-Dot Quick Menu + Outlined Heart Toggle -->
-        <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
-          <div class="relative card-menu-wrapper pointer-events-auto">
-            <button type="button"
-                    data-menu-id="cardMenu-${item.id}"
-                    aria-label="Quick actions"
-                    class="card-menu-toggle w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 shadow-sm flex items-center justify-center transition cursor-pointer">
-              <i class="fa-solid fa-ellipsis text-xs"></i>
-            </button>
-            <div id="cardMenu-${item.id}"
-                 onclick="event.stopPropagation();"
-                 class="card-quick-menu hidden absolute left-0 mt-1.5 w-40 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-30 text-xs">
-              <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); openDetailsModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">View Details</button>
-              <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); ${quickActionFn};" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">${quickActionLabel}</button>
-              <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); filterByCourseTag('${item.courseCode}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-medium cursor-pointer">Course: ${item.courseCode || 'General'}</button>
-              <button type="button" onclick="document.getElementById('cardMenu-${item.id}').classList.add('hidden'); openReportModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer flex items-center gap-1.5 border-t border-gray-100 mt-1 pt-2"><i class="fa-regular fa-flag text-[10px]"></i><span>Report Item</span></button>
-            </div>
+        <!-- Top Controls: Emerald NEW Pill + Wishlist Heart + 3-Dot Quick Menu -->
+        <div class="absolute top-2 left-2 right-2 flex items-start justify-between pointer-events-none">
+          <div>
+            ${showNewBadge ? `<span class="inline-block px-2 py-0.5 rounded-md bg-emerald-500 text-white text-[9px] font-extrabold uppercase tracking-wide shadow-xs">NEW</span>` : ''}
           </div>
 
-          <button type="button"
-                  data-id="${item.id}"
-                  aria-label="Save to wishlist"
-                  class="wishlist-toggle-btn pointer-events-auto w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-600 shadow-sm flex items-center justify-center transition cursor-pointer ${isWishlisted ? 'text-rose-500' : 'text-slate-600'}"
-                  title="${isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}">
-            <i class="${isWishlisted ? 'fa-solid fa-heart text-rose-500' : 'fa-regular fa-heart'} text-xs"></i>
-          </button>
+          <div class="flex items-center gap-1 pointer-events-auto">
+            <button type="button"
+                    data-id="${item.id}"
+                    aria-label="Save to wishlist"
+                    class="wishlist-toggle-btn w-7 h-7 rounded-full bg-white/90 hover:bg-white shadow-xs flex items-center justify-center transition cursor-pointer ${isWishlisted ? 'text-rose-500' : 'text-slate-500'}"
+                    title="${isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}">
+              <i class="${isWishlisted ? 'fa-solid fa-heart text-rose-500' : 'fa-regular fa-heart'} text-[11px]"></i>
+            </button>
+
+            <div class="relative card-menu-wrapper">
+              <button type="button"
+                      data-menu-id="${menuDomId}"
+                      aria-label="Quick actions"
+                      class="card-menu-toggle w-7 h-7 rounded-full bg-white/90 hover:bg-white text-slate-600 shadow-xs flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-ellipsis text-[11px]"></i>
+              </button>
+              <div id="${menuDomId}"
+                   onclick="event.stopPropagation();"
+                   class="card-quick-menu hidden absolute right-0 mt-1.5 w-40 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-30 text-xs">
+                <button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); openDetailsModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-orange-50 hover:text-orange-600 font-medium cursor-pointer">View Details</button>
+                <button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); ${quickActionFn};" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-orange-50 hover:text-orange-600 font-medium cursor-pointer">${quickActionLabel}</button>
+                <button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); filterByCourseTag('${item.courseCode}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-orange-50 hover:text-orange-600 font-medium cursor-pointer">Course: ${item.courseCode || 'General'}</button>
+                <button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); openReportModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer flex items-center gap-1.5 border-t border-slate-100 mt-1 pt-2"><i class="fa-regular fa-flag text-[10px]"></i><span>Report Item</span></button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Clean Minimalist Bottom Panel -->
-      <div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2">
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-base sm:text-lg font-extrabold tracking-tight ${displayPrice === 'FREE' ? 'text-indigo-600' : 'text-slate-900'}">${displayPrice}</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusBadgeStyle}">${statusBadgeText}</span>
-          </div>
-
-          <h3 class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors" title="${item.title}">
-            ${item.title}
+      <!-- Compact Clean Bottom Panel -->
+      <div class="p-2.5 flex-1 flex flex-col justify-between gap-1.5">
+        <div class="space-y-1">
+          <h3 class="text-xs font-semibold text-slate-800 leading-snug line-clamp-2 group-hover:text-orange-600 transition-colors" title="${escapeHtml(item.title)}">
+            ${escapeHtml(item.title)}
           </h3>
+          <div class="flex items-baseline gap-1.5 flex-wrap">
+            <span class="text-sm font-extrabold tracking-tight ${displayPrice === 'FREE' ? 'text-emerald-600' : 'text-orange-500'}">${displayPrice}</span>
+            ${hasOriginalPrice ? `<span class="text-[11px] text-slate-400 line-through">৳${item.originalPrice}</span>` : ''}
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">${escapeHtml(item.seller?.name || 'Verified NUB Student')}</p>
         </div>
 
-        <div class="pt-1.5 flex items-center justify-between text-[11px] text-gray-500 border-t border-gray-100/80">
-          <span class="truncate flex items-center gap-1">
-            <i class="fa-solid fa-location-dot text-indigo-400 text-[10px] shrink-0"></i>
-            <span class="truncate">${shortLocation}</span>
+        <div class="pt-1 flex items-center justify-between gap-1.5 text-[10px] text-slate-400 border-t border-slate-50">
+          <span class="truncate flex items-center gap-1 min-w-0">
+            <i class="fa-solid fa-location-dot text-orange-400 text-[9px] shrink-0"></i>
+            <span class="truncate">${escapeHtml(shortLocation)}</span>
           </span>
-          <span class="font-mono text-[10px] text-gray-400 shrink-0 ml-2">${item.courseCode || ''}</span>
+          <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold shrink-0 ${tagStyle}">${tagText}</span>
         </div>
       </div>
     </article>
@@ -6365,9 +6697,9 @@ function renderSellersSection() {
     const avatarSrc = seller.avatar ? safeAvatarUrl(seller.avatar, seller.name) : '';
 
     return `
-      <div class="seller-card surface-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-indigo-200 transition">
+      <div class="seller-card surface-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-orange-200 transition">
         <div class="flex items-start gap-3.5">
-          <div class="relative w-12 h-12 rounded-full shrink-0 bg-indigo-50 text-indigo-700 font-bold text-sm flex items-center justify-center overflow-hidden ring-2 ring-indigo-100">
+          <div class="relative w-12 h-12 rounded-full shrink-0 bg-orange-50 text-orange-700 font-bold text-sm flex items-center justify-center overflow-hidden ring-2 ring-orange-100">
             ${avatarSrc
               ? `<img src="${avatarSrc}" alt="${seller.name}" class="w-full h-full object-cover" onerror="this.remove();" />`
               : `<span>${initials}</span>`
@@ -6380,22 +6712,22 @@ function renderSellersSection() {
                 <i class="fa-solid fa-circle-check text-[11px]"></i>
               </span>
             </div>
-            <p class="seller-meta text-xs text-gray-500 truncate mt-0.5">${shortDept}</p>
-            <div class="badge mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+            <p class="seller-meta text-xs text-slate-500 truncate mt-0.5">${shortDept}</p>
+            <div class="badge mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[11px] font-semibold">
               <span>${seller.activeListings} Active Listing${seller.activeListings === 1 ? '' : 's'}</span>
             </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 pt-3 border-t border-gray-100">
+        <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
           <button type="button"
                   onclick="filterBySeller('${seller.studentId}', '${seller.name.replace(/'/g, "\\'")}')"
-                  class="flex-1 py-2 px-3 rounded-full bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-semibold transition cursor-pointer">
+                  class="flex-1 py-2 px-3 rounded-full bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-orange-600 text-xs font-semibold transition cursor-pointer">
             View Items
           </button>
           <button type="button"
                   onclick="contactSellerFromDirectory('${seller.studentId}', '${seller.firstItemId || ''}')"
-                  class="py-2 px-3.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                  class="py-2 px-3.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
             <i class="fa-regular fa-comment-dots text-[11px]"></i>
             <span>Chat</span>
           </button>
@@ -6408,9 +6740,8 @@ function renderSellersSection() {
 function filterBySeller(studentId, sellerName) {
   activeFilters.sellerId = studentId;
   activeFilters.currentPage = 1;
-  renderItems();
+  navigateToView('products');
   showToast(`Showing listings from ${sellerName}`, 'info');
-  document.getElementById('marketplace')?.scrollIntoView({ behavior: 'smooth' });
 }
 
 function contactSellerFromDirectory(studentId, firstItemId) {
@@ -7381,7 +7712,138 @@ async function handleWantedRequestSubmit(e) {
     icon: 'fa-solid fa-bullhorn'
   });
 
-  document.getElementById('wantedBoardSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  navigateToView('community');
+}
+
+async function handleCommunityComposerSubmit(e) {
+  e.preventDefault();
+  if (!currentUser) {
+    pendingAuthAction = () => navigateToView('community');
+    openAuthModal('login', 'Please log in with your @nub.ac.bd account to create a Community post.');
+    return;
+  }
+
+  const titleEl = document.getElementById('communityTitleInput');
+  const noteEl = document.getElementById('communityNoteInput');
+  const catEl = document.getElementById('communityCategorySelect');
+  const courseEl = document.getElementById('communityCourseInput');
+  const budgetEl = document.getElementById('communityBudgetInput');
+  const btn = document.getElementById('communityPostBtn');
+  const spinner = document.getElementById('communityPostSpinner');
+  const label = document.getElementById('communityPostLabel');
+
+  const title = (titleEl?.value || '').trim();
+  if (!title) {
+    showToast('Please write a title or question for your community post.', 'warning');
+    titleEl?.focus();
+    return;
+  }
+
+  const postCategory = catEl?.value || 'Wanted Item';
+  const courseCode = (courseEl?.value || '').trim().toUpperCase() || 'General';
+  const budgetRange = (budgetEl?.value || '').trim();
+  const contactNote = (noteEl?.value || '').trim();
+
+  if (btn) btn.disabled = true;
+  if (spinner) spinner.classList.remove('hidden');
+  if (label) label.textContent = 'Posting...';
+
+  const newRequest = {
+    id: `req-${Date.now()}`,
+    user_id: currentUser.id || null,
+    student_name: currentUser.name || 'Verified Student',
+    student_id: String(currentUser.studentId || '42240201669'),
+    department: currentUser.department || 'Computer Science & Engineering (CSE)',
+    title,
+    post_category: postCategory,
+    course_code: courseCode,
+    urgency: postCategory === 'Wanted Item' ? 'Urgent (24h)' : 'Standard',
+    budget_range: budgetRange || null,
+    contact_note: contactNote || null,
+    upvotes: 1,
+    upvoted_by_me: true,
+    status: 'Open',
+    created_at: new Date().toISOString()
+  };
+
+  wantedRequests.unshift(newRequest);
+  saveWantedRequestsToStorage();
+
+  try {
+    if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.createRequest === 'function') {
+      const res = await SupabaseService.createRequest(newRequest);
+      if (res && res.success && res.data && res.data.id) {
+        const idx = wantedRequests.findIndex(r => r.id === newRequest.id);
+        if (idx !== -1) {
+          wantedRequests[idx] = Object.assign({}, res.data, {
+            post_category: postCategory,
+            upvotes: 1,
+            upvoted_by_me: true
+          });
+          saveWantedRequestsToStorage();
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Community post cloud sync fallback:', err);
+  } finally {
+    if (btn) btn.disabled = false;
+    if (spinner) spinner.classList.add('hidden');
+    if (label) label.textContent = 'Create Post';
+  }
+
+  e.target.reset();
+  currentWantedFilter = 'all';
+  filterWantedBoard('all');
+  renderDashboard();
+
+  showToast({
+    title: 'Posted to Community!',
+    message: `"${title}" is now visible to NUB peers.`,
+    type: 'success',
+    actionType: 'item_posted',
+    icon: 'fa-solid fa-paper-plane'
+  });
+}
+
+function setCommunitySort(mode) {
+  communitySortMode = mode === 'trending' ? 'trending' : 'latest';
+  const latestBtn = document.getElementById('communitySortLatestBtn');
+  const trendingBtn = document.getElementById('communitySortTrendingBtn');
+  if (latestBtn && trendingBtn) {
+    if (communitySortMode === 'latest') {
+      latestBtn.className = 'px-3.5 py-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold transition cursor-pointer';
+      trendingBtn.className = 'px-3.5 py-1.5 rounded-full text-slate-600 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer';
+    } else {
+      trendingBtn.className = 'px-3.5 py-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold transition cursor-pointer';
+      latestBtn.className = 'px-3.5 py-1.5 rounded-full text-slate-600 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer';
+    }
+  }
+  renderWantedBoard();
+}
+
+function setCommunityDeptFilter(dept) {
+  communityDeptFilter = dept || 'All';
+  document.querySelectorAll('.community-dept-btn').forEach(btn => {
+    const val = btn.getAttribute('data-dept-filter');
+    if (val === communityDeptFilter) {
+      btn.className = 'community-dept-btn active px-3 py-1.5 rounded-xl bg-orange-50 text-orange-600 border border-orange-200 text-xs font-bold text-left cursor-pointer';
+    } else {
+      btn.className = 'community-dept-btn px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-50 border border-transparent text-xs font-semibold text-left cursor-pointer';
+    }
+  });
+  renderWantedBoard();
+}
+
+function handleUpvoteCommunityPost(reqId) {
+  const req = wantedRequests.find(r => String(r.id) === String(reqId));
+  if (!req) return;
+  const currentlyUpvoted = Boolean(req.upvoted_by_me);
+  const currentVotes = typeof req.upvotes === 'number' ? req.upvotes : 3;
+  req.upvoted_by_me = !currentlyUpvoted;
+  req.upvotes = currentlyUpvoted ? Math.max(0, currentVotes - 1) : currentVotes + 1;
+  saveWantedRequestsToStorage();
+  renderWantedBoard();
 }
 
 function filterWantedBoard(filterKey) {
@@ -7390,12 +7852,22 @@ function filterWantedBoard(filterKey) {
   chips.forEach(chip => {
     const val = chip.getAttribute('data-wanted-filter');
     if (val === currentWantedFilter) {
-      chip.className = 'wanted-filter-chip active px-3.5 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold transition cursor-pointer';
+      chip.className = 'wanted-filter-chip active flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold bg-orange-50 text-orange-600 border border-orange-200 shrink-0 cursor-pointer text-left';
     } else {
-      chip.className = 'wanted-filter-chip px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-slate-700 hover:border-indigo-300 text-xs font-semibold transition cursor-pointer';
+      chip.className = 'wanted-filter-chip flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 border border-transparent shrink-0 cursor-pointer text-left';
     }
   });
   renderWantedBoard();
+}
+
+function getCommunityPostCategory(req) {
+  if (req.post_category) return req.post_category;
+  const txt = `${req.title || ''} ${req.contact_note || ''}`.toLowerCase();
+  if (/notes|slide|manual|exam|pdf/.test(txt)) return 'Study Notes';
+  if (/lost|found|missing|id card|wallet|keys/.test(txt)) return 'Lost & Found';
+  if (/cafeteria|club|event|hostel|bus|semester/.test(txt)) return 'Campus Life';
+  if (/question|how|anyone know|\?/.test(txt)) return 'Question';
+  return 'Wanted Item';
 }
 
 function renderWantedBoard() {
@@ -7404,11 +7876,12 @@ function renderWantedBoard() {
   const summaryEl = document.getElementById('wantedBoardSummaryText');
   const navBadge = document.getElementById('navWantedCount');
   const drawerBadge = document.getElementById('drawerWantedBadge');
+  const searchTerm = (document.getElementById('communitySearchInput')?.value || '').trim().toLowerCase();
 
   const openCount = wantedRequests.filter(r => (r.status || 'Open') === 'Open').length;
 
   if (openBadge) {
-    openBadge.textContent = `${openCount} Open Request${openCount === 1 ? '' : 's'}`;
+    openBadge.textContent = `${openCount} Open Post${openCount === 1 ? '' : 's'}`;
   }
   [navBadge, drawerBadge].forEach(el => {
     if (!el) return;
@@ -7420,47 +7893,67 @@ function renderWantedBoard() {
   if (!grid) return;
 
   let filtered = [...wantedRequests];
+
   if (currentWantedFilter === 'Open') {
     filtered = filtered.filter(r => (r.status || 'Open') === 'Open');
-  } else if (currentWantedFilter === 'Urgent (24h)') {
-    filtered = filtered.filter(r => r.urgency === 'Urgent (24h)');
-  } else if (currentWantedFilter === 'Exam Prep') {
-    filtered = filtered.filter(r => r.urgency === 'Exam Prep');
   } else if (currentWantedFilter === 'mine') {
     if (currentUser) {
       filtered = filtered.filter(r => String(r.student_id || '') === String(currentUser.studentId || ''));
     } else {
       filtered = [];
     }
+  } else if (currentWantedFilter && currentWantedFilter !== 'all') {
+    filtered = filtered.filter(r =>
+      getCommunityPostCategory(r) === currentWantedFilter ||
+      r.urgency === currentWantedFilter
+    );
   }
 
-  // Sort Open requests first, then newest
+  if (communityDeptFilter && communityDeptFilter !== 'All') {
+    filtered = filtered.filter(r =>
+      (r.department || '').toLowerCase().includes(communityDeptFilter.toLowerCase()) ||
+      (r.course_code || '').toLowerCase().includes(communityDeptFilter.toLowerCase())
+    );
+  }
+
+  if (searchTerm) {
+    filtered = filtered.filter(r =>
+      `${r.title || ''} ${r.course_code || ''} ${r.contact_note || ''} ${r.student_name || ''}`.toLowerCase().includes(searchTerm)
+    );
+  }
+
+  // Sort Open posts first, then Trending (upvotes) or Latest
   filtered.sort((a, b) => {
     const aOpen = (a.status || 'Open') === 'Open' ? 0 : 1;
     const bOpen = (b.status || 'Open') === 'Open' ? 0 : 1;
     if (aOpen !== bOpen) return aOpen - bOpen;
+    if (communitySortMode === 'trending') {
+      const aVotes = typeof a.upvotes === 'number' ? a.upvotes : 3;
+      const bVotes = typeof b.upvotes === 'number' ? b.upvotes : 3;
+      if (bVotes !== aVotes) return bVotes - aVotes;
+    }
     return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
   });
 
   if (summaryEl) {
-    summaryEl.textContent = `Showing ${filtered.length} of ${wantedRequests.length} request${wantedRequests.length === 1 ? '' : 's'}`;
+    summaryEl.textContent = `Showing ${filtered.length} of ${wantedRequests.length} post${wantedRequests.length === 1 ? '' : 's'}`;
   }
 
   if (filtered.length === 0) {
     const isMine = currentWantedFilter === 'mine';
     grid.innerHTML = `
-      <div class="col-span-full py-12 px-6 text-center bg-white rounded-3xl border border-dashed border-gray-200">
-        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center text-lg">
-          <i class="fa-solid fa-bullhorn"></i>
+      <div class="py-12 px-6 text-center bg-white rounded-2xl border border-dashed border-slate-200">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-comments"></i>
         </div>
         <h3 class="text-sm font-bold text-slate-900 mb-1">
-          ${isMine && !currentUser ? 'Sign in to see your Wanted requests' : 'No Wanted Requests Match'}
+          ${isMine && !currentUser ? 'Log in to view your Community posts' : 'No Community Posts Match'}
         </h3>
-        <p class="text-xs text-gray-500 mb-4 max-w-md mx-auto">
-          ${isMine ? 'Post what textbooks, calculators, or lab kits you need and verified NUB peers will respond.' : 'Be the first to post a Wanted request for books or lab gear you need.'}
+        <p class="text-xs text-slate-500 mb-4 max-w-md mx-auto">
+          ${isMine ? 'Ask a question, share study notes, or post what textbooks and lab kits you need.' : 'Start a discussion or post a wanted request above for NUB peers to answer.'}
         </p>
-        <button type="button" onclick="openWantedRequestModal()" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer">
-          + Post Wanted Request
+        <button type="button" onclick="openWantedRequestModal()" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition cursor-pointer">
+          + Detailed Wanted Request
         </button>
       </div>
     `;
@@ -7470,84 +7963,72 @@ function renderWantedBoard() {
   grid.innerHTML = filtered.map(req => {
     const isFulfilled = (req.status || 'Open') === 'Fulfilled';
     const isOwner = currentUser && String(req.student_id || '') === String(currentUser.studentId || '');
-    const urgencyMeta = getWantedUrgencyMeta(req.urgency);
+    const postCat = getCommunityPostCategory(req);
     const shortDept = (req.department || 'NUB').replace(/Computer Science & Engineering \(CSE\)/i, 'CSE');
+    const votes = typeof req.upvotes === 'number' ? req.upvotes : 3;
 
     const actionHtml = isOwner
       ? `<div class="flex items-center gap-1.5">
            <button type="button"
                    onclick="handleToggleWantedStatus('${req.id}')"
-                   class="flex-1 py-2 px-3 rounded-full text-xs font-semibold transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer ${isFulfilled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'}">
+                   class="py-1.5 px-3 rounded-full text-[11px] font-semibold transition flex items-center gap-1.5 active:scale-95 cursor-pointer ${isFulfilled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'}">
              <i class="fa-solid ${isFulfilled ? 'fa-arrow-rotate-left' : 'fa-circle-check'} text-[10px]"></i>
-             <span>${isFulfilled ? 'Reopen Request' : 'Mark as Fulfilled'}</span>
+             <span>${isFulfilled ? 'Reopen' : 'Mark Fulfilled'}</span>
            </button>
            <button type="button"
                    onclick="handleDeleteWantedRequest('${req.id}')"
-                   aria-label="Delete wanted request"
-                   title="Delete request"
-                   class="w-9 h-9 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-gray-200 flex items-center justify-center transition cursor-pointer shrink-0">
-             <i class="fa-solid fa-trash-can text-[11px]"></i>
+                   aria-label="Delete post"
+                   class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition cursor-pointer">
+             <i class="fa-solid fa-trash-can text-[10px]"></i>
            </button>
          </div>`
       : (isFulfilled
-          ? `<button type="button" disabled class="w-full py-2 px-4 rounded-full bg-slate-100 border border-gray-200 text-slate-400 text-xs font-semibold cursor-not-allowed flex items-center justify-center gap-1.5">
-               <i class="fa-solid fa-circle-check text-[10px]"></i>
-               <span>Request Fulfilled</span>
-             </button>`
+          ? `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">✓ Fulfilled</span>`
           : `<button type="button"
                      onclick="respondToWantedRequest('${req.id}')"
-                     class="w-full py-2 px-4 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+                     class="py-1.5 px-3.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-semibold shadow-xs transition flex items-center gap-1.5 active:scale-95 cursor-pointer">
                <i class="fa-regular fa-comment-dots text-[11px]"></i>
-               <span>I Have This / Respond</span>
+               <span>Responses / Chat</span>
              </button>`);
 
     return `
-      <article class="wanted-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 ${isFulfilled ? 'opacity-75' : ''}">
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="${urgencyMeta.badgeClass} inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold">
-              <i class="${urgencyMeta.icon} text-[9px]"></i>
-              <span>${urgencyMeta.label}</span>
-            </span>
-            <span class="status-pill ${isFulfilled ? 'status-completed' : 'status-available'}">
-              <i class="fa-solid ${isFulfilled ? 'fa-check' : 'fa-circle-dot'} text-[9px]"></i>
-              <span>${isFulfilled ? 'Fulfilled' : 'Open'}</span>
-            </span>
+      <article class="wanted-card bg-white rounded-2xl border border-slate-100 p-4 sm:p-5 space-y-3 ${isFulfilled ? 'opacity-75' : ''}">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${getStudentAvatarFallback(req.student_name || 'Student')}" alt="${escapeHtml(req.student_name)}" class="w-9 h-9 rounded-full object-cover ring-1 ring-orange-100 shrink-0" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <p class="font-bold text-slate-900 truncate text-xs">${escapeHtml(req.student_name)}</p>
+                <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-bold">${escapeHtml(postCat)}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 truncate">${escapeHtml(shortDept)} &bull; ${formatRelativeTimestamp(req.created_at)}</p>
+            </div>
           </div>
 
-          <div>
-            <div class="flex items-center gap-1.5 text-[11px] font-mono text-indigo-600 font-semibold mb-1">
-              <span>${escapeHtml(req.course_code || 'General')}</span>
-              <span class="text-gray-300">&bull;</span>
-              <span class="font-sans text-gray-400 font-normal">${formatRelativeTimestamp(req.created_at)}</span>
-            </div>
-            <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug ${isFulfilled ? 'line-through text-slate-500' : ''}">
-              ${escapeHtml(req.title)}
-            </h3>
-          </div>
-
-          ${req.budget_range ? `
-            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-gray-200/80 text-xs font-semibold text-slate-700">
-              <i class="fa-solid fa-wallet text-indigo-500 text-[10px]"></i>
-              <span>Budget: ${escapeHtml(req.budget_range)}</span>
-            </div>
-          ` : ''}
-
-          ${req.contact_note ? `
-            <p class="text-xs text-gray-600 leading-relaxed line-clamp-2">${escapeHtml(req.contact_note)}</p>
-          ` : ''}
+          <span class="status-pill ${isFulfilled ? 'status-completed' : 'status-available'} shrink-0">
+            <i class="fa-solid ${isFulfilled ? 'fa-check' : 'fa-circle-dot'} text-[9px]"></i>
+            <span>${isFulfilled ? 'Resolved' : 'Active'}</span>
+          </span>
         </div>
 
-        <div class="pt-3 border-t border-gray-100 space-y-3">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-2 min-w-0">
-              <img src="${getStudentAvatarFallback(req.student_name || 'Student')}" alt="${escapeHtml(req.student_name)}" class="w-7 h-7 rounded-full object-cover ring-1 ring-indigo-100 shrink-0" />
-              <div class="min-w-0">
-                <p class="font-semibold text-slate-800 truncate text-xs">${escapeHtml(req.student_name)}</p>
-                <p class="text-[10px] text-gray-500 truncate">${escapeHtml(shortDept)} &bull; ${maskStudentId(req.student_id)}</p>
-              </div>
-            </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-mono text-orange-600 font-bold bg-orange-50 px-2 py-0.5 rounded-md">${escapeHtml(req.course_code || 'General')}</span>
+            ${req.budget_range ? `<span class="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">Budget: ${escapeHtml(req.budget_range)}</span>` : ''}
           </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug ${isFulfilled ? 'line-through text-slate-400' : ''}">
+            ${escapeHtml(req.title)}
+          </h3>
+          ${req.contact_note ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(req.contact_note)}</p>` : ''}
+        </div>
+
+        <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+          <button type="button"
+                  onclick="handleUpvoteCommunityPost('${req.id}')"
+                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${req.upvoted_by_me ? 'bg-orange-50 border-orange-200 text-orange-600' : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-orange-200'}">
+            <i class="fa-${req.upvoted_by_me ? 'solid' : 'regular'} fa-thumbs-up text-[11px]"></i>
+            <span>${votes} Helpful</span>
+          </button>
 
           ${actionHtml}
         </div>
@@ -9507,6 +9988,19 @@ if (typeof window !== 'undefined') {
   window.contactSellerFromDirectory = contactSellerFromDirectory;
   window.syncVerificationRecordsToSupabase = syncVerificationRecordsToSupabase;
   window.checkExistingSessionAndSyncProfile = checkExistingSessionAndSyncProfile;
+  window.navigateToView = navigateToView;
+  window.toggleMobileSearchBar = toggleMobileSearchBar;
+  window.applyQuickRibbonFilter = applyQuickRibbonFilter;
+  window.applyRibbonCampusFilter = applyRibbonCampusFilter;
+  window.applyRibbonCategoryFilter = applyRibbonCategoryFilter;
+  window.applySidebarFilters = applySidebarFilters;
+  window.syncSplitRegNameAndId = syncSplitRegNameAndId;
+  window.handleCommunityComposerSubmit = handleCommunityComposerSubmit;
+  window.setCommunitySort = setCommunitySort;
+  window.setCommunityDeptFilter = setCommunityDeptFilter;
+  window.handleUpvoteCommunityPost = handleUpvoteCommunityPost;
+  window.renderHomeSections = renderHomeSections;
+  window.renderVirtualProducts = renderVirtualProducts;
   window.alert = function(msg) {
     showToast({
       title: 'Campus Notice',
