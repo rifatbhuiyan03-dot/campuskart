@@ -677,13 +677,11 @@ function updateAuthUI() {
   const navContainer = document.getElementById('navAuthContainer');
   const drawerProfileCard = document.getElementById('drawerProfileCard');
   const navMessagesBtn = document.getElementById('navMessagesBtn');
-  const mobileMessagesBtn = document.getElementById('mobileMessagesBtn');
 
-  [navMessagesBtn, mobileMessagesBtn].forEach(btn => {
-    if (!btn) return;
-    if (currentUser) btn.classList.remove('hidden');
-    else btn.classList.add('hidden');
-  });
+  if (navMessagesBtn) {
+    if (currentUser) navMessagesBtn.classList.remove('hidden');
+    else navMessagesBtn.classList.add('hidden');
+  }
 
   if (navContainer) {
     if (currentUser) {
@@ -3978,7 +3976,7 @@ async function handleToggleSold(itemId) {
 /**
  * Handle Delete Listing with safe confirmation
  */
-function handleDeleteListing(itemId) {
+async function handleDeleteListing(itemId) {
   const item = items.find(i => i.id === itemId);
   if (!item || !currentUser) return;
 
@@ -3989,14 +3987,21 @@ function handleDeleteListing(itemId) {
 
   const confirmMsg = `Are you sure you want to delete "${item.title}" from CampusKart?\n\nThis will remove it from the student marketplace.`;
   if (confirm(confirmMsg)) {
+    if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.deleteItem === 'function') {
+      const delRes = await SupabaseService.deleteItem(itemId);
+      if (delRes && !delRes.success && item._fromCloud) {
+        console.error('Supabase deleteItem failed:', delRes.error);
+        showToast({ title: 'Delete Failed', message: `Supabase error: ${delRes.error}`, type: 'error' });
+        return;
+      }
+    }
     const idx = items.findIndex(i => i.id === itemId);
     if (idx !== -1) {
       items.splice(idx, 1);
       wishlist.delete(itemId);
       saveItemsToStorage();
       saveWishlistToStorage();
-      renderItems();
-      renderDashboard();
+      refreshMarketplaceAfterCatalogChange();
       updateWishlistCount();
       showToast(`🗑️ Listing "${item.title}" was successfully deleted.`, 'info');
     }
@@ -4122,9 +4127,15 @@ function handleEditListingSubmit(e) {
   item.image = image;
 
   saveItemsToStorage();
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.updateItemDetails === 'function') {
+    SupabaseService.updateItemDetails(item.id, item).then(res => {
+      if (res && !res.success && item._fromCloud) {
+        console.warn('Supabase edit listing sync warning:', res.error);
+      }
+    });
+  }
   closeEditListingModal();
-  renderItems();
-  renderDashboard();
+  refreshMarketplaceAfterCatalogChange();
 
   showToast(`🎉 Listing "${item.title}" updated successfully!`, 'success');
 }
@@ -5006,76 +5017,142 @@ function saveWantedRequestsToStorage() {
   }
 }
 
+let activeRealtimeItemsChannel = null;
+
+function mapDbRowToMarketplaceItem(dbRow) {
+  if (!dbRow) return null;
+  const normalizedStatus = normalizeItemStatusValue(dbRow.status || 'Available');
+  const priceNum = Number(dbRow.price) || 0;
+  const resolvedImg = sanitizeSeedItemImage(dbRow.image_url, dbRow.title, dbRow.category);
+  return {
+    id: String(dbRow.id),
+    title: dbRow.title || 'Untitled Listing',
+    category: dbRow.category || 'Textbooks',
+    courseCode: dbRow.course_code || 'General',
+    condition: dbRow.condition || 'Good',
+    transaction: dbRow.transaction_type || 'Sell',
+    transactionType: dbRow.transaction_type || 'Sell',
+    status: normalizedStatus,
+    price: priceNum,
+    priceLabel: dbRow.price_label || (priceNum > 0 ? `৳${priceNum}` : 'FREE'),
+    originalPrice: dbRow.original_price ? Number(dbRow.original_price) : null,
+    exchangeFor: dbRow.exchange_for || null,
+    borrowTerms: dbRow.borrow_terms || null,
+    image: resolvedImg,
+    image_url: resolvedImg,
+    description: dbRow.description || '',
+    location: dbRow.location || dbRow.campus_location || 'NUB Central Library (Ashkona)',
+    campus_location: dbRow.campus_location || dbRow.location || 'NUB Central Library (Ashkona)',
+    seller: {
+      name: dbRow.seller_name || 'Verified Student',
+      studentId: String(dbRow.seller_id || '202110045'),
+      avatar: dbRow.seller_avatar || getStudentAvatarFallback(dbRow.seller_name || 'Verified Student'),
+      major: dbRow.seller_major || 'NUB Student',
+      badge: 'NUB Verified Student',
+      rating: 5.0,
+      reviewsCount: 1,
+      responseTime: '< 15 mins'
+    },
+    seller_name: dbRow.seller_name || 'Verified Student',
+    postedAt: formatRelativeTimestamp(dbRow.created_at),
+    createdAt: dbRow.created_at || new Date().toISOString(),
+    featured: Boolean(dbRow.featured !== false),
+    views: dbRow.views || 1,
+    _fromCloud: true
+  };
+}
+
+function refreshMarketplaceAfterCatalogChange() {
+  populateDropdowns();
+  updateCategoryPillsUI();
+  updateQuickCourseChipsUI();
+  renderHomeSections();
+  renderItems();
+  renderVirtualProducts();
+  renderSellersSection();
+  updateNotificationBadges();
+  if (currentActiveView === 'details' && currentDetailsItemId) {
+    renderProductDetailsView(currentDetailsItemId);
+  }
+  const dashModal = document.getElementById('dashboardModal');
+  if (dashModal && !dashModal.classList.contains('hidden')) {
+    renderDashboard();
+  }
+}
+
+function handleRealtimeItemChange(eventType, newRow, oldRow) {
+  const evt = String(eventType || '').toUpperCase();
+  let changed = false;
+
+  if ((evt === 'INSERT' || evt === 'UPDATE') && newRow) {
+    const mapped = mapDbRowToMarketplaceItem(newRow);
+    if (!mapped) return;
+    const idx = items.findIndex(it => String(it.id) === String(mapped.id));
+    if (idx !== -1) {
+      items[idx] = { ...items[idx], ...mapped };
+    } else {
+      items.unshift(mapped);
+    }
+    changed = true;
+  } else if (evt === 'DELETE' && oldRow && oldRow.id) {
+    const prevLen = items.length;
+    items = items.filter(it => String(it.id) !== String(oldRow.id));
+    changed = items.length !== prevLen;
+  }
+
+  if (changed) {
+    saveItemsToStorage();
+    refreshMarketplaceAfterCatalogChange();
+  }
+}
+
+function initRealtimeItemsFeed() {
+  if (activeRealtimeItemsChannel) return;
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.subscribeToItems === 'function') {
+    activeRealtimeItemsChannel = SupabaseService.subscribeToItems(handleRealtimeItemChange);
+  }
+}
+
 async function syncCloudMarketplaceData() {
   if (typeof SupabaseService === 'undefined') return;
 
   try {
-    // 1. Sync public.items status & cloud items
+    // 1. Fetch ALL items from Supabase public.items ordered by created_at DESC
     if (typeof SupabaseService.fetchItemsAndTransactions === 'function') {
       const cloudRes = await SupabaseService.fetchItemsAndTransactions();
-      if (cloudRes && Array.isArray(cloudRes.items) && cloudRes.items.length > 0) {
-        let itemsChanged = false;
-        cloudRes.items.forEach(dbRow => {
-          const normalizedStatus = normalizeItemStatusValue(dbRow.status || 'Available');
-          const match = items.find(it =>
-            it.id === dbRow.id ||
-            ((it.title || '').toLowerCase().trim() === (dbRow.title || '').toLowerCase().trim() &&
-              String(it.seller?.studentId || '') === String(dbRow.seller_id || ''))
-          );
-          if (match) {
-            if (match.status !== normalizedStatus) {
-              match.status = normalizedStatus;
-              itemsChanged = true;
-            }
-          } else {
-            items.unshift({
-              id: dbRow.id,
-              title: dbRow.title,
-              category: dbRow.category || 'Textbooks',
-              courseCode: dbRow.course_code || 'General',
-              condition: dbRow.condition || 'Good',
-              transaction: dbRow.transaction_type || 'Sell',
-              transactionType: dbRow.transaction_type || 'Sell',
-              status: normalizedStatus,
-              price: Number(dbRow.price) || 0,
-              priceLabel: dbRow.price_label || (Number(dbRow.price) > 0 ? `৳${dbRow.price}` : 'FREE'),
-              exchangeFor: dbRow.exchange_for || null,
-              borrowTerms: dbRow.borrow_terms || null,
-              image: sanitizeSeedItemImage(dbRow.image_url, dbRow.title, dbRow.category),
-              image_url: sanitizeSeedItemImage(dbRow.image_url, dbRow.title, dbRow.category),
-              description: dbRow.description || '',
-              location: dbRow.location || 'NUB Central Library (Ashkona)',
-              seller: {
-                name: dbRow.seller_name || 'Verified Student',
-                studentId: dbRow.seller_id || '202110045',
-                avatar: dbRow.seller_avatar || '',
-                major: dbRow.seller_major || 'NUB Student',
-                badge: 'NUB Verified Student',
-                rating: 5.0,
-                reviewsCount: 1,
-                responseTime: '< 15 mins'
-              },
-              postedAt: formatRelativeTimestamp(dbRow.created_at),
-              featured: Boolean(dbRow.featured !== false),
-              views: dbRow.views || 1
-            });
-            itemsChanged = true;
-          }
-        });
+      if (cloudRes && Array.isArray(cloudRes.items)) {
+        const cloudItems = cloudRes.items.map(mapDbRowToMarketplaceItem).filter(Boolean);
+        const cloudIdSet = new Set(cloudItems.map(c => String(c.id)));
+        const seedItemsPool = (typeof INITIAL_ITEMS !== 'undefined' && Array.isArray(INITIAL_ITEMS))
+          ? JSON.parse(JSON.stringify(INITIAL_ITEMS))
+          : [];
 
-        if (itemsChanged) {
-          saveItemsToStorage();
-          renderItems();
-          renderSellersSection();
-          const dashModal = document.getElementById('dashboardModal');
-          if (dashModal && !dashModal.classList.contains('hidden')) {
-            renderDashboard();
+        if (cloudItems.length > 0) {
+          // Keep cloud rows first (created_at DESC), followed by non-colliding seed catalog fallbacks
+          const nonCollidingSeeds = seedItemsPool.filter(s => {
+            if (cloudIdSet.has(String(s.id))) return false;
+            const sTitle = (s.title || '').toLowerCase().trim();
+            return !cloudItems.some(c => (c.title || '').toLowerCase().trim() === sTitle);
+          });
+          items = [...cloudItems, ...nonCollidingSeeds];
+        } else {
+          // Cloud items table is currently empty; prune any stale deleted cloud cache entries cleanly
+          const seedIdSet = new Set(seedItemsPool.map(s => String(s.id)));
+          items = items.filter(it => seedIdSet.has(String(it.id)));
+          if (items.length === 0 && seedItemsPool.length > 0) {
+            items = seedItemsPool;
           }
         }
+
+        saveItemsToStorage();
+        refreshMarketplaceAfterCatalogChange();
       }
     }
 
-    // 2. Sync public.requests ("Looking For / Wanted")
+    // 2. Subscribe to Supabase Realtime INSERT / UPDATE / DELETE on public.items
+    initRealtimeItemsFeed();
+
+    // 3. Sync public.requests ("Looking For / Wanted")
     if (typeof SupabaseService.fetchRequests === 'function') {
       const reqRes = await SupabaseService.fetchRequests();
       if (reqRes && reqRes.success && Array.isArray(reqRes.data)) {
@@ -5088,7 +5165,7 @@ async function syncCloudMarketplaceData() {
       }
     }
 
-    // 3. Initialize 1-on-1 Realtime Messaging Inbox for signed-in student
+    // 4. Initialize 1-on-1 Realtime Messaging Inbox for signed-in student
     if (typeof initRealtimeUserInbox === 'function') {
       initRealtimeUserInbox();
     }
@@ -5729,7 +5806,16 @@ function navigateToView(viewName = 'home', detailItemId = null) {
     return;
   }
 
-  const validViews = ['home', 'products', 'preowned', 'virtual', 'community', 'cart', 'details', 'seller-register'];
+  if (viewName === 'seller-register') {
+    showToast({
+      title: 'Seller Portal Paused',
+      message: 'Seller registration is temporarily unavailable. Use "+ Add Item" to list directly with your student account.',
+      type: 'info'
+    });
+    viewName = 'home';
+  }
+
+  const validViews = ['home', 'products', 'preowned', 'virtual', 'community', 'cart', 'details'];
   const target = validViews.includes(viewName) ? viewName : 'home';
   if (currentActiveView && currentActiveView !== 'details') {
     previousNonDetailView = currentActiveView;
@@ -5785,17 +5871,6 @@ function navigateToView(viewName = 'home', detailItemId = null) {
     document.getElementById('viewProductDetails')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.add('hidden');
     renderProductDetailsView(detailItemId || currentDetailsItemId);
-  } else if (target === 'seller-register') {
-    document.getElementById('viewSellerRegister')?.classList.remove('hidden');
-    if (ribbon) ribbon.classList.add('hidden');
-    if (currentUser) {
-      const ownerEl = document.getElementById('sellerRegOwnerName');
-      const emailEl = document.getElementById('sellerRegEmail');
-      const phoneEl = document.getElementById('sellerRegPhone');
-      if (ownerEl && !ownerEl.value) ownerEl.value = currentUser.name || '';
-      if (emailEl && !emailEl.value) emailEl.value = currentUser.email || '';
-      if (phoneEl && !phoneEl.value) phoneEl.value = currentUser.phone || '';
-    }
   }
 
   document.querySelectorAll('[data-view-tab]').forEach(btn => {
@@ -5875,14 +5950,29 @@ function applySidebarFilters() {
   renderItems();
 }
 
-function handleHeaderSearch() {
-  const input = document.getElementById('headerSearchInput') || document.getElementById('mobileStickySearchInput') || document.getElementById('searchInput');
-  if (input) {
-    activeFilters.searchQuery = input.value.trim().toLowerCase();
+function handleHeaderSearch(sourceInputEl = null) {
+  const candidates = [
+    sourceInputEl,
+    document.getElementById('headerSearchInput'),
+    document.getElementById('mobileStickySearchInput'),
+    document.getElementById('searchInput')
+  ].filter(Boolean);
+
+  const visibleWithVal = candidates.find(el => el.offsetParent !== null && (el.value || '').trim() !== '');
+  const anyWithVal = candidates.find(el => (el.value || '').trim() !== '');
+  const picked = sourceInputEl || visibleWithVal || anyWithVal || candidates[0];
+
+  if (picked) {
+    const rawVal = picked.value || '';
+    activeFilters.searchQuery = rawVal.trim().toLowerCase();
     activeFilters.currentPage = 1;
+    candidates.forEach(el => {
+      if (el !== picked) el.value = rawVal;
+    });
   }
   document.getElementById('searchCategoryPopover')?.classList.add('hidden');
   navigateToView('products');
+  renderItems();
 }
 
 function selectSearchCategory(cat) {
@@ -6588,12 +6678,12 @@ function getFilteredItems() {
       const qClean = q.replace(/[-\s]+/g, '');
       const matchTitle = (item.title || '').toLowerCase().includes(q);
       const matchDesc = (item.description || '').toLowerCase().includes(q);
-      const course = (item.courseCode || '').toLowerCase();
+      const course = (item.courseCode || item.course_code || '').toLowerCase();
       const courseClean = course.replace(/[-\s]+/g, '');
       const matchCourse = course.includes(q) || (qClean.length >= 2 && courseClean.includes(qClean));
       const matchCategory = (item.category || '').toLowerCase().includes(q);
-      const matchLocation = (item.location || '').toLowerCase().includes(q);
-      const matchSeller = (item.seller?.name || '').toLowerCase().includes(q);
+      const matchLocation = ((item.location || item.campus_location || '')).toLowerCase().includes(q);
+      const matchSeller = ((item.seller?.name || item.seller_name || '')).toLowerCase().includes(q);
       if (!matchTitle && !matchDesc && !matchCourse && !matchCategory && !matchLocation && !matchSeller) {
         return false;
       }
@@ -7953,8 +8043,9 @@ async function handleNewListingSubmit(e) {
       price = 0;
     }
 
+    const resolvedSellerId = String(currentUser.studentId || currentUser.id || currentUser.email || '202110045');
     const newItem = {
-      id: `ck-${Date.now().toString().slice(-5)}`,
+      id: `ck-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title,
       category,
       courseCode: courseCode.toUpperCase(),
@@ -7970,9 +8061,10 @@ async function handleNewListingSubmit(e) {
       image_url: imageUrl,
       description,
       location,
+      campus_location: location,
       seller: {
-        name: currentUser.name,
-        studentId: currentUser.studentId,
+        name: currentUser.name || 'Verified Student',
+        studentId: resolvedSellerId,
         avatar: currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student'),
         major: `${currentUser.department || 'NUB'} '26`,
         badge: 'NUB Verified Student',
@@ -7980,41 +8072,48 @@ async function handleNewListingSubmit(e) {
         reviewsCount: 1,
         responseTime: '< 5 mins'
       },
+      seller_name: currentUser.name || 'Verified Student',
       postedAt: 'Just now',
+      createdAt: new Date().toISOString(),
       featured: true,
       views: 1,
       activeRequest: null,
-      borrowDetails: null
+      borrowDetails: null,
+      _fromCloud: true
     };
 
-    items.unshift(newItem);
-    saveItemsToStorage();
-
-    // If Supabase is active, persist to Supabase cloud with timeout fallback
-    if (typeof isSupabaseActive !== 'undefined' && isSupabaseActive && supabaseClientInstance) {
-      try {
-        const cloudInsertPromise = supabaseClientInstance.from('items').insert([{
-          id: newItem.id,
-          title: newItem.title,
-          description: newItem.description,
-          category: newItem.category,
-          course_code: newItem.courseCode,
-          price: newItem.price,
-          transaction_type: newItem.transaction,
-          condition: newItem.condition,
-          image_url: newItem.image,
-          seller_id: currentUser.studentId,
-          status: 'available',
-          created_at: new Date().toISOString()
-        }]);
-        await Promise.race([
-          cloudInsertPromise,
-          new Promise(resolve => setTimeout(() => resolve({ timeout: true }), 4000))
-        ]);
-      } catch (cloudErr) {
-        console.warn('Supabase offline fallback:', cloudErr);
-      }
+    // Always insert directly into Supabase public.items (.select()) BEFORE local state update
+    if (typeof SupabaseService === 'undefined' || typeof SupabaseService.insertItem !== 'function') {
+      const msg = 'SupabaseService.insertItem is unavailable.';
+      console.error(msg);
+      showToast({ title: 'Publish Failed', message: msg, type: 'error', icon: 'fa-solid fa-circle-exclamation' });
+      return;
     }
+
+    const insertRes = await Promise.race([
+      SupabaseService.insertItem(newItem),
+      new Promise(resolve => setTimeout(() => resolve({ success: false, mode: 'timeout', error: 'Request timed out while saving to Supabase.' }), 10000))
+    ]);
+
+    if (!insertRes || !insertRes.success) {
+      const errMsg = insertRes?.error || 'Could not save listing to Supabase public.items.';
+      console.error('Supabase public.items INSERT failed:', errMsg, insertRes);
+      showToast({
+        title: 'Failed to Publish to Cloud',
+        message: `Supabase error: ${errMsg}`,
+        type: 'error',
+        icon: 'fa-solid fa-triangle-exclamation'
+      });
+      return;
+    }
+
+    const cloudMapped = insertRes.data ? mapDbRowToMarketplaceItem(insertRes.data) : null;
+    const finalItem = cloudMapped ? { ...newItem, ...cloudMapped } : newItem;
+
+    if (!items.some(it => String(it.id) === String(finalItem.id))) {
+      items.unshift(finalItem);
+    }
+    saveItemsToStorage();
 
     e.target.reset();
     currentUploadedImageDataUrl = null;
@@ -8050,12 +8149,7 @@ async function handleNewListingSubmit(e) {
     if (filterCategory) filterCategory.value = 'All Categories';
     if (filterCondition) filterCondition.value = 'All';
 
-    populateDropdowns();
-    updateCategoryPillsUI();
-    updateQuickCourseChipsUI();
-    renderItems();
-    renderSellersSection();
-    updateNotificationBadges();
+    refreshMarketplaceAfterCatalogChange();
 
     showToast({
       title: 'Item posted successfully! 🎉',
@@ -9612,12 +9706,11 @@ function updateUnreadMessagesBadges() {
   const totalUnread = threads.reduce((acc, t) => acc + (t.unreadCount || 0), 0);
 
   const unreadEl = document.getElementById('unreadMsgBadge');
-  const mobileUnreadEl = document.getElementById('mobileUnreadMsgBadge');
   const drawerBadge = document.getElementById('drawerMessagesBadge');
   const menuBadge = document.getElementById('menuMessagesBadge');
   const dashTabBadge = document.getElementById('dashMessagesCountBadge');
 
-  [unreadEl, mobileUnreadEl, drawerBadge, menuBadge].forEach(el => {
+  [unreadEl, drawerBadge, menuBadge].forEach(el => {
     if (!el) return;
     el.textContent = totalUnread;
     if (totalUnread > 0) {
@@ -10236,15 +10329,16 @@ function adminRemoveReportedListing(reportId, itemId) {
     wishlist.delete(itemId);
     saveItemsToStorage();
     saveWishlistToStorage();
+    if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.deleteItem === 'function') {
+      SupabaseService.deleteItem(itemId);
+    }
   }
 
   itemReports = itemReports.filter(r => String(r.id) !== String(reportId) && String(r.itemId) !== String(itemId));
   saveReportsToStorage();
 
-  renderItems();
-  renderSellersSection();
+  refreshMarketplaceAfterCatalogChange();
   updateWishlistCount();
-  updateNotificationBadges();
   renderAdminDashboard();
 
   showToast({
@@ -10264,14 +10358,16 @@ function adminDeleteListing(itemId) {
   wishlist.delete(itemId);
   itemReports = itemReports.filter(r => String(r.itemId) !== String(itemId));
 
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.deleteItem === 'function') {
+    SupabaseService.deleteItem(itemId);
+  }
+
   saveItemsToStorage();
   saveWishlistToStorage();
   saveReportsToStorage();
 
-  renderItems();
-  renderSellersSection();
+  refreshMarketplaceAfterCatalogChange();
   updateWishlistCount();
-  updateNotificationBadges();
   renderAdminDashboard();
 
   showToast({

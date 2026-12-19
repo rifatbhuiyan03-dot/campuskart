@@ -141,7 +141,7 @@
             <i class="fa-solid fa-magnifying-glass text-xs"></i>
           </button>
 
-          <!-- Messages Inbox Icon (Logged in only) -->
+          <!-- Messages Inbox Icon (Single responsive button, Logged in only) -->
           <button type="button"
                   id="navMessagesBtn"
                   onclick="openInboxDrawer()"
@@ -150,15 +150,6 @@
                   class="hidden relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
             <i class="fa-regular fa-comment-dots text-sm sm:text-base"></i>
             <span id="unreadMsgBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">0</span>
-          </button>
-
-          <button type="button"
-                  id="mobileMessagesBtn"
-                  onclick="openInboxDrawer()"
-                  aria-label="Messages Inbox"
-                  class="hidden md:hidden relative w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer">
-            <i class="fa-regular fa-comment-dots text-sm"></i>
-            <span id="mobileUnreadMsgBadge" class="hidden absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
           </button>
 
           <!-- Shopping Cart Icon Button -->
@@ -198,12 +189,11 @@
         <button type="button" data-view-tab="virtual" onclick="navigateToView('virtual')" class="top-nav-pill text-xs py-1.5 px-3">Virtual Products</button>
         <button type="button" data-view-tab="community" onclick="navigateToView('community')" class="top-nav-pill text-xs py-1.5 px-3">Community</button>
         <button type="button" data-view-tab="cart" onclick="navigateToView('cart')" class="top-nav-pill text-xs py-1.5 px-3">Cart</button>
-        <button type="button" data-view-tab="seller-register" onclick="navigateToView('seller-register')" class="top-nav-pill text-xs py-1.5 px-3">Become a Seller</button>
       </div>
 
       <!-- Expandable Mobile Search Bar Row -->
       <div id="mobileSearchContainer" class="hidden md:hidden pb-3 pt-1">
-        <form onsubmit="event.preventDefault(); handleHeaderSearch();" class="relative">
+        <form id="mobileSearchForm" onsubmit="event.preventDefault(); handleHeaderSearch(document.getElementById('mobileStickySearchInput'));" class="relative">
           <div class="nav-search-pill flex items-center w-full rounded-xl pl-3.5 pr-0 h-10 overflow-hidden">
             <input type="text"
                    id="mobileStickySearchInput"
@@ -375,10 +365,6 @@
             <span>Saved Wishlist</span>
           </span>
           <span id="navWishlistCount" class="hidden px-2 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">0</span>
-        </button>
-        <button type="button" id="navBecomeSellerBtn" onclick="closeSideDrawer(); navigateToView('seller-register');" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
-          <i class="fa-solid fa-store text-xs w-4 text-center text-orange-500"></i>
-          <span>Become a Seller</span>
         </button>
         <button type="button" onclick="closeSideDrawer(); navigateToView('community');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition cursor-pointer text-left">
           <span class="flex items-center gap-3">
@@ -1253,7 +1239,6 @@
         <ul class="space-y-1.5">
           <li><button type="button" onclick="navigateToView('community')" class="hover:text-orange-600 transition cursor-pointer">Community</button></li>
           <li><button type="button" onclick="navigateToView('home'); scrollToSellers();" class="hover:text-orange-600 transition cursor-pointer">Verified Sellers</button></li>
-          <li><button type="button" onclick="navigateToView('seller-register')" class="hover:text-orange-600 transition cursor-pointer">Become a Seller</button></li>
         </ul>
       </div>
 

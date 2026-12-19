@@ -223,28 +223,30 @@ const SupabaseService = {
    * Insert a new item directly into Supabase 'items' table
    */
   async insertItem(item) {
+    if (!supabaseClient) initSupabaseClient();
     if (!supabaseClient || !isSupabaseConfigured()) {
-      return { success: false, mode: 'local', error: 'Supabase not configured' };
+      return { success: false, mode: 'local', error: 'Supabase client is not configured or unavailable.' };
     }
 
-    // Prepare row matching the exact schema requirements:
-    // id, title, description, category, course_code, price, transaction_type, condition, image_url, seller_id, status, created_at
-    const dbRow = {
+    const cleanStatus = (item.status || 'Available').trim();
+    const coreRow = {
       id: item.id,
       title: item.title,
       description: item.description,
       category: item.category,
       course_code: item.courseCode || 'General',
       price: Number(item.price) || 0,
-      transaction_type: item.transaction,
-      condition: item.condition,
+      transaction_type: item.transaction || 'Sell',
+      condition: item.condition || 'Good',
       image_url: item.image,
       seller_id: item.seller?.studentId || item.sellerId || '202110045',
-      status: (item.status || 'available').toLowerCase(),
-      created_at: new Date().toISOString(),
-      
-      // Helper metadata for campus UX
-      price_label: item.priceLabel || `৳${item.price}`,
+      status: cleanStatus,
+      created_at: new Date().toISOString()
+    };
+
+    const fullRow = {
+      ...coreRow,
+      price_label: item.priceLabel || (Number(item.price) > 0 ? `৳${item.price}` : 'FREE'),
       location: item.location || 'NUB Central Library (Ashkona)',
       exchange_for: item.exchangeFor || null,
       borrow_terms: item.borrowTerms || null,
@@ -256,17 +258,103 @@ const SupabaseService = {
     };
 
     try {
-      const { data, error } = await supabaseClient
+      let { data, error } = await supabaseClient
         .from('items')
-        .insert([dbRow])
+        .insert([fullRow])
         .select();
 
-      if (error) throw error;
+      // Retry with core columns if optional helper columns aren't in remote schema cache
+      if (error && (error.code === 'PGRST204' || /column|schema cache/i.test(error.message || ''))) {
+        console.warn('Retrying items insert with core columns:', error.message);
+        const retry = await supabaseClient
+          .from('items')
+          .insert([coreRow])
+          .select();
+        data = retry.data;
+        error = retry.error;
+      }
 
-      return { success: true, mode: 'cloud', data: data?.[0] };
+      if (error) {
+        console.error('Supabase insertItem error:', error);
+        return { success: false, mode: 'error', error: error.message || 'Database insert rejected', code: error.code || '' };
+      }
+
+      return { success: true, mode: 'cloud', data: data?.[0] || fullRow };
     } catch (err) {
       console.error('Supabase insertItem failed:', err);
-      return { success: false, mode: 'local', error: err.message };
+      return { success: false, mode: 'error', error: err.message || String(err) };
+    }
+  },
+
+  /**
+   * Delete an item directly from Supabase 'items' table
+   */
+  async deleteItem(itemId) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured() || !itemId) {
+      return { success: false, error: 'Supabase not configured' };
+    }
+    try {
+      const { error } = await supabaseClient
+        .from('items')
+        .delete()
+        .eq('id', String(itemId));
+      if (error) {
+        console.error('Supabase deleteItem error:', error);
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (err) {
+      console.error('Supabase deleteItem exception:', err);
+      return { success: false, error: err.message || String(err) };
+    }
+  },
+
+  /**
+   * Update edited item details in Supabase 'items' table
+   */
+  async updateItemDetails(itemId, item) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured() || !itemId) {
+      return { success: false, error: 'Supabase not configured' };
+    }
+    try {
+      const corePatch = {
+        title: item.title,
+        description: item.description,
+        category: item.category,
+        course_code: item.courseCode || 'General',
+        price: Number(item.price) || 0,
+        transaction_type: item.transaction || 'Sell',
+        condition: item.condition || 'Good',
+        image_url: item.image
+      };
+      const fullPatch = {
+        ...corePatch,
+        price_label: item.priceLabel || (Number(item.price) > 0 ? `৳${item.price}` : 'FREE'),
+        location: item.location || 'NUB Central Library (Ashkona)',
+        exchange_for: item.exchangeFor || null,
+        borrow_terms: item.borrowTerms || null
+      };
+      let { data, error } = await supabaseClient
+        .from('items')
+        .update(fullPatch)
+        .eq('id', String(itemId))
+        .select();
+
+      if (error && (error.code === 'PGRST204' || /column|schema cache/i.test(error.message || ''))) {
+        const retry = await supabaseClient
+          .from('items')
+          .update(corePatch)
+          .eq('id', String(itemId))
+          .select();
+        data = retry.data;
+        error = retry.error;
+      }
+      if (error) return { success: false, error: error.message };
+      return { success: true, data: data?.[0] };
+    } catch (err) {
+      return { success: false, error: err.message || String(err) };
     }
   },
 
@@ -860,6 +948,40 @@ const SupabaseService = {
       return channel;
     } catch (err) {
       console.warn('Supabase subscribeToUserInbox notice:', err.message);
+      return null;
+    }
+  },
+
+  /**
+   * Subscribe globally to Realtime changes (INSERT, UPDATE, DELETE) on public.items
+   */
+  subscribeToItems(onItemChange) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return null;
+    }
+
+    try {
+      const channel = supabaseClient.channel('ck-public-items-feed');
+      channel
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'items'
+          },
+          (payload) => {
+            if (!payload || typeof onItemChange !== 'function') return;
+            const eventType = payload.eventType || payload.type;
+            onItemChange(eventType, payload.new || null, payload.old || null);
+          }
+        )
+        .subscribe();
+
+      return channel;
+    } catch (err) {
+      console.warn('Supabase subscribeToItems notice:', err.message);
       return null;
     }
   },
