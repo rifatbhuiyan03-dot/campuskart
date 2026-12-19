@@ -8045,7 +8045,6 @@ async function handleNewListingSubmit(e) {
 
     const resolvedSellerId = String(currentUser.studentId || currentUser.id || currentUser.email || '202110045');
     const newItem = {
-      id: `ck-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title,
       category,
       courseCode: courseCode.toUpperCase(),
@@ -8082,7 +8081,7 @@ async function handleNewListingSubmit(e) {
       _fromCloud: true
     };
 
-    // Always insert directly into Supabase public.items (.select()) BEFORE local state update
+    // Always insert directly into Supabase public.items (.select()) without sending custom id
     if (typeof SupabaseService === 'undefined' || typeof SupabaseService.insertItem !== 'function') {
       const msg = 'SupabaseService.insertItem is unavailable.';
       console.error(msg);
@@ -8107,8 +8106,22 @@ async function handleNewListingSubmit(e) {
       return;
     }
 
-    const cloudMapped = insertRes.data ? mapDbRowToMarketplaceItem(insertRes.data) : null;
-    const finalItem = cloudMapped ? { ...newItem, ...cloudMapped } : newItem;
+    const insertedRow = Array.isArray(insertRes.data) ? insertRes.data[0] : insertRes.data;
+    if (!insertedRow || insertedRow.id === undefined || insertedRow.id === null) {
+      console.error('Supabase insert succeeded without returning generated id:', insertRes);
+      showToast({
+        title: 'Sync Warning',
+        message: 'Listing saved, refreshing catalog to fetch generated ID...',
+        type: 'warning'
+      });
+      await syncCloudMarketplaceData();
+      closePostModal();
+      return;
+    }
+
+    newItem.id = String(insertedRow.id);
+    const cloudMapped = mapDbRowToMarketplaceItem(insertedRow);
+    const finalItem = cloudMapped ? { ...newItem, ...cloudMapped, id: String(insertedRow.id) } : newItem;
 
     if (!items.some(it => String(it.id) === String(finalItem.id))) {
       items.unshift(finalItem);

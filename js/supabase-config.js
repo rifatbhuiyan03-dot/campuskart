@@ -230,7 +230,6 @@ const SupabaseService = {
 
     const cleanStatus = (item.status || 'Available').trim();
     const coreRow = {
-      id: item.id,
       title: item.title,
       description: item.description,
       category: item.category,
