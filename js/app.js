@@ -6041,9 +6041,35 @@ function initTheme() {
   document.body.classList.remove('dark', 'dark-mode');
 }
 
+function showPeerDrawerBackdrop() {
+  const backdrop = document.getElementById('peerDrawerBackdrop');
+  if (!backdrop) return;
+  backdrop.classList.remove('hidden');
+  requestAnimationFrame(() => backdrop.classList.add('opacity-100'));
+}
+
+function hidePeerDrawerBackdrop() {
+  const backdrop = document.getElementById('peerDrawerBackdrop');
+  if (!backdrop) return;
+  const chatOpen = Boolean(activeChatDrawerContext);
+  const inboxDrawer = document.getElementById('inboxDrawer');
+  const inboxOpen = Boolean(inboxDrawer && !inboxDrawer.classList.contains('translate-x-full'));
+  if (chatOpen || inboxOpen) return;
+  backdrop.classList.remove('opacity-100');
+  setTimeout(() => {
+    const inboxStillOpen = Boolean(inboxDrawer && !inboxDrawer.classList.contains('translate-x-full'));
+    if (!activeChatDrawerContext && !inboxStillOpen) {
+      backdrop.classList.add('hidden');
+    }
+  }, 220);
+}
+
 function openSideDrawer() {
   const drawer = document.getElementById('sideDrawer');
   const backdrop = document.getElementById('sideDrawerBackdrop');
+  if (typeof window.pauseHeroSliderForOverlay === 'function') {
+    window.pauseHeroSliderForOverlay();
+  }
   if (backdrop) {
     backdrop.classList.remove('hidden');
     requestAnimationFrame(() => backdrop.classList.add('opacity-100'));
@@ -6063,6 +6089,9 @@ function closeSideDrawer() {
     setTimeout(() => backdrop.classList.add('hidden'), 260);
   }
   document.body.classList.remove('overflow-hidden');
+  if (typeof window.resumeHeroSliderForOverlay === 'function') {
+    window.resumeHeroSliderForOverlay();
+  }
 }
 
 function openUtilityModal(section = 'help') {
@@ -8887,7 +8916,9 @@ let activeChatDrawerMessages = [];
 let activeRealtimeChatChannel = null;
 let activeRealtimeInboxChannel = null;
 let activeRealtimeInboxAuthChannel = null;
+let realtimeInboxConversations = [];
 let realtimeInboxMessages = [];
+let realtimeInboxProfilesMap = {};
 let realtimeInboxItemsMap = {};
 let localChatBroadcastChannel = null;
 const seenDrawerMessageKeys = new Set();
@@ -8903,16 +8934,16 @@ function ensureLocalChatBroadcastChannel() {
       if (!payload || !payload.message) return;
       const msg = payload.message;
       if (payload.type === 'offer_updated') {
-        if (activeChatDrawerContext && msg.conversation_id === activeChatDrawerContext.conversationId) {
+        if (activeChatDrawerContext && String(msg.conversation_id) === String(activeChatDrawerContext.conversationId)) {
           handleIncomingRealtimeMessage(msg, 'UPDATE');
         }
         return;
       }
       if (payload.type === 'new_message') {
-        if (activeChatDrawerContext && msg.conversation_id === activeChatDrawerContext.conversationId) {
+        if (activeChatDrawerContext && String(msg.conversation_id) === String(activeChatDrawerContext.conversationId)) {
           handleIncomingRealtimeMessage(msg, 'INSERT');
-        } else if (currentUser && (String(msg.receiver_id) === String(currentUser.studentId) || String(msg.receiver_id) === String(currentUser.id || ''))) {
-          handleGlobalIncomingInboxMessage(msg, 'INSERT');
+        } else if (currentUser) {
+          handleGlobalIncomingInboxMessage(msg, 'INSERT', 'messages');
         }
       }
     };
@@ -8951,7 +8982,7 @@ function saveDrawerMessagesToStorage(conversationId, msgs) {
 
 function resolveChatDrawerTarget(targetOrConfig) {
   if (typeof targetOrConfig === 'string') {
-    let item = items.find(i => i.id === targetOrConfig);
+    let item = items.find(i => String(i.id) === String(targetOrConfig));
     if (!item && targetOrConfig.startsWith('ck-')) {
       const idx = parseInt(targetOrConfig.replace(/\D/g, ''), 10) - 101;
       item = items[idx] || items[0];
@@ -8959,9 +8990,12 @@ function resolveChatDrawerTarget(targetOrConfig) {
     if (!item && items.length > 0) item = items[0];
     if (!item) return null;
     return {
+      conversationId: null,
       itemId: String(item.id),
       itemTitle: item.title || 'Item Discussion',
-      peerId: String(item.seller?.studentId || '202110045'),
+      peerAuthId: item.seller?.authId || (isValidUuidValue(item.seller_id) ? item.seller_id : null),
+      peerId: String(item.seller?.studentId || item.seller_student_id || '202110045'),
+      peerStudentId: String(item.seller?.studentId || item.seller_student_id || '202110045'),
       peerName: item.seller?.name || 'Verified Seller',
       peerAvatar: item.seller?.avatar || ''
     };
@@ -8969,10 +9003,16 @@ function resolveChatDrawerTarget(targetOrConfig) {
 
   if (targetOrConfig && typeof targetOrConfig === 'object') {
     const item = targetOrConfig.itemId ? items.find(i => String(i.id) === String(targetOrConfig.itemId)) : null;
+    const explicitPeerAuthId = isValidUuidValue(targetOrConfig.peerAuthId)
+      ? targetOrConfig.peerAuthId
+      : (isValidUuidValue(targetOrConfig.peerId) ? targetOrConfig.peerId : null);
     return {
+      conversationId: targetOrConfig.conversationId || null,
       itemId: String(targetOrConfig.itemId || targetOrConfig.requestId || 'general'),
       itemTitle: targetOrConfig.itemTitle || item?.title || 'Item Discussion',
-      peerId: String(targetOrConfig.peerId || item?.seller?.studentId || '202110045'),
+      peerAuthId: explicitPeerAuthId || item?.seller?.authId || null,
+      peerId: String(targetOrConfig.peerStudentId || targetOrConfig.peerId || item?.seller?.studentId || '202110045'),
+      peerStudentId: String(targetOrConfig.peerStudentId || (!isValidUuidValue(targetOrConfig.peerId) ? targetOrConfig.peerId : '') || item?.seller?.studentId || ''),
       peerName: targetOrConfig.peerName || item?.seller?.name || 'Verified Student',
       peerAvatar: targetOrConfig.peerAvatar || item?.seller?.avatar || ''
     };
@@ -8981,7 +9021,7 @@ function resolveChatDrawerTarget(targetOrConfig) {
   return null;
 }
 
-function updateChatDrawerHeader(itemTitle, peerName, statusLabel = 'Connected', isLive = true) {
+function updateChatDrawerHeader(itemTitle, peerName, statusLabel = 'Connecting...', isLive = false) {
   const titleEl = document.getElementById('chatItemTitle');
   const peerEl = document.getElementById('chatPeerName');
   if (titleEl) titleEl.textContent = itemTitle || 'Item Discussion';
@@ -9107,7 +9147,7 @@ function getMessageDedupeFingerprint(msg) {
 
 function handleIncomingRealtimeMessage(newMsg, eventType = 'INSERT') {
   if (!newMsg || !activeChatDrawerContext) return;
-  if (newMsg.conversation_id !== activeChatDrawerContext.conversationId) return;
+  if (String(newMsg.conversation_id) !== String(activeChatDrawerContext.conversationId)) return;
 
   if (eventType === 'UPDATE') {
     const targetIdx = activeChatDrawerMessages.findIndex(m =>
@@ -9122,15 +9162,15 @@ function handleIncomingRealtimeMessage(newMsg, eventType = 'INSERT') {
     return;
   }
 
-  const myIds = new Set([String(currentUser?.studentId || ''), String(currentUser?.id || '')].filter(Boolean));
-  const bodyKey = String(newMsg.content || newMsg.message_text || '').trim();
+  const myIds = new Set([String(currentUser?.studentId || ''), String(currentUser?.id || ''), String(activeChatDrawerContext.buyerAuthId || '')].filter(Boolean));
+  const bodyKey = String(newMsg.message_text || newMsg.content || '').trim();
   const txtKey = `txt:${newMsg.sender_id}:${bodyKey}:${newMsg.offer_amount || ''}`;
 
   if (myIds.has(String(newMsg.sender_id || ''))) {
     const pendingIdx = activeChatDrawerMessages.findIndex(
       m => m._pending &&
         myIds.has(String(m.sender_id || '')) &&
-        String(m.content || m.message_text || '').trim() === bodyKey &&
+        String(m.message_text || m.content || '').trim() === bodyKey &&
         String(m.offer_amount || '') === String(newMsg.offer_amount || '')
     );
     if (pendingIdx !== -1) {
@@ -9155,8 +9195,8 @@ function handleIncomingRealtimeMessage(newMsg, eventType = 'INSERT') {
   saveDrawerMessagesToStorage(activeChatDrawerContext.conversationId, activeChatDrawerMessages);
   renderDrawerMessages();
 
-  if (myIds.has(String(newMsg.receiver_id || '')) && typeof SupabaseService !== 'undefined') {
-    SupabaseService.markConversationRead?.(activeChatDrawerContext.conversationId, String(newMsg.receiver_id));
+  if (!myIds.has(String(newMsg.sender_id || '')) && activeChatDrawerContext.buyerAuthId && typeof SupabaseService !== 'undefined') {
+    SupabaseService.markConversationRead?.(activeChatDrawerContext.conversationId, activeChatDrawerContext.buyerAuthId);
   }
 }
 
@@ -9171,8 +9211,25 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
     return;
   }
 
-  const myIds = [String(currentUser.studentId || ''), String(currentUser.id || '')].filter(Boolean);
-  if (myIds.includes(String(target.peerId))) {
+  const authUserUuid = (typeof SupabaseService !== 'undefined' && typeof SupabaseService.getAuthenticatedUserUuid === 'function')
+    ? await SupabaseService.getAuthenticatedUserUuid()
+    : (isValidUuidValue(currentUser.id) ? currentUser.id : null);
+
+  if (!authUserUuid) {
+    pendingAuthAction = () => openChatDrawer(targetOrConfig, initialMessageText);
+    closeDetailsModal();
+    showToast({
+      title: 'Supabase Sign-In Required',
+      message: 'Please sign in with an active @nub.ac.bd Supabase account to use live peer messaging.',
+      type: 'warning',
+      icon: 'fa-solid fa-user-lock'
+    });
+    openAuthModal('login', `Sign in with your @nub.ac.bd account to chat with ${target.peerName}.`);
+    return;
+  }
+
+  const myIds = [String(currentUser.studentId || ''), String(currentUser.id || ''), String(authUserUuid)].filter(Boolean);
+  if ((target.peerAuthId && String(target.peerAuthId) === String(authUserUuid)) || (!target.peerAuthId && myIds.includes(String(target.peerId)))) {
     showToast({
       title: 'Action Not Allowed',
       message: 'You cannot start a 1-on-1 chat with yourself on your own listing.',
@@ -9181,7 +9238,10 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
     return;
   }
 
-  // Close competing overlays cleanly
+  // Pause hero slider & close competing overlays cleanly
+  if (typeof window.pauseHeroSliderForOverlay === 'function') {
+    window.pauseHeroSliderForOverlay();
+  }
   closeDetailsModal();
   closeChatModal();
   closeInboxDrawer();
@@ -9197,105 +9257,132 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
     activeRealtimeChatChannel = null;
   }
 
-  const conversationId = buildConversationId(target.itemId, currentUser.studentId, target.peerId);
-  activeChatDrawerContext = {
-    conversationId,
-    itemId: target.itemId,
-    itemTitle: target.itemTitle,
-    peerId: target.peerId,
-    peerName: target.peerName,
-    peerAvatar: target.peerAvatar
-  };
-
-  seenDrawerMessageKeys.clear();
-  activeChatDrawerMessages = loadDrawerMessagesFromStorage(conversationId);
-  activeChatDrawerMessages.forEach(m => seenDrawerMessageKeys.add(getMessageDedupeFingerprint(m)));
-
-  updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connecting...', true);
+  updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connecting...', false);
+  showPeerDrawerBackdrop();
 
   drawer.classList.remove('hidden');
   requestAnimationFrame(() => {
     drawer.classList.remove('translate-x-full');
   });
 
-  if (activeChatDrawerMessages.length > 0) {
-    renderDrawerMessages();
-  } else if (container) {
+  if (container) {
     container.innerHTML = `
       <div class="flex items-center justify-center py-10 text-xs text-slate-400 gap-2">
-        <i class="fa-solid fa-circle-notch fa-spin text-indigo-500"></i>
-        <span>Loading conversation...</span>
+        <i class="fa-solid fa-circle-notch fa-spin text-orange-500"></i>
+        <span>Connecting to Supabase chat...</span>
       </div>
     `;
   }
 
-  ensureLocalChatBroadcastChannel();
+  // Fetch or create the conversation row in Supabase public.conversations
+  let dbConversationId = target.conversationId || null;
+  let dbConversationRow = null;
+
+  if (!dbConversationId && typeof SupabaseService !== 'undefined' && typeof SupabaseService.getOrCreateConversation === 'function') {
+    const convRes = await SupabaseService.getOrCreateConversation({
+      itemId: target.itemId,
+      buyerId: authUserUuid,
+      sellerId: target.peerAuthId,
+      peerStudentId: target.peerStudentId || target.peerId
+    });
+
+    if (!convRes || !convRes.success || !convRes.data) {
+      const errMsg = convRes?.error || 'Could not initialize conversation in Supabase.';
+      console.error('Supabase conversation init error:', errMsg, convRes);
+      updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connection Error', false);
+      showToast({
+        title: 'Chat Connection Error',
+        message: errMsg,
+        type: 'error',
+        icon: 'fa-solid fa-triangle-exclamation'
+      });
+      if (container) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center px-5 py-10 text-slate-500">
+            <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mb-3"><i class="fa-solid fa-circle-exclamation"></i></div>
+            <p class="text-xs font-bold text-slate-800 mb-1">Unable to connect to live chat</p>
+            <p class="text-[11px] text-rose-600 leading-relaxed">${escapeHtml(errMsg)}</p>
+          </div>
+        `;
+      }
+      return;
+    }
+    dbConversationRow = convRes.data;
+    dbConversationId = dbConversationRow.id;
+  }
+
+  if (!dbConversationId) {
+    updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connection Error', false);
+    return;
+  }
+
+  const resolvedPeerAuthId = dbConversationRow
+    ? (String(dbConversationRow.buyer_id) === String(authUserUuid) ? dbConversationRow.seller_id : dbConversationRow.buyer_id)
+    : target.peerAuthId;
+
+  activeChatDrawerContext = {
+    conversationId: dbConversationId,
+    itemId: target.itemId,
+    itemTitle: target.itemTitle,
+    buyerAuthId: authUserUuid,
+    peerAuthId: resolvedPeerAuthId,
+    peerId: target.peerId,
+    peerStudentId: target.peerStudentId || target.peerId,
+    peerName: target.peerName,
+    peerAvatar: target.peerAvatar
+  };
+
+  if (dbConversationRow && !realtimeInboxConversations.some(c => String(c.id) === String(dbConversationRow.id))) {
+    realtimeInboxConversations.unshift(dbConversationRow);
+  }
+
+  seenDrawerMessageKeys.clear();
+  activeChatDrawerMessages = [];
 
   if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.subscribeToConversation === 'function') {
     activeRealtimeChatChannel = SupabaseService.subscribeToConversation(
-      conversationId,
+      dbConversationId,
       (incomingMsg, eventType) => {
         handleIncomingRealtimeMessage(incomingMsg, eventType || 'INSERT');
       },
       (subStatus) => {
-        if (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== conversationId) return;
+        if (!activeChatDrawerContext || String(activeChatDrawerContext.conversationId) !== String(dbConversationId)) return;
         if (subStatus === 'SUBSCRIBED') {
-          updateChatDrawerHeader(target.itemTitle, target.peerName, 'Realtime Connected', true);
-        } else if (subStatus === 'CHANNEL_ERROR' || subStatus === 'TIMED_OUT') {
-          updateChatDrawerHeader(target.itemTitle, target.peerName, 'Local Sync', false);
+          updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connected (Live)', true);
+        } else if (subStatus === 'CHANNEL_ERROR' || subStatus === 'TIMED_OUT' || subStatus === 'CLOSED') {
+          updateChatDrawerHeader(target.itemTitle, target.peerName, 'Realtime Disconnected', false);
         }
       }
     );
   }
 
-  // Mark local inbox copy as read immediately for instant badge responsiveness
-  let localReadChanged = false;
-  realtimeInboxMessages.forEach(m => {
-    if (m.conversation_id === conversationId && myIds.includes(String(m.receiver_id || '')) && m.is_read === false) {
-      m.is_read = true;
-      localReadChanged = true;
-    }
-  });
-  activeChatDrawerMessages.forEach(m => {
-    if (myIds.includes(String(m.receiver_id || '')) && m.is_read === false) {
-      m.is_read = true;
-      localReadChanged = true;
-    }
-  });
-  if (localReadChanged) {
-    saveDrawerMessagesToStorage(conversationId, activeChatDrawerMessages);
-    updateUnreadMessagesBadges();
-  }
-
   if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.fetchMessages === 'function') {
     try {
-      const res = await SupabaseService.fetchMessages(conversationId);
-      if (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== conversationId) return;
+      const res = await SupabaseService.fetchMessages(dbConversationId);
+      if (!activeChatDrawerContext || String(activeChatDrawerContext.conversationId) !== String(dbConversationId)) return;
 
       if (res && res.success && Array.isArray(res.data)) {
-        const cloudMsgs = res.data;
-        const localOnly = activeChatDrawerMessages.filter(m => String(m.id || '').startsWith('local-') && m._pending);
-        activeChatDrawerMessages = [...cloudMsgs, ...localOnly];
+        activeChatDrawerMessages = res.data;
         seenDrawerMessageKeys.clear();
         activeChatDrawerMessages.forEach(m => seenDrawerMessageKeys.add(getMessageDedupeFingerprint(m)));
-        saveDrawerMessagesToStorage(conversationId, activeChatDrawerMessages);
-        updateChatDrawerHeader(target.itemTitle, target.peerName, 'Realtime Connected', true);
 
-        for (const idVal of myIds) {
-          await SupabaseService.markConversationRead?.(conversationId, idVal);
-        }
+        await SupabaseService.markConversationRead?.(dbConversationId, authUserUuid);
         realtimeInboxMessages.forEach(m => {
-          if (m.conversation_id === conversationId && myIds.includes(String(m.receiver_id || ''))) {
+          if (String(m.conversation_id) === String(dbConversationId) && String(m.sender_id) !== String(authUserUuid)) {
             m.is_read = true;
           }
         });
         updateUnreadMessagesBadges();
       } else {
-        updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connected (Local)', false);
+        const fetchErr = res?.error || 'Failed to load messages from Supabase.';
+        console.error('openChatDrawer fetchMessages error:', fetchErr);
+        showToast({ title: 'Message Load Error', message: fetchErr, type: 'error' });
+        updateChatDrawerHeader(target.itemTitle, target.peerName, 'Sync Error', false);
       }
     } catch (err) {
-      console.warn('openChatDrawer fetchMessages notice:', err);
-      updateChatDrawerHeader(target.itemTitle, target.peerName, 'Connected (Local)', false);
+      console.error('openChatDrawer fetchMessages exception:', err);
+      showToast({ title: 'Message Load Error', message: err.message || String(err), type: 'error' });
+      updateChatDrawerHeader(target.itemTitle, target.peerName, 'Sync Error', false);
     }
   }
 
@@ -9317,13 +9404,23 @@ function closeChatDrawer() {
   }
   activeChatDrawerContext = null;
 
-  if (!drawer) return;
-  drawer.classList.add('translate-x-full');
-  setTimeout(() => {
-    if (!activeChatDrawerContext) {
-      drawer.classList.add('hidden');
+  if (drawer) {
+    drawer.classList.add('translate-x-full');
+    setTimeout(() => {
+      if (!activeChatDrawerContext) {
+        drawer.classList.add('hidden');
+        hidePeerDrawerBackdrop();
+        if (typeof window.resumeHeroSliderForOverlay === 'function') {
+          window.resumeHeroSliderForOverlay();
+        }
+      }
+    }, 300);
+  } else {
+    hidePeerDrawerBackdrop();
+    if (typeof window.resumeHeroSliderForOverlay === 'function') {
+      window.resumeHeroSliderForOverlay();
     }
-  }, 300);
+  }
 }
 
 let isSendingDrawerMessage = false;
@@ -9474,6 +9571,19 @@ async function sendRealtimeDrawerMessage(content, extraFields = {}) {
   if (!content || !activeChatDrawerContext || !currentUser) return;
 
   const ctx = activeChatDrawerContext;
+  const senderUuid = (typeof SupabaseService !== 'undefined' && typeof SupabaseService.getAuthenticatedUserUuid === 'function')
+    ? await SupabaseService.getAuthenticatedUserUuid()
+    : (isValidUuidValue(ctx.buyerAuthId) ? ctx.buyerAuthId : null);
+
+  if (!senderUuid) {
+    showToast({
+      title: 'Supabase Sign-In Required',
+      message: 'Active Supabase authentication session required to send messages.',
+      type: 'error'
+    });
+    return;
+  }
+
   const localTempId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const nowIso = new Date().toISOString();
 
@@ -9483,10 +9593,10 @@ async function sendRealtimeDrawerMessage(content, extraFields = {}) {
     conversation_id: ctx.conversationId,
     item_id: ctx.itemId,
     item_title: ctx.itemTitle,
-    sender_id: String(currentUser.studentId || currentUser.id || '202110045'),
+    sender_id: senderUuid,
     sender_name: currentUser.name || 'Verified Student',
     sender_avatar: currentUser.avatar || currentUser.avatar_url || null,
-    receiver_id: String(ctx.peerId),
+    receiver_id: String(ctx.peerAuthId || ctx.peerId || ''),
     receiver_name: ctx.peerName,
     content,
     message_text: extraFields.message_text || content,
@@ -9498,82 +9608,125 @@ async function sendRealtimeDrawerMessage(content, extraFields = {}) {
   };
 
   seenDrawerMessageKeys.add(getMessageDedupeFingerprint(optimisticMsg));
-  seenDrawerMessageKeys.add(`txt:${optimisticMsg.sender_id}:${content}:${optimisticMsg.offer_amount || ''}`);
+  seenDrawerMessageKeys.add(`txt:${senderUuid}:${content}:${optimisticMsg.offer_amount || ''}`);
   activeChatDrawerMessages.push(optimisticMsg);
-  saveDrawerMessagesToStorage(ctx.conversationId, activeChatDrawerMessages);
   renderDrawerMessages();
 
-  const bc = ensureLocalChatBroadcastChannel();
-  if (bc) {
-    try {
-      bc.postMessage({ type: 'new_message', message: { ...optimisticMsg, _pending: false } });
-    } catch (e) {}
+  if (typeof SupabaseService === 'undefined' || typeof SupabaseService.sendMessage !== 'function') {
+    activeChatDrawerMessages = activeChatDrawerMessages.filter(m => m.id !== localTempId);
+    renderDrawerMessages();
+    showToast({ title: 'Message Error', message: 'SupabaseService.sendMessage is unavailable.', type: 'error' });
+    return;
   }
 
-  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.sendMessage === 'function') {
-    try {
-      const res = await SupabaseService.sendMessage(optimisticMsg);
-      if (res && res.success && res.data) {
-        const mergedRecord = {
-          ...res.data,
-          message_text: res.data.message_text || optimisticMsg.message_text,
-          offer_amount: res.data.offer_amount !== undefined && res.data.offer_amount !== null ? res.data.offer_amount : optimisticMsg.offer_amount,
-          offer_status: res.data.offer_status || optimisticMsg.offer_status,
-          _pending: false
-        };
-        const idx = activeChatDrawerMessages.findIndex(m => m.id === localTempId);
-        if (idx !== -1) {
-          activeChatDrawerMessages[idx] = mergedRecord;
-          seenDrawerMessageKeys.add(getMessageDedupeFingerprint(mergedRecord));
-          saveDrawerMessagesToStorage(ctx.conversationId, activeChatDrawerMessages);
-          renderDrawerMessages();
-        }
-        if (activeRealtimeChatChannel && typeof activeRealtimeChatChannel.send === 'function') {
-          activeRealtimeChatChannel.send({
-            type: 'broadcast',
-            event: 'new_message',
-            payload: mergedRecord
-          }).catch(() => {});
-        }
-      } else {
-        const idx = activeChatDrawerMessages.findIndex(m => m.id === localTempId);
-        if (idx !== -1) {
-          activeChatDrawerMessages[idx]._pending = false;
-          saveDrawerMessagesToStorage(ctx.conversationId, activeChatDrawerMessages);
-          renderDrawerMessages();
-        }
-      }
-    } catch (err) {
-      console.warn('sendRealtimeDrawerMessage cloud notice:', err);
+  try {
+    const res = await SupabaseService.sendMessage({
+      conversation_id: ctx.conversationId,
+      sender_id: senderUuid,
+      message_text: extraFields.message_text || content,
+      offer_amount: optimisticMsg.offer_amount,
+      offer_status: optimisticMsg.offer_status
+    });
+
+    if (!res || !res.success || !res.data) {
+      const errMsg = res?.error || 'Could not save message to Supabase public.messages.';
+      console.error('Supabase public.messages INSERT failed:', errMsg, res);
+      activeChatDrawerMessages = activeChatDrawerMessages.filter(m => m.id !== localTempId);
+      renderDrawerMessages();
+      showToast({
+        title: 'Message Send Failed',
+        message: `Supabase error: ${errMsg}`,
+        type: 'error',
+        icon: 'fa-solid fa-triangle-exclamation'
+      });
+      return;
     }
-  }
 
-  realtimeInboxMessages.unshift({ ...optimisticMsg, _pending: false });
-  updateUnreadMessagesBadges();
+    const mergedRecord = {
+      ...res.data,
+      sender_name: currentUser.name || 'Verified Student',
+      message_text: res.data.message_text || optimisticMsg.message_text,
+      offer_amount: res.data.offer_amount !== undefined && res.data.offer_amount !== null ? res.data.offer_amount : optimisticMsg.offer_amount,
+      offer_status: res.data.offer_status || optimisticMsg.offer_status,
+      _pending: false
+    };
 
-  const inboxDrawer = document.getElementById('inboxDrawer');
-  if (inboxDrawer && !inboxDrawer.classList.contains('hidden')) {
-    renderInboxConversations();
-  }
-  const dashMessagesPanel = document.getElementById('dashMessagesPanel');
-  if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
-    renderDashboardMessagesPanel();
+    const idx = activeChatDrawerMessages.findIndex(m => m.id === localTempId);
+    if (idx !== -1) {
+      activeChatDrawerMessages[idx] = mergedRecord;
+      seenDrawerMessageKeys.add(getMessageDedupeFingerprint(mergedRecord));
+      renderDrawerMessages();
+    }
+
+    // Update cached inbox state immediately
+    const convIdx = realtimeInboxConversations.findIndex(c => String(c.id) === String(ctx.conversationId));
+    if (convIdx !== -1) {
+      realtimeInboxConversations[convIdx] = {
+        ...realtimeInboxConversations[convIdx],
+        last_message: mergedRecord.offer_amount
+          ? `Price Offer: ৳${Number(mergedRecord.offer_amount).toLocaleString()} (${mergedRecord.offer_status || 'Pending'})`
+          : mergedRecord.message_text,
+        updated_at: mergedRecord.created_at || nowIso
+      };
+    }
+    if (!realtimeInboxMessages.some(m => String(m.id) === String(mergedRecord.id))) {
+      realtimeInboxMessages.push(mergedRecord);
+    }
+    updateUnreadMessagesBadges();
+
+    if (activeRealtimeChatChannel && typeof activeRealtimeChatChannel.send === 'function') {
+      activeRealtimeChatChannel.send({
+        type: 'broadcast',
+        event: 'new_message',
+        payload: mergedRecord
+      }).catch(() => {});
+    }
+
+    const inboxDrawer = document.getElementById('inboxDrawer');
+    if (inboxDrawer && !inboxDrawer.classList.contains('hidden')) {
+      renderInboxConversations();
+    }
+    const dashMessagesPanel = document.getElementById('dashMessagesPanel');
+    if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
+      renderDashboardMessagesPanel();
+    }
+  } catch (err) {
+    console.error('sendRealtimeDrawerMessage exception:', err);
+    activeChatDrawerMessages = activeChatDrawerMessages.filter(m => m.id !== localTempId);
+    renderDrawerMessages();
+    showToast({
+      title: 'Message Send Failed',
+      message: `Supabase error: ${err.message || String(err)}`,
+      type: 'error'
+    });
   }
 }
 
-function handleGlobalIncomingInboxMessage(newMsg, eventType = 'INSERT') {
-  if (!newMsg || !currentUser) return;
+function handleGlobalIncomingInboxMessage(record, eventType = 'INSERT', sourceTable = 'messages') {
+  if (!record || !currentUser) return;
+
+  if (sourceTable === 'conversations') {
+    const convIdx = realtimeInboxConversations.findIndex(c => String(c.id) === String(record.id));
+    if (convIdx !== -1) {
+      realtimeInboxConversations[convIdx] = { ...realtimeInboxConversations[convIdx], ...record };
+    } else {
+      realtimeInboxConversations.unshift(record);
+    }
+    refreshUserInboxConversations();
+    return;
+  }
+
+  const belongsToUserConv = realtimeInboxConversations.some(c => String(c.id) === String(record.conversation_id));
+  if (!belongsToUserConv) {
+    // Refresh from Supabase to verify if a new conversation for this user was created
+    refreshUserInboxConversations();
+    return;
+  }
 
   if (eventType === 'UPDATE') {
-    const idx = realtimeInboxMessages.findIndex(m => m.id && newMsg.id && String(m.id) === String(newMsg.id));
+    const idx = realtimeInboxMessages.findIndex(m => m.id && record.id && String(m.id) === String(record.id));
     if (idx !== -1) {
-      realtimeInboxMessages[idx] = { ...realtimeInboxMessages[idx], ...newMsg };
-    }
-    const existingThread = loadDrawerMessagesFromStorage(newMsg.conversation_id);
-    const localIdx = existingThread.findIndex(m => m.id && newMsg.id && String(m.id) === String(newMsg.id));
-    if (localIdx !== -1) {
-      existingThread[localIdx] = { ...existingThread[localIdx], ...newMsg };
-      saveDrawerMessagesToStorage(newMsg.conversation_id, existingThread);
+      realtimeInboxMessages[idx] = { ...realtimeInboxMessages[idx], ...record };
     }
     updateUnreadMessagesBadges();
     const inboxDrawer = document.getElementById('inboxDrawer');
@@ -9583,15 +9736,20 @@ function handleGlobalIncomingInboxMessage(newMsg, eventType = 'INSERT') {
     return;
   }
 
-  const already = realtimeInboxMessages.some(m => m.id && newMsg.id && String(m.id) === String(newMsg.id));
+  const already = realtimeInboxMessages.some(m => m.id && record.id && String(m.id) === String(record.id));
   if (!already) {
-    realtimeInboxMessages.unshift(newMsg);
+    realtimeInboxMessages.push(record);
   }
 
-  const existingThread = loadDrawerMessagesFromStorage(newMsg.conversation_id);
-  if (!existingThread.some(m => m.id && newMsg.id && String(m.id) === String(newMsg.id))) {
-    existingThread.push(newMsg);
-    saveDrawerMessagesToStorage(newMsg.conversation_id, existingThread);
+  const convIdx = realtimeInboxConversations.findIndex(c => String(c.id) === String(record.conversation_id));
+  if (convIdx !== -1) {
+    realtimeInboxConversations[convIdx] = {
+      ...realtimeInboxConversations[convIdx],
+      last_message: record.offer_amount
+        ? `Price Offer: ৳${Number(record.offer_amount).toLocaleString()} (${record.offer_status || 'Pending'})`
+        : (record.message_text || ''),
+      updated_at: record.created_at || new Date().toISOString()
+    };
   }
 
   updateUnreadMessagesBadges();
@@ -9606,11 +9764,14 @@ function handleGlobalIncomingInboxMessage(newMsg, eventType = 'INSERT') {
   }
 
   const myIds = new Set([String(currentUser.studentId || ''), String(currentUser.id || '')].filter(Boolean));
-  if (!myIds.has(String(newMsg.sender_id || '')) && (!activeChatDrawerContext || activeChatDrawerContext.conversationId !== newMsg.conversation_id)) {
-    const preview = newMsg.offer_amount ? `Price Offer: ৳${newMsg.offer_amount}` : (newMsg.message_text || newMsg.content);
+  if (!myIds.has(String(record.sender_id || '')) && (!activeChatDrawerContext || String(activeChatDrawerContext.conversationId) !== String(record.conversation_id))) {
+    const conv = realtimeInboxConversations.find(c => String(c.id) === String(record.conversation_id));
+    const peerProfile = realtimeInboxProfilesMap[String(record.sender_id || '')];
+    const itemMeta = conv ? (realtimeInboxItemsMap[String(conv.item_id)] || items.find(it => String(it.id) === String(conv.item_id))) : null;
+    const preview = record.offer_amount ? `Price Offer: ৳${record.offer_amount}` : (record.message_text || '');
     showToast({
-      title: `New message from ${newMsg.sender_name || 'Peer'}`,
-      message: `${newMsg.item_title ? `[${newMsg.item_title}] ` : ''}${preview}`,
+      title: `New message from ${peerProfile?.full_name || 'Peer'}`,
+      message: `${itemMeta?.title ? `[${itemMeta.title}] ` : ''}${preview}`,
       type: 'info',
       icon: 'fa-regular fa-comments'
     });
@@ -9624,9 +9785,24 @@ async function refreshUserInboxConversations() {
   }
 
   try {
-    const res = await SupabaseService.fetchUserConversations(currentUser.studentId, currentUser.id);
-    if (res && res.success && Array.isArray(res.data)) {
-      realtimeInboxMessages = res.data;
+    const authUuid = (typeof SupabaseService.getAuthenticatedUserUuid === 'function')
+      ? await SupabaseService.getAuthenticatedUserUuid()
+      : (isValidUuidValue(currentUser.id) ? currentUser.id : null);
+
+    if (!authUuid) {
+      realtimeInboxConversations = [];
+      realtimeInboxMessages = [];
+      updateUnreadMessagesBadges();
+      return;
+    }
+
+    const res = await SupabaseService.fetchUserConversations(authUuid, currentUser.id);
+    if (res && res.success) {
+      realtimeInboxConversations = Array.isArray(res.conversations) ? res.conversations : [];
+      realtimeInboxMessages = Array.isArray(res.data) ? res.data : [];
+      if (res.profilesMap) {
+        realtimeInboxProfilesMap = Object.assign({}, realtimeInboxProfilesMap, res.profilesMap);
+      }
       if (res.itemsMap) {
         realtimeInboxItemsMap = Object.assign({}, realtimeInboxItemsMap, res.itemsMap);
       }
@@ -9646,9 +9822,7 @@ async function refreshUserInboxConversations() {
   }
 }
 
-function initRealtimeUserInbox() {
-  ensureLocalChatBroadcastChannel();
-
+async function initRealtimeUserInbox() {
   if (activeRealtimeInboxChannel && typeof SupabaseService !== 'undefined') {
     SupabaseService.unsubscribeChannel?.(activeRealtimeInboxChannel);
     activeRealtimeInboxChannel = null;
@@ -9658,30 +9832,30 @@ function initRealtimeUserInbox() {
     activeRealtimeInboxAuthChannel = null;
   }
 
-  if (!currentUser || (!currentUser.studentId && !currentUser.id)) {
+  const authUuid = (typeof SupabaseService !== 'undefined' && typeof SupabaseService.getAuthenticatedUserUuid === 'function')
+    ? await SupabaseService.getAuthenticatedUserUuid()
+    : (isValidUuidValue(currentUser?.id) ? currentUser.id : null);
+
+  if (!currentUser || !authUuid) {
+    realtimeInboxConversations = [];
     realtimeInboxMessages = [];
     updateUnreadMessagesBadges();
     return;
   }
 
-  const handleGlobalEvent = (incoming, eventType) => {
-    if (activeChatDrawerContext && incoming.conversation_id === activeChatDrawerContext.conversationId) {
+  const handleGlobalEvent = (incoming, eventType, sourceTable) => {
+    if (sourceTable === 'messages' && activeChatDrawerContext && String(incoming.conversation_id) === String(activeChatDrawerContext.conversationId)) {
       handleIncomingRealtimeMessage(incoming, eventType || 'INSERT');
     } else {
-      handleGlobalIncomingInboxMessage(incoming, eventType || 'INSERT');
+      handleGlobalIncomingInboxMessage(incoming, eventType || 'INSERT', sourceTable || 'messages');
     }
   };
 
   if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.subscribeToUserInbox === 'function') {
-    if (currentUser.studentId) {
-      activeRealtimeInboxChannel = SupabaseService.subscribeToUserInbox(currentUser.studentId, handleGlobalEvent);
-    }
-    if (currentUser.id && String(currentUser.id) !== String(currentUser.studentId || '')) {
-      activeRealtimeInboxAuthChannel = SupabaseService.subscribeToUserInbox(currentUser.id, handleGlobalEvent);
-    }
+    activeRealtimeInboxChannel = SupabaseService.subscribeToUserInbox(authUuid, handleGlobalEvent);
   }
 
-  refreshUserInboxConversations();
+  await refreshUserInboxConversations();
 }
 
 function teardownRealtimeMessaging() {
@@ -9697,71 +9871,64 @@ function teardownRealtimeMessaging() {
     SupabaseService.unsubscribeChannel?.(activeRealtimeChatChannel);
     activeRealtimeChatChannel = null;
   }
+  realtimeInboxConversations = [];
   realtimeInboxMessages = [];
   updateUnreadMessagesBadges();
 }
 
 function getGroupedConversationsForCurrentUser() {
   if (!currentUser) return [];
-  const myIds = new Set([String(currentUser.studentId || ''), String(currentUser.id || '')].filter(Boolean));
-  const map = new Map();
+  const myIds = new Set([String(currentUser.id || ''), String(currentUser.studentId || '')].filter(Boolean));
+  const threads = [];
 
-  const allMessages = [...realtimeInboxMessages];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(`${REALTIME_CHAT_STORAGE_KEY}_`)) {
-        const list = JSON.parse(localStorage.getItem(k) || '[]');
-        if (Array.isArray(list)) {
-          list.forEach(m => {
-            if (myIds.has(String(m.sender_id || '')) || myIds.has(String(m.receiver_id || ''))) {
-              if (!allMessages.some(existing => existing.id && m.id && String(existing.id) === String(m.id))) {
-                allMessages.push(m);
-              }
-            }
-          });
-        }
-      }
-    }
-  } catch (e) {}
+  const sortedConvs = [...realtimeInboxConversations].sort(
+    (a, b) => new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime()
+  );
 
-  allMessages.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+  sortedConvs.forEach(conv => {
+    const convId = conv.id;
+    if (convId === null || convId === undefined) return;
+    const isBuyer = myIds.has(String(conv.buyer_id || ''));
+    const peerAuthId = isBuyer ? String(conv.seller_id || '') : String(conv.buyer_id || '');
+    const peerProfile = realtimeInboxProfilesMap[peerAuthId] || {};
+    const localItem = items.find(it => String(it.id) === String(conv.item_id));
+    const remoteItem = realtimeInboxItemsMap[String(conv.item_id)];
 
-  allMessages.forEach(m => {
-    const convId = m.conversation_id;
-    if (!convId) return;
-    const isSender = myIds.has(String(m.sender_id || ''));
-    const peerId = isSender ? String(m.receiver_id) : String(m.sender_id);
-    const peerName = isSender ? (m.receiver_name || `Student ${peerId}`) : (m.sender_name || `Student ${peerId}`);
+    const convMsgs = realtimeInboxMessages.filter(m => String(m.conversation_id) === String(convId));
+    const lastMsg = convMsgs.length > 0 ? convMsgs[convMsgs.length - 1] : null;
+    const unreadCount = convMsgs.reduce((cnt, m) => {
+      return (!myIds.has(String(m.sender_id || '')) && m.is_read === false) ? cnt + 1 : cnt;
+    }, 0);
 
-    if (!map.has(convId)) {
-      const localItem = items.find(it => String(it.id) === String(m.item_id));
-      const remoteItem = realtimeInboxItemsMap[String(m.item_id)];
-      const thumb = localItem?.image || sanitizeSeedItemImage(remoteItem?.image_url, m.item_title || remoteItem?.title || '', remoteItem?.category || '');
-      const title = localItem?.title || remoteItem?.title || m.item_title || 'Marketplace Discussion';
-      const priceLabel = localItem?.priceLabel || remoteItem?.price_label || (remoteItem?.price ? `৳${remoteItem.price}` : '');
-      const preview = m.offer_amount ? `🏷️ Price Offer: ৳${Number(m.offer_amount).toLocaleString()} (${m.offer_status || 'Pending'})` : (m.message_text || m.content || '');
+    const preview = lastMsg
+      ? (lastMsg.offer_amount
+          ? `🏷️ Price Offer: ৳${Number(lastMsg.offer_amount).toLocaleString()} (${lastMsg.offer_status || 'Pending'})`
+          : (lastMsg.message_text || ''))
+      : (conv.last_message || 'Tap to open conversation');
 
-      map.set(convId, {
-        conversationId: convId,
-        itemId: m.item_id || 'general',
-        itemTitle: title,
-        itemThumbnail: thumb,
-        itemPriceLabel: priceLabel,
-        peerId,
-        peerName,
-        lastMessage: preview,
-        lastAt: m.created_at,
-        unreadCount: 0
-      });
-    }
-    const thread = map.get(convId);
-    if (!isSender && m.is_read === false) {
-      thread.unreadCount += 1;
-    }
+    const title = localItem?.title || remoteItem?.title || 'Marketplace Discussion';
+    const thumb = localItem?.image || sanitizeSeedItemImage(remoteItem?.image_url, title, remoteItem?.category || '');
+    const priceLabel = localItem?.priceLabel || remoteItem?.price_label || (remoteItem?.price ? `৳${remoteItem.price}` : '');
+    const peerName = peerProfile.full_name || localItem?.seller?.name || 'Verified Student';
+    const peerStudentId = peerProfile.student_id || localItem?.seller?.studentId || peerAuthId;
+
+    threads.push({
+      conversationId: convId,
+      itemId: conv.item_id !== null && conv.item_id !== undefined ? String(conv.item_id) : 'general',
+      itemTitle: title,
+      itemThumbnail: thumb,
+      itemPriceLabel: priceLabel,
+      peerId: peerAuthId,
+      peerAuthId,
+      peerStudentId,
+      peerName,
+      lastMessage: preview,
+      lastAt: lastMsg?.created_at || conv.updated_at || conv.created_at,
+      unreadCount
+    });
   });
 
-  return Array.from(map.values());
+  return threads;
 }
 
 function updateUnreadMessagesBadges() {
@@ -9795,10 +9962,14 @@ async function openInboxDrawer() {
     return;
   }
 
+  if (typeof window.pauseHeroSliderForOverlay === 'function') {
+    window.pauseHeroSliderForOverlay();
+  }
   closeChatDrawer();
   const drawer = document.getElementById('inboxDrawer');
   if (!drawer) return;
 
+  showPeerDrawerBackdrop();
   drawer.classList.remove('hidden');
   requestAnimationFrame(() => {
     drawer.classList.remove('translate-x-full');
@@ -9815,6 +9986,10 @@ function closeInboxDrawer() {
   setTimeout(() => {
     if (drawer.classList.contains('translate-x-full')) {
       drawer.classList.add('hidden');
+      hidePeerDrawerBackdrop();
+      if (typeof window.resumeHeroSliderForOverlay === 'function') {
+        window.resumeHeroSliderForOverlay();
+      }
     }
   }, 300);
 }
@@ -9835,27 +10010,29 @@ function renderInboxConversations() {
   if (threads.length === 0) {
     container.innerHTML = `
       <div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 text-slate-400">
-        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mb-3 text-lg">
+        <div class="w-12 h-12 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center mb-3 text-lg">
           <i class="fa-regular fa-comments"></i>
         </div>
         <p class="text-xs font-bold text-slate-700 mb-1">No Conversations Yet</p>
-        <p class="text-[11px] leading-relaxed">Open any marketplace item and click <strong>Chat / Make Offer</strong> to message a seller in real time.</p>
+        <p class="text-[11px] leading-relaxed">Open any marketplace item and click <strong>Chat with Seller</strong> to message a peer in real time.</p>
       </div>
     `;
     return;
   }
 
   container.innerHTML = threads.map(t => {
+    const convArg = typeof t.conversationId === 'number' ? t.conversationId : `'${String(t.conversationId).replace(/'/g, "\\'")}'`;
     const safeItemId = String(t.itemId).replace(/'/g, "\\'");
     const safeTitle = String(t.itemTitle).replace(/'/g, "\\'");
-    const safePeerId = String(t.peerId).replace(/'/g, "\\'");
+    const safePeerAuthId = String(t.peerAuthId || t.peerId).replace(/'/g, "\\'");
+    const safePeerStudentId = String(t.peerStudentId || '').replace(/'/g, "\\'");
     const safePeerName = String(t.peerName).replace(/'/g, "\\'");
     const hasUnread = t.unreadCount > 0;
 
     return `
       <button type="button"
-              onclick="openChatDrawer({ itemId: '${safeItemId}', itemTitle: '${safeTitle}', peerId: '${safePeerId}', peerName: '${safePeerName}' });"
-              class="inbox-thread-row w-full text-left p-3 rounded-2xl border ${hasUnread ? 'border-indigo-300 bg-indigo-50/50 shadow-xs' : 'border-slate-200 bg-white'} hover:border-indigo-300 transition flex items-center gap-3 cursor-pointer">
+              onclick="openChatDrawer({ conversationId: ${convArg}, itemId: '${safeItemId}', itemTitle: '${safeTitle}', peerId: '${safePeerAuthId}', peerAuthId: '${safePeerAuthId}', peerStudentId: '${safePeerStudentId}', peerName: '${safePeerName}' });"
+              class="inbox-thread-row w-full text-left p-3 rounded-2xl border ${hasUnread ? 'border-orange-300 bg-orange-50/50 shadow-xs' : 'border-slate-200 bg-white'} hover:border-orange-300 transition flex items-center gap-3 cursor-pointer">
         <div class="relative shrink-0">
           <img src="${t.itemThumbnail}"
                alt="${escapeHtml(t.itemTitle)}"
@@ -9868,7 +10045,7 @@ function renderInboxConversations() {
             <h4 class="text-xs font-bold text-slate-900 truncate">${escapeHtml(t.itemTitle)}</h4>
             <span class="text-[10px] text-slate-400 shrink-0">${formatRelativeTimestamp(t.lastAt)}</span>
           </div>
-          <p class="text-[11px] font-semibold text-indigo-600 truncate mt-0.5">${escapeHtml(t.peerName)}${t.itemPriceLabel ? ` &bull; ${escapeHtml(t.itemPriceLabel)}` : ''}</p>
+          <p class="text-[11px] font-semibold text-orange-600 truncate mt-0.5">${escapeHtml(t.peerName)}${t.itemPriceLabel ? ` &bull; ${escapeHtml(t.itemPriceLabel)}` : ''}</p>
           <div class="flex items-center justify-between gap-2 mt-0.5">
             <p class="text-xs ${hasUnread ? 'font-semibold text-slate-900' : 'text-slate-500'} truncate">${escapeHtml(t.lastMessage)}</p>
             ${hasUnread ? `<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-bold">${t.unreadCount}</span>` : ''}

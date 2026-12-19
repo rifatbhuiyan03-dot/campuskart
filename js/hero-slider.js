@@ -24,6 +24,7 @@
     let currentIndex = 0;
     let autoplayTimer = null;
     let resumeTimeout = null;
+    let isOverlayPaused = false;
     let pointerStartX = 0;
     let pointerStartY = 0;
     let isPointerTracking = false;
@@ -59,9 +60,9 @@
 
     function startAutoplay() {
       stopAutoplay();
-      if (prefersReducedMotion || slides.length <= 1) return;
+      if (isOverlayPaused || prefersReducedMotion || slides.length <= 1) return;
       autoplayTimer = setInterval(() => {
-        if (!document.hidden) {
+        if (!document.hidden && !isOverlayPaused) {
           goToSlide(currentIndex + 1, { fromUser: false });
         }
       }, AUTOPLAY_INTERVAL_MS);
@@ -70,10 +71,38 @@
     function pauseAutoplayForUser() {
       stopAutoplay();
       if (resumeTimeout) clearTimeout(resumeTimeout);
+      if (isOverlayPaused) return;
       resumeTimeout = setTimeout(() => {
+        resumeTimeout = null;
         startAutoplay();
       }, USER_PAUSE_MS);
     }
+
+    function anyOverlayDrawerOpen() {
+      const ids = ['chatDrawer', 'inboxDrawer', 'postItemModal', 'authModal'];
+      const hasVisibleOverlay = ids.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      const side = document.getElementById('sideDrawer');
+      const sideOpen = side && !side.classList.contains('-translate-x-full');
+      return hasVisibleOverlay || Boolean(sideOpen);
+    }
+
+    window.pauseHeroSliderForOverlay = function () {
+      isOverlayPaused = true;
+      stopAutoplay();
+      if (resumeTimeout) {
+        clearTimeout(resumeTimeout);
+        resumeTimeout = null;
+      }
+    };
+
+    window.resumeHeroSliderForOverlay = function () {
+      if (anyOverlayDrawerOpen()) return;
+      isOverlayPaused = false;
+      startAutoplay();
+    };
 
     dots.forEach((dot, idx) => {
       dot.addEventListener('click', () => goToSlide(idx, { fromUser: true }));

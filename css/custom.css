@@ -629,6 +629,13 @@ body {
    SLIDE-OVER REALTIME CHAT DRAWER (#chatDrawer)
    ========================================================================== */
 
+#sideDrawer,
+#chatDrawer,
+#inboxDrawer {
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
 #chatDrawer {
   box-shadow: -12px 0 36px -8px rgba(15, 23, 42, 0.18);
 }

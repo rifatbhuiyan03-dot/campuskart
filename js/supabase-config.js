@@ -685,11 +685,136 @@ const SupabaseService = {
   },
 
   /**
-   * Fetch 1-on-1 message history for a deterministic conversation_id
+   * Resolve a seller's auth UUID from an explicit UUID, public.items.seller_id, or public.profiles.student_id
+   */
+  async resolvePeerUserUuid({ peerAuthId = null, peerId = null, peerStudentId = null, itemId = null } = {}) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) return null;
+
+    for (const cand of [peerAuthId, peerId]) {
+      if (this.isValidUuid(cand)) return String(cand).trim();
+    }
+
+    if (itemId !== null && itemId !== undefined && /^\d+$/.test(String(itemId))) {
+      try {
+        const { data: itemRow } = await supabaseClient
+          .from('items')
+          .select('seller_id, user_id')
+          .eq('id', Number(itemId))
+          .maybeSingle();
+        if (this.isValidUuid(itemRow?.seller_id)) return itemRow.seller_id.trim();
+        if (this.isValidUuid(itemRow?.user_id)) return itemRow.user_id.trim();
+      } catch (e) {}
+    }
+
+    const sid = String(peerStudentId || peerId || '').trim();
+    if (sid) {
+      try {
+        const { data: profRow } = await supabaseClient
+          .from('profiles')
+          .select('id')
+          .eq('student_id', sid)
+          .maybeSingle();
+        if (this.isValidUuid(profRow?.id)) return profRow.id.trim();
+      } catch (e) {}
+    }
+
+    return null;
+  },
+
+  /**
+   * Find or create a 1-on-1 conversation row in Supabase public.conversations
+   * Matches item_id (bigint) and buyer_id / seller_id (authenticated user UUIDs)
+   */
+  async getOrCreateConversation({ itemId = null, buyerId = null, sellerId = null, peerStudentId = null } = {}) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'error', error: 'Supabase client is not configured.' };
+    }
+
+    const authBuyerUuid = (await this.getAuthenticatedUserUuid()) || (this.isValidUuid(buyerId) ? String(buyerId).trim() : null);
+    if (!authBuyerUuid) {
+      return { success: false, mode: 'auth_required', error: 'Please sign in with an active @nub.ac.bd Supabase account to chat.' };
+    }
+
+    const authSellerUuid = await this.resolvePeerUserUuid({
+      peerAuthId: sellerId,
+      peerStudentId,
+      itemId
+    });
+    if (!authSellerUuid) {
+      return {
+        success: false,
+        mode: 'error',
+        error: 'This seller does not have a registered Supabase user UUID yet. Please chat on a live Supabase listing.'
+      };
+    }
+
+    if (authBuyerUuid === authSellerUuid) {
+      return { success: false, mode: 'self', error: 'You cannot start a 1-on-1 chat with yourself on your own listing.' };
+    }
+
+    const numericItemId = (itemId !== null && itemId !== undefined && /^\d+$/.test(String(itemId)))
+      ? Number(itemId)
+      : null;
+
+    try {
+      let query = supabaseClient
+        .from('conversations')
+        .select('*')
+        .or(`and(buyer_id.eq.${authBuyerUuid},seller_id.eq.${authSellerUuid}),and(buyer_id.eq.${authSellerUuid},seller_id.eq.${authBuyerUuid})`);
+
+      if (numericItemId !== null) {
+        query = query.eq('item_id', numericItemId);
+      }
+
+      const { data: existingRows, error: findErr } = await query
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      if (findErr) {
+        console.error('Supabase conversations lookup error:', findErr);
+        return { success: false, mode: 'error', error: findErr.message || 'Failed to look up conversation.' };
+      }
+
+      if (Array.isArray(existingRows) && existingRows.length > 0) {
+        return { success: true, mode: 'cloud', data: existingRows[0] };
+      }
+
+      const insertRow = {
+        buyer_id: authBuyerUuid,
+        seller_id: authSellerUuid,
+        updated_at: new Date().toISOString()
+      };
+      if (numericItemId !== null) {
+        insertRow.item_id = numericItemId;
+      }
+
+      const { data: createdRow, error: insertErr } = await supabaseClient
+        .from('conversations')
+        .insert([insertRow])
+        .select()
+        .single();
+
+      if (insertErr) {
+        console.error('Supabase conversations insert error:', insertErr);
+        return { success: false, mode: 'error', error: insertErr.message || 'Failed to create conversation.' };
+      }
+
+      return { success: true, mode: 'cloud', data: createdRow };
+    } catch (err) {
+      console.error('Supabase getOrCreateConversation exception:', err);
+      return { success: false, mode: 'error', error: err.message || String(err) };
+    }
+  },
+
+  /**
+   * Fetch 1-on-1 message history for a public.conversations ID
    */
   async fetchMessages(conversationId) {
-    if (!supabaseClient || !isSupabaseConfigured() || !conversationId) {
-      return { success: false, mode: 'local', data: [] };
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured() || conversationId === null || conversationId === undefined) {
+      return { success: false, mode: 'error', data: [], error: 'Missing Supabase client or conversation_id.' };
     }
 
     try {
@@ -699,65 +824,82 @@ const SupabaseService = {
         .eq('conversation_id', conversationId)
         .order('created_at', { ascending: true });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase fetchMessages error:', error);
+        return { success: false, mode: 'error', data: [], error: error.message || 'Failed to load messages.' };
+      }
       return { success: true, mode: 'cloud', data: data || [] };
     } catch (err) {
-      console.warn('Supabase fetchMessages notice:', err.message);
-      return { success: false, mode: 'local', data: [], error: err.message };
+      console.error('Supabase fetchMessages exception:', err);
+      return { success: false, mode: 'error', data: [], error: err.message || String(err) };
     }
   },
 
   /**
-   * Persist a new 1-on-1 message (including optional price offer fields) into Supabase 'messages' table
+   * Persist a new 1-on-1 message into Supabase public.messages and update conversation summary
    */
   async sendMessage(msgPayload) {
+    if (!supabaseClient) initSupabaseClient();
     if (!supabaseClient || !isSupabaseConfigured()) {
-      return { success: false, mode: 'local', error: 'Supabase not configured' };
+      return { success: false, mode: 'error', error: 'Supabase not configured.' };
     }
 
-    const baseRow = {
+    const senderUuid = (await this.getAuthenticatedUserUuid()) ||
+      (this.isValidUuid(msgPayload.sender_id) ? String(msgPayload.sender_id).trim() : null);
+
+    if (!senderUuid) {
+      return { success: false, mode: 'error', error: 'Please sign in with an active @nub.ac.bd Supabase account to send messages.' };
+    }
+
+    if (msgPayload.conversation_id === null || msgPayload.conversation_id === undefined) {
+      return { success: false, mode: 'error', error: 'Missing conversation_id.' };
+    }
+
+    const textVal = String(msgPayload.message_text || msgPayload.content || '').trim();
+    const row = {
       conversation_id: msgPayload.conversation_id,
-      item_id: msgPayload.item_id || null,
-      item_title: msgPayload.item_title || null,
-      sender_id: String(msgPayload.sender_id),
-      sender_name: msgPayload.sender_name || 'Verified Student',
-      sender_avatar: msgPayload.sender_avatar || null,
-      receiver_id: String(msgPayload.receiver_id),
-      receiver_name: msgPayload.receiver_name || null,
-      content: msgPayload.content || msgPayload.message_text || '',
+      sender_id: senderUuid,
+      message_text: textVal,
       is_read: false
     };
 
-    const fullRow = {
-      ...baseRow,
-      message_text: msgPayload.message_text || msgPayload.content || '',
-      offer_amount: msgPayload.offer_amount !== undefined && msgPayload.offer_amount !== null
-        ? Number(msgPayload.offer_amount)
-        : null,
-      offer_status: msgPayload.offer_status || null
-    };
+    if (msgPayload.offer_amount !== undefined && msgPayload.offer_amount !== null) {
+      row.offer_amount = Number(msgPayload.offer_amount);
+      row.offer_status = msgPayload.offer_status || 'Pending';
+    }
 
     try {
-      let { data, error } = await supabaseClient
+      const { data, error } = await supabaseClient
         .from('messages')
-        .insert([fullRow])
-        .select();
+        .insert([row])
+        .select()
+        .single();
 
-      // Graceful fallback if remote table has not yet applied offer/message_text columns
-      if (error && (error.code === 'PGRST204' || String(error.message || '').includes('column'))) {
-        const retry = await supabaseClient
-          .from('messages')
-          .insert([baseRow])
-          .select();
-        data = retry.data;
-        error = retry.error;
+      if (error) {
+        console.error('Supabase sendMessage insert error:', error);
+        return { success: false, mode: 'error', error: error.message || 'Database insert rejected.' };
       }
 
-      if (error) throw error;
-      return { success: true, mode: 'cloud', data: data?.[0] || fullRow };
+      // Keep parent conversation's last_message and updated_at current for Inbox Realtime sync
+      const previewText = row.offer_amount
+        ? `Price Offer: ৳${Number(row.offer_amount).toLocaleString()} (${row.offer_status || 'Pending'})`
+        : textVal;
+
+      supabaseClient
+        .from('conversations')
+        .update({
+          last_message: previewText,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', msgPayload.conversation_id)
+        .then(({ error: convUpdErr }) => {
+          if (convUpdErr) console.warn('Conversations summary update warning:', convUpdErr.message);
+        });
+
+      return { success: true, mode: 'cloud', data };
     } catch (err) {
-      console.warn('Supabase sendMessage fallback:', err.message);
-      return { success: false, mode: 'local', error: err.message };
+      console.error('Supabase sendMessage exception:', err);
+      return { success: false, mode: 'error', error: err.message || String(err) };
     }
   },
 
@@ -765,8 +907,9 @@ const SupabaseService = {
    * Update offer_status ('Accepted' | 'Declined') on a bargaining message row
    */
   async updateOfferStatus(messageId, offerStatus) {
+    if (!supabaseClient) initSupabaseClient();
     if (!supabaseClient || !isSupabaseConfigured() || !messageId) {
-      return { success: false, mode: 'local', error: 'Supabase not configured' };
+      return { success: false, mode: 'error', error: 'Supabase not configured' };
     }
 
     try {
@@ -774,72 +917,109 @@ const SupabaseService = {
         .from('messages')
         .update({ offer_status: offerStatus })
         .eq('id', messageId)
-        .select();
+        .select()
+        .single();
 
-      if (error) throw error;
-      return { success: true, mode: 'cloud', data: data?.[0] || null };
+      if (error) {
+        console.error('Supabase updateOfferStatus error:', error);
+        return { success: false, mode: 'error', error: error.message };
+      }
+      return { success: true, mode: 'cloud', data };
     } catch (err) {
-      console.warn('Supabase updateOfferStatus fallback:', err.message);
-      return { success: false, mode: 'local', error: err.message };
+      console.error('Supabase updateOfferStatus exception:', err);
+      return { success: false, mode: 'error', error: err.message || String(err) };
     }
   },
 
   /**
-   * Fetch all messages involving a student (as sender or receiver) to build the Inbox
-   * Also fetches matching item metadata (title, image_url, price) when available.
+   * Fetch all conversations and messages for an authenticated user UUID from public.conversations + public.messages
    */
-  async fetchUserConversations(studentId, extraUserId = null) {
-    if (!supabaseClient || !isSupabaseConfigured() || !studentId) {
-      return { success: false, mode: 'local', data: [], itemsMap: {} };
+  async fetchUserConversations(userUuidOrStudentId, extraUserUuid = null) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'error', data: [], conversations: [], profilesMap: {}, itemsMap: {} };
+    }
+
+    const uid = this.isValidUuid(extraUserUuid)
+      ? String(extraUserUuid).trim()
+      : (this.isValidUuid(userUuidOrStudentId) ? String(userUuidOrStudentId).trim() : await this.getAuthenticatedUserUuid());
+
+    if (!uid) {
+      return { success: true, mode: 'cloud', data: [], conversations: [], profilesMap: {}, itemsMap: {} };
     }
 
     try {
-      const sid = String(studentId);
-      const orFilter = extraUserId && String(extraUserId) !== sid
-        ? `sender_id.eq.${sid},receiver_id.eq.${sid},sender_id.eq.${String(extraUserId)},receiver_id.eq.${String(extraUserId)}`
-        : `sender_id.eq.${sid},receiver_id.eq.${sid}`;
-
-      const { data, error } = await supabaseClient
-        .from('messages')
+      const { data: convRows, error: convErr } = await supabaseClient
+        .from('conversations')
         .select('*')
-        .or(orFilter)
-        .order('created_at', { ascending: false })
-        .limit(250);
+        .or(`buyer_id.eq.${uid},seller_id.eq.${uid}`)
+        .order('updated_at', { ascending: false })
+        .limit(100);
 
-      if (error) throw error;
-
-      const messages = data || [];
-      const itemIds = Array.from(new Set(messages.map(m => m.item_id).filter(id => id && !String(id).startsWith('wanted-') && id !== 'general')));
-      const itemsMap = {};
-
-      if (itemIds.length > 0) {
-        try {
-          const { data: itemRows } = await supabaseClient
-            .from('items')
-            .select('id, title, image_url, price, price_label')
-            .in('id', itemIds);
-          if (Array.isArray(itemRows)) {
-            itemRows.forEach(row => {
-              itemsMap[String(row.id)] = row;
-            });
-          }
-        } catch (itemErr) {
-          console.warn('Inbox item metadata lookup notice:', itemErr.message);
-        }
+      if (convErr) {
+        console.error('Supabase fetchUserConversations error:', convErr);
+        return { success: false, mode: 'error', data: [], conversations: [], profilesMap: {}, itemsMap: {}, error: convErr.message };
       }
 
-      return { success: true, mode: 'cloud', data: messages, itemsMap };
+      const conversations = Array.isArray(convRows) ? convRows : [];
+      if (conversations.length === 0) {
+        return { success: true, mode: 'cloud', data: [], conversations: [], profilesMap: {}, itemsMap: {} };
+      }
+
+      const convIds = conversations.map(c => c.id);
+      const peerUuids = Array.from(new Set(
+        conversations.map(c => (String(c.buyer_id) === uid ? c.seller_id : c.buyer_id)).filter(id => this.isValidUuid(id))
+      ));
+      const itemIds = Array.from(new Set(
+        conversations.map(c => c.item_id).filter(id => id !== null && id !== undefined)
+      ));
+
+      const profilesMap = {};
+      const itemsMap = {};
+      let messages = [];
+
+      const [msgsRes, profRes, itemsRes] = await Promise.all([
+        supabaseClient
+          .from('messages')
+          .select('*')
+          .in('conversation_id', convIds)
+          .order('created_at', { ascending: true }),
+        peerUuids.length > 0
+          ? supabaseClient.from('profiles').select('id, full_name, student_id, avatar_url, department').in('id', peerUuids)
+          : Promise.resolve({ data: [] }),
+        itemIds.length > 0
+          ? supabaseClient.from('items').select('id, title, image_url, price, price_label').in('id', itemIds)
+          : Promise.resolve({ data: [] })
+      ]);
+
+      if (!msgsRes.error && Array.isArray(msgsRes.data)) {
+        messages = msgsRes.data;
+      }
+      if (!profRes.error && Array.isArray(profRes.data)) {
+        profRes.data.forEach(p => {
+          profilesMap[String(p.id)] = p;
+        });
+      }
+      if (!itemsRes.error && Array.isArray(itemsRes.data)) {
+        itemsRes.data.forEach(row => {
+          itemsMap[String(row.id)] = row;
+        });
+      }
+
+      return { success: true, mode: 'cloud', data: messages, conversations, profilesMap, itemsMap };
     } catch (err) {
-      console.warn('Supabase fetchUserConversations notice:', err.message);
-      return { success: false, mode: 'local', data: [], itemsMap: {}, error: err.message };
+      console.error('Supabase fetchUserConversations exception:', err);
+      return { success: false, mode: 'error', data: [], conversations: [], profilesMap: {}, itemsMap: {}, error: err.message };
     }
   },
 
   /**
-   * Mark incoming messages in a conversation as read for the current receiver
+   * Mark incoming peer messages in a conversation as read for the current authenticated user UUID
    */
-  async markConversationRead(conversationId, receiverId) {
-    if (!supabaseClient || !isSupabaseConfigured() || !conversationId || !receiverId) {
+  async markConversationRead(conversationId, currentUserUuid) {
+    if (!supabaseClient) initSupabaseClient();
+    const uid = this.isValidUuid(currentUserUuid) ? String(currentUserUuid).trim() : await this.getAuthenticatedUserUuid();
+    if (!supabaseClient || !isSupabaseConfigured() || !conversationId || !uid) {
       return { success: false };
     }
 
@@ -848,7 +1028,7 @@ const SupabaseService = {
         .from('messages')
         .update({ is_read: true })
         .eq('conversation_id', conversationId)
-        .eq('receiver_id', String(receiverId))
+        .neq('sender_id', uid)
         .eq('is_read', false);
 
       if (error) throw error;
@@ -863,7 +1043,8 @@ const SupabaseService = {
    * Subscribe to real-time 1-on-1 messages (INSERT & UPDATE) for a conversation via Supabase Realtime
    */
   subscribeToConversation(conversationId, onMessageEvent, onStatusChange = null) {
-    if (!supabaseClient || !isSupabaseConfigured() || !conversationId) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured() || conversationId === null || conversationId === undefined) {
       return null;
     }
 
@@ -928,28 +1109,57 @@ const SupabaseService = {
   },
 
   /**
-   * Subscribe globally to incoming & updated messages for the current student's unread badge & Inbox
+   * Subscribe globally to Realtime changes on public.conversations (buyer & seller) and public.messages
+   * so both open chat drawers and the other peer's Messages Inbox update live.
    */
-  subscribeToUserInbox(studentId, onIncomingMessage) {
-    if (!supabaseClient || !isSupabaseConfigured() || !studentId) {
+  subscribeToUserInbox(authUserUuid, onInboxEvent) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured() || !this.isValidUuid(authUserUuid)) {
       return null;
     }
 
     try {
-      const sid = String(studentId);
-      const channel = supabaseClient.channel(`ck-inbox-${sid.replace(/[^a-zA-Z0-9_-]/g, '_')}`);
+      const uid = String(authUserUuid).trim();
+      const channel = supabaseClient.channel(`ck-inbox-${uid.replace(/[^a-zA-Z0-9_-]/g, '_')}`);
       channel
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'conversations',
+            filter: `buyer_id=eq.${uid}`
+          },
+          (payload) => {
+            if (payload && payload.new && typeof onInboxEvent === 'function') {
+              onInboxEvent(payload.new, payload.eventType || 'UPDATE', 'conversations');
+            }
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'conversations',
+            filter: `seller_id=eq.${uid}`
+          },
+          (payload) => {
+            if (payload && payload.new && typeof onInboxEvent === 'function') {
+              onInboxEvent(payload.new, payload.eventType || 'UPDATE', 'conversations');
+            }
+          }
+        )
         .on(
           'postgres_changes',
           {
             event: 'INSERT',
             schema: 'public',
-            table: 'messages',
-            filter: `receiver_id=eq.${sid}`
+            table: 'messages'
           },
           (payload) => {
-            if (payload && payload.new && typeof onIncomingMessage === 'function') {
-              onIncomingMessage(payload.new, 'INSERT');
+            if (payload && payload.new && typeof onInboxEvent === 'function') {
+              onInboxEvent(payload.new, 'INSERT', 'messages');
             }
           }
         )
@@ -958,26 +1168,11 @@ const SupabaseService = {
           {
             event: 'UPDATE',
             schema: 'public',
-            table: 'messages',
-            filter: `receiver_id=eq.${sid}`
+            table: 'messages'
           },
           (payload) => {
-            if (payload && payload.new && typeof onIncomingMessage === 'function') {
-              onIncomingMessage(payload.new, 'UPDATE');
-            }
-          }
-        )
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'messages',
-            filter: `sender_id=eq.${sid}`
-          },
-          (payload) => {
-            if (payload && payload.new && typeof onIncomingMessage === 'function') {
-              onIncomingMessage(payload.new, 'UPDATE');
+            if (payload && payload.new && typeof onInboxEvent === 'function') {
+              onInboxEvent(payload.new, 'UPDATE', 'messages');
             }
           }
         )
