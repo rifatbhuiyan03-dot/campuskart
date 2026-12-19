@@ -5019,11 +5019,23 @@ function saveWantedRequestsToStorage() {
 
 let activeRealtimeItemsChannel = null;
 
+function isValidUuidValue(val) {
+  return typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val.trim());
+}
+
 function mapDbRowToMarketplaceItem(dbRow) {
   if (!dbRow) return null;
   const normalizedStatus = normalizeItemStatusValue(dbRow.status || 'Available');
   const priceNum = Number(dbRow.price) || 0;
   const resolvedImg = sanitizeSeedItemImage(dbRow.image_url, dbRow.title, dbRow.category);
+  const authOwnerUuid = isValidUuidValue(dbRow.seller_id)
+    ? dbRow.seller_id.trim()
+    : (isValidUuidValue(dbRow.user_id) ? dbRow.user_id.trim() : null);
+  const resolvedStudentId = String(
+    dbRow.seller_student_id ||
+    (!isValidUuidValue(dbRow.seller_id) && dbRow.seller_id ? dbRow.seller_id : '') ||
+    '202110045'
+  );
   return {
     id: String(dbRow.id),
     title: dbRow.title || 'Untitled Listing',
@@ -5045,7 +5057,8 @@ function mapDbRowToMarketplaceItem(dbRow) {
     campus_location: dbRow.campus_location || dbRow.location || 'NUB Central Library (Ashkona)',
     seller: {
       name: dbRow.seller_name || 'Verified Student',
-      studentId: String(dbRow.seller_id || '202110045'),
+      studentId: resolvedStudentId,
+      authId: authOwnerUuid,
       avatar: dbRow.seller_avatar || getStudentAvatarFallback(dbRow.seller_name || 'Verified Student'),
       major: dbRow.seller_major || 'NUB Student',
       badge: 'NUB Verified Student',
@@ -5054,6 +5067,7 @@ function mapDbRowToMarketplaceItem(dbRow) {
       responseTime: '< 15 mins'
     },
     seller_name: dbRow.seller_name || 'Verified Student',
+    seller_student_id: resolvedStudentId,
     postedAt: formatRelativeTimestamp(dbRow.created_at),
     createdAt: dbRow.created_at || new Date().toISOString(),
     featured: Boolean(dbRow.featured !== false),
@@ -8043,7 +8057,38 @@ async function handleNewListingSubmit(e) {
       price = 0;
     }
 
-    const resolvedSellerId = String(currentUser.studentId || currentUser.id || currentUser.email || '202110045');
+    // Resolve real authenticated Supabase user UUID via auth.getUser() / getSession()
+    const sbClient = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+    let authUserUuid = null;
+    if (sbClient && sbClient.auth) {
+      try {
+        const { data: userRes } = await sbClient.auth.getUser();
+        if (isValidUuidValue(userRes?.user?.id)) {
+          authUserUuid = userRes.user.id.trim();
+        } else {
+          const { data: sessionRes } = await sbClient.auth.getSession();
+          if (isValidUuidValue(sessionRes?.session?.user?.id)) {
+            authUserUuid = sessionRes.session.user.id.trim();
+          }
+        }
+      } catch (authLookupErr) {
+        console.warn('Supabase auth UUID lookup error:', authLookupErr);
+      }
+    }
+
+    if (!authUserUuid) {
+      closePostModal();
+      showToast({
+        title: 'Sign In Required',
+        message: 'Please sign in with an active @nub.ac.bd Supabase account before publishing an item.',
+        type: 'warning',
+        icon: 'fa-solid fa-user-lock'
+      });
+      openAuthModal('login', 'Please sign in with your @nub.ac.bd account to publish a listing.');
+      return;
+    }
+
+    const resolvedStudentId = String(currentUser.studentId || currentUser.student_id || '').trim() || '202110045';
     const newItem = {
       title,
       category,
@@ -8061,9 +8106,13 @@ async function handleNewListingSubmit(e) {
       description,
       location,
       campus_location: location,
+      sellerAuthId: authUserUuid,
+      userId: authUserUuid,
+      sellerStudentId: resolvedStudentId,
       seller: {
         name: currentUser.name || 'Verified Student',
-        studentId: resolvedSellerId,
+        studentId: resolvedStudentId,
+        authId: authUserUuid,
         avatar: currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student'),
         major: `${currentUser.department || 'NUB'} '26`,
         badge: 'NUB Verified Student',
@@ -8072,6 +8121,7 @@ async function handleNewListingSubmit(e) {
         responseTime: '< 5 mins'
       },
       seller_name: currentUser.name || 'Verified Student',
+      seller_student_id: resolvedStudentId,
       postedAt: 'Just now',
       createdAt: new Date().toISOString(),
       featured: true,

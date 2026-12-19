@@ -220,6 +220,30 @@ const SupabaseService = {
   },
 
   /**
+   * Validate RFC-4122 UUID format before writing to Postgres uuid columns
+   */
+  isValidUuid(val) {
+    return typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val.trim());
+  },
+
+  /**
+   * Resolve authenticated Supabase user UUID (from auth.getUser() / getSession())
+   */
+  async getAuthenticatedUserUuid() {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !supabaseClient.auth) return null;
+    try {
+      const { data: userRes } = await supabaseClient.auth.getUser();
+      if (this.isValidUuid(userRes?.user?.id)) return userRes.user.id.trim();
+      const { data: sessionRes } = await supabaseClient.auth.getSession();
+      if (this.isValidUuid(sessionRes?.session?.user?.id)) return sessionRes.session.user.id.trim();
+    } catch (e) {
+      console.warn('Supabase auth UUID lookup notice:', e?.message || e);
+    }
+    return null;
+  },
+
+  /**
    * Insert a new item directly into Supabase 'items' table
    */
   async insertItem(item) {
@@ -228,8 +252,13 @@ const SupabaseService = {
       return { success: false, mode: 'local', error: 'Supabase client is not configured or unavailable.' };
     }
 
+    const sessionUuid = await this.getAuthenticatedUserUuid();
+    const candidateUuid = sessionUuid || item.sellerAuthId || item.userId || null;
+    const authUuid = this.isValidUuid(candidateUuid) ? candidateUuid.trim() : null;
+    const studentIdStr = String(item.sellerStudentId || item.seller?.studentId || '').trim() || null;
+
     const cleanStatus = (item.status || 'Available').trim();
-    const coreRow = {
+    const payloadRow = {
       title: item.title,
       description: item.description,
       category: item.category,
@@ -238,17 +267,13 @@ const SupabaseService = {
       transaction_type: item.transaction || 'Sell',
       condition: item.condition || 'Good',
       image_url: item.image,
-      seller_id: item.seller?.studentId || item.sellerId || '202110045',
       status: cleanStatus,
-      created_at: new Date().toISOString()
-    };
-
-    const fullRow = {
-      ...coreRow,
+      created_at: new Date().toISOString(),
       price_label: item.priceLabel || (Number(item.price) > 0 ? `৳${item.price}` : 'FREE'),
       location: item.location || 'NUB Central Library (Ashkona)',
       exchange_for: item.exchangeFor || null,
       borrow_terms: item.borrowTerms || null,
+      seller_student_id: studentIdStr,
       seller_name: item.seller?.name || 'Verified Student',
       seller_avatar: item.seller?.avatar || null,
       seller_major: item.seller?.major || 'NUB Student',
@@ -256,21 +281,35 @@ const SupabaseService = {
       views: item.views || 1
     };
 
-    try {
-      let { data, error } = await supabaseClient
-        .from('items')
-        .insert([fullRow])
-        .select();
+    // Only write valid UUIDs into uuid columns (seller_id / user_id); omit if no active auth UUID exists
+    if (authUuid) {
+      payloadRow.seller_id = authUuid;
+      payloadRow.user_id = authUuid;
+    }
 
-      // Retry with core columns if optional helper columns aren't in remote schema cache
-      if (error && (error.code === 'PGRST204' || /column|schema cache/i.test(error.message || ''))) {
-        console.warn('Retrying items insert with core columns:', error.message);
-        const retry = await supabaseClient
+    try {
+      let attemptRow = { ...payloadRow };
+      let data = null;
+      let error = null;
+
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const res = await supabaseClient
           .from('items')
-          .insert([coreRow])
+          .insert([attemptRow])
           .select();
-        data = retry.data;
-        error = retry.error;
+        data = res.data;
+        error = res.error;
+        if (!error) break;
+
+        const errMsg = error.message || '';
+        const colMatch = errMsg.match(/Could not find the '([^']+)' column/i) ||
+                         errMsg.match(/column "([^"]+)" of relation "items" does not exist/i);
+        if (colMatch && colMatch[1] && Object.prototype.hasOwnProperty.call(attemptRow, colMatch[1])) {
+          console.warn(`Dropping absent column "${colMatch[1]}" from public.items insert retry:`, errMsg);
+          delete attemptRow[colMatch[1]];
+          continue;
+        }
+        break;
       }
 
       if (error) {
@@ -278,7 +317,7 @@ const SupabaseService = {
         return { success: false, mode: 'error', error: error.message || 'Database insert rejected', code: error.code || '' };
       }
 
-      return { success: true, mode: 'cloud', data: data?.[0] || fullRow };
+      return { success: true, mode: 'cloud', data: data?.[0] || attemptRow };
     } catch (err) {
       console.error('Supabase insertItem failed:', err);
       return { success: false, mode: 'error', error: err.message || String(err) };
