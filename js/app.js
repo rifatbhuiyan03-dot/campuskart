@@ -1293,6 +1293,7 @@ function showAuthAlert(message, type = 'error') {
     alertBox.classList.add('bg-rose-50', 'text-rose-800', 'border', 'border-rose-200');
     if (alertIcon) alertIcon.className = 'fa-solid fa-triangle-exclamation text-rose-600 text-sm shrink-0 mt-0.5';
   }
+  alertBox.scrollIntoView?.({ block: 'nearest' });
 }
 
 function bindAuthEvents() {
@@ -1445,8 +1446,8 @@ function getFriendlyAuthErrorMessage(err, fallback = 'Something went wrong. Plea
   if (raw.includes('password') && (raw.includes('at least') || raw.includes('weak') || raw.includes('characters'))) {
     return 'Password is too weak. Please use at least 6 characters.';
   }
-  if (raw.includes('already registered') || raw.includes('already exists')) {
-    return 'An account with this email already exists. Please sign in instead.';
+  if (raw.includes('already registered') || raw.includes('already exists') || raw.includes('user already') || raw.includes('duplicate')) {
+    return 'This email is already registered. Please log in instead.';
   }
   if (raw.includes('rate limit') || raw.includes('too many requests') || raw.includes('security purposes')) {
     return 'Too many attempts right now. Please wait about 60 seconds before trying again.';

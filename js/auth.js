@@ -83,28 +83,33 @@
     if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
       return 'Network error: Unable to reach the server. Please check your internet connection and try again.';
     }
-    if (lower.includes('unable to validate email') || lower.includes('invalid format') || (lower.includes('email') && lower.includes('invalid'))) {
+    if (lower.includes('unable to validate email') || lower.includes('invalid format') || lower.includes('valid email address') || (lower.includes('email') && lower.includes('invalid'))) {
       return 'Please enter a valid email address (for example, name@nub.ac.bd).';
     }
     if (lower.includes('weak_password') || (lower.includes('password') && (lower.includes('at least') || lower.includes('weak') || lower.includes('characters')))) {
       return 'Password is too weak. Please use at least 6 characters with letters and numbers.';
     }
-    if (lower.includes('invalid login credentials') || lower.includes('invalid_credentials')) {
+    if (lower.includes('invalid login credentials') || lower.includes('invalid_credentials') || lower.includes('incorrect email or password')) {
       return 'Incorrect email or password. Double-check your details or reset your password.';
     }
-    if (lower.includes('email not confirmed')) {
+    if (lower.includes('email not confirmed') || lower.includes('verify your email address')) {
       return 'Please verify your email address first using the 6-digit code sent to your inbox.';
     }
     if (lower.includes('expired') || lower.includes('otp_expired')) {
       return 'Your 6-digit verification code has expired. Please click "Resend Code" to receive a new code.';
     }
-    if (lower.includes('token has expired or is invalid') || lower.includes('invalid token') || (lower.includes('otp') && lower.includes('invalid'))) {
+    if (lower.includes('token has expired or is invalid') || lower.includes('invalid token') || lower.includes('invalid 6-digit') || (lower.includes('otp') && lower.includes('invalid'))) {
       return 'Invalid 6-digit verification code. Please double-check your inbox and try again.';
     }
-    if (lower.includes('already registered') || lower.includes('user already exists') || lower.includes('already been registered')) {
-      return 'An account with this email already exists. Please sign in instead.';
+    if (
+      lower.includes('already registered') ||
+      lower.includes('already exists') ||
+      lower.includes('user already') ||
+      lower.includes('duplicate')
+    ) {
+      return 'This email is already registered. Please log in instead.';
     }
-    if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('for security purposes') || lower.includes('over_email_send_rate_limit')) {
+    if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('too many attempts') || lower.includes('for security purposes') || lower.includes('over_email_send_rate_limit')) {
       return 'Too many attempts right now. Please wait about 60 seconds before trying again.';
     }
     if (lower.includes('signups not allowed')) {
@@ -320,16 +325,16 @@
 
     // Enforce unique email check against public.profiles before calling auth.signUp
     try {
-      const { data: existingProfile } = await withAuthTimeout(
-        supabase.from('profiles').select('id').ilike('email', email).maybeSingle(),
+      const { data: existingProfiles } = await withAuthTimeout(
+        supabase.from('profiles').select('id').ilike('email', email).limit(1),
         5000,
         'Email availability check'
       );
-      if (existingProfile && existingProfile.id) {
-        throw new Error('An account with this email already exists. Please sign in instead.');
+      if (Array.isArray(existingProfiles) && existingProfiles.length > 0) {
+        throw new Error('This email is already registered. Please log in instead.');
       }
     } catch (lookupErr) {
-      if (lookupErr && /already exists/i.test(lookupErr.message || '')) {
+      if (lookupErr && /already registered|already exists/i.test(lookupErr.message || '')) {
         throw lookupErr;
       }
     }
@@ -357,11 +362,11 @@
     );
 
     if (error) {
-      throw new Error(formatFriendlySupabaseError(error, 'Failed to register account.'));
+      throw new Error(formatFriendlySupabaseError(error, 'Could not complete registration. Please check your email and password.'));
     }
 
     if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      throw new Error('An account with this email already exists. Please sign in instead.');
+      throw new Error('This email is already registered. Please log in instead.');
     }
 
     const registrationRecord = {
