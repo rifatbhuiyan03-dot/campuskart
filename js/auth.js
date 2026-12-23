@@ -131,16 +131,19 @@
   }
 
   function setVerifyOtpAlert(message) {
-    const box = document.getElementById('verifyOtpModalAlert');
-    const text = document.getElementById('verifyOtpModalAlertText');
-    if (!box || !text) return;
-    if (message) {
-      text.textContent = message;
-      box.classList.remove('hidden');
-    } else {
-      box.classList.add('hidden');
-      text.textContent = '';
-    }
+    [
+      { box: document.getElementById('signupOtpAlert'), text: document.getElementById('signupOtpAlertText') },
+      { box: document.getElementById('verifyOtpModalAlert'), text: document.getElementById('verifyOtpModalAlertText') }
+    ].forEach(({ box, text }) => {
+      if (!box || !text) return;
+      if (message) {
+        text.textContent = message;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+        text.textContent = '';
+      }
+    });
   }
 
   function formatCountdown(seconds) {
@@ -156,38 +159,45 @@
     }
     verifyOtpCooldownRemaining = 0;
 
-    const resendBtn = document.getElementById('verifyOtpModalResendBtn');
-    const cooldownEl = document.getElementById('verifyOtpCooldownText');
-    if (resendBtn) {
-      resendBtn.disabled = false;
-      resendBtn.textContent = 'Resend Code';
-    }
-    if (cooldownEl) {
-      cooldownEl.classList.add('hidden');
-      cooldownEl.textContent = '';
-    }
+    [
+      { btn: document.getElementById('resendSignupOtpBtn'), cd: document.getElementById('signupOtpCooldownText') },
+      { btn: document.getElementById('verifyOtpModalResendBtn'), cd: document.getElementById('verifyOtpCooldownText') }
+    ].forEach(({ btn, cd }) => {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Resend Code';
+      }
+      if (cd) {
+        cd.classList.add('hidden');
+        cd.textContent = '';
+      }
+    });
   }
 
   function startVerifyOtpCooldown(seconds) {
     stopVerifyOtpCooldown();
     verifyOtpCooldownRemaining = typeof seconds === 'number' ? seconds : OTP_COOLDOWN_SECONDS;
 
-    const resendBtn = document.getElementById('verifyOtpModalResendBtn');
-    const cooldownEl = document.getElementById('verifyOtpCooldownText');
+    const pairs = [
+      { btn: document.getElementById('resendSignupOtpBtn'), cd: document.getElementById('signupOtpCooldownText') },
+      { btn: document.getElementById('verifyOtpModalResendBtn'), cd: document.getElementById('verifyOtpCooldownText') }
+    ];
 
     const renderTick = () => {
       if (verifyOtpCooldownRemaining <= 0) {
         stopVerifyOtpCooldown();
         return;
       }
-      if (resendBtn) {
-        resendBtn.disabled = true;
-        resendBtn.textContent = 'Resend available in';
-      }
-      if (cooldownEl) {
-        cooldownEl.classList.remove('hidden');
-        cooldownEl.textContent = `(${formatCountdown(verifyOtpCooldownRemaining)})`;
-      }
+      pairs.forEach(({ btn, cd }) => {
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Resend available in';
+        }
+        if (cd) {
+          cd.classList.remove('hidden');
+          cd.textContent = `(${formatCountdown(verifyOtpCooldownRemaining)})`;
+        }
+      });
     };
 
     renderTick();
@@ -198,18 +208,37 @@
   }
 
   function openVerifyEmailOtpModal(email) {
+    const targetEmail = email || (pendingOtpRegistration && pendingOtpRegistration.email) || '';
+    const inlineView = document.getElementById('signupOtpView');
+    const regForm = document.getElementById('registerForm');
+    const loginForm = document.getElementById('loginForm');
+    const alertBox = document.getElementById('authAlert');
+    const inlineEmailDisplay = document.getElementById('signupOtpEmailDisplay');
+    const inlineInput = document.getElementById('signupOtpInput');
+
+    if (inlineView && regForm) {
+      if (alertBox) alertBox.classList.add('hidden');
+      if (loginForm) loginForm.classList.add('hidden');
+      regForm.classList.add('hidden');
+      if (inlineEmailDisplay) inlineEmailDisplay.textContent = targetEmail;
+      setVerifyOtpAlert('');
+      if (inlineInput) inlineInput.value = '';
+      inlineView.classList.remove('hidden');
+      startVerifyOtpCooldown(OTP_COOLDOWN_SECONDS);
+      setTimeout(() => {
+        if (inlineInput) inlineInput.focus();
+      }, 100);
+      return;
+    }
+
     const modal = document.getElementById('verifyEmailOtpModal');
     const emailDisplay = document.getElementById('verifyOtpEmailDisplay');
     const codeInput = document.getElementById('verifyOtpModalCode');
 
     if (!modal) return;
-    if (emailDisplay) {
-      emailDisplay.textContent = email || (pendingOtpRegistration && pendingOtpRegistration.email) || '';
-    }
+    if (emailDisplay) emailDisplay.textContent = targetEmail;
     setVerifyOtpAlert('');
-    if (codeInput) {
-      codeInput.value = '';
-    }
+    if (codeInput) codeInput.value = '';
 
     modal.classList.remove('hidden');
     if (typeof syncBodyScrollLock === 'function') syncBodyScrollLock();
@@ -221,7 +250,22 @@
     }, 120);
   }
 
+  function backFromSignupOtp() {
+    stopVerifyOtpCooldown();
+    setVerifyOtpAlert('');
+    const inlineView = document.getElementById('signupOtpView');
+    const regForm = document.getElementById('registerForm');
+    const regEmail = document.getElementById('regEmail');
+    if (inlineView) inlineView.classList.add('hidden');
+    if (regForm) regForm.classList.remove('hidden');
+    setTimeout(() => {
+      if (regEmail) regEmail.focus();
+    }, 80);
+  }
+
   function closeVerifyEmailOtpModal() {
+    const inlineView = document.getElementById('signupOtpView');
+    if (inlineView) inlineView.classList.add('hidden');
     const modal = document.getElementById('verifyEmailOtpModal');
     if (modal) {
       modal.classList.remove('active', 'show');
@@ -316,29 +360,13 @@
       throw new Error('An account with this email already exists. Please sign in instead.');
     }
 
-    // If Supabase returned an active session immediately (email confirm off), sync profile directly
-    if (data && data.session && data.user) {
-      await syncProfileAfterVerification({
-        email,
-        fullName,
-        studentId,
-        department,
-        bloodGroup,
-        semester,
-        validUntil,
-        isOcrVerified,
-        isVerifiedStudent,
-        avatarUrl: safeJwtAvatar,
-        phone: phone || null
-      }, data.user);
-
-      if (typeof closeAuthModal === 'function') closeAuthModal();
-      if (typeof updateAuthUI === 'function') updateAuthUI();
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event('auth-state-changed'));
+    // Do NOT log user in or finalize profile before OTP verification succeeds
+    if (typeof window !== 'undefined' && data && data.session) {
+      try {
+        await withAuthTimeout(supabase.auth.signOut({ scope: 'local' }), 4000, 'Session cleanup');
+      } catch (signOutErr) {
+        console.warn('Prevented auto-login session cleanup notice:', signOutErr);
       }
-      notifyToast('Account created successfully! Welcome to CampusKart.', 'success');
-      return { success: true, immediate: true, user: data.user, email };
     }
 
     pendingOtpRegistration = {
@@ -358,13 +386,11 @@
       userId: data && data.user ? data.user.id : null
     };
 
-    if (typeof closeAuthModal === 'function') {
-      closeAuthModal();
-    }
+    // Keep #authModal open and switch inline from #registerForm to #signupOtpView
     openVerifyEmailOtpModal(email);
     notifyToast(`6-digit verification code sent to ${email}`, 'info');
 
-    return { success: true, immediate: false, email };
+    return { success: true, otpPending: true, email };
   }
 
   async function syncProfileAfterVerification(regInfo, verifiedUser) {
@@ -508,11 +534,24 @@
   async function submitSignupOtpVerification(e) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-    const codeInput = document.getElementById('verifyOtpModalCode');
-    const submitBtn = document.getElementById('verifyOtpModalSubmitBtn');
-    const spinner = document.getElementById('verifyOtpModalSpinner');
-    const submitText = document.getElementById('verifyOtpModalSubmitText');
-    const emailDisplay = document.getElementById('verifyOtpEmailDisplay');
+    const inlineView = document.getElementById('signupOtpView');
+    const isInlineActive = Boolean(inlineView && !inlineView.classList.contains('hidden'));
+
+    const codeInput = isInlineActive
+      ? document.getElementById('signupOtpInput')
+      : (document.getElementById('verifyOtpModalCode') || document.getElementById('signupOtpInput'));
+    const submitBtn = isInlineActive
+      ? document.getElementById('verifySignupOtpBtn')
+      : (document.getElementById('verifyOtpModalSubmitBtn') || document.getElementById('verifySignupOtpBtn'));
+    const spinner = isInlineActive
+      ? document.getElementById('verifySignupOtpSpinner')
+      : (document.getElementById('verifyOtpModalSpinner') || document.getElementById('verifySignupOtpSpinner'));
+    const submitText = isInlineActive
+      ? document.getElementById('verifySignupOtpText')
+      : (document.getElementById('verifyOtpModalSubmitText') || document.getElementById('verifySignupOtpText'));
+    const emailDisplay = isInlineActive
+      ? document.getElementById('signupOtpEmailDisplay')
+      : (document.getElementById('verifyOtpEmailDisplay') || document.getElementById('signupOtpEmailDisplay'));
 
     const otpCode = (codeInput ? codeInput.value : '').replace(/\s+/g, '');
     const email = (pendingOtpRegistration && pendingOtpRegistration.email) || (emailDisplay ? emailDisplay.textContent.trim() : '');
@@ -526,7 +565,7 @@
     }
 
     if (!email) {
-      setVerifyOtpAlert('Missing email address for verification. Please restart registration.');
+      setVerifyOtpAlert('Missing email address for verification. Click "Back / Change Email" and try again.');
       return;
     }
 
@@ -538,7 +577,7 @@
 
     if (submitBtn) submitBtn.disabled = true;
     if (spinner) spinner.classList.remove('hidden');
-    if (submitText) submitText.textContent = 'Verifying Code...';
+    if (submitText) submitText.textContent = 'Verifying...';
 
     try {
       const { data, error } = await withAuthTimeout(
@@ -566,7 +605,7 @@
 
       await syncProfileAfterVerification(pendingOtpRegistration, verifiedUser);
 
-      // Clear temporary registration form & OCR buffers
+      // Clear temporary registration form & buffers
       const regForm = document.getElementById('registerForm');
       if (regForm) regForm.reset();
       const pwdForm = document.getElementById('passwordSetupForm');
@@ -577,14 +616,11 @@
       if (typeof window !== 'undefined') {
         window.isFrontCardVerified = false;
         window.currentRegistrationData = null;
-        if (window.NubOcrScanner && typeof window.NubOcrScanner.clearFileInputAndAvatarPreview === 'function') {
-          window.NubOcrScanner.clearFileInputAndAvatarPreview();
-        }
       }
-      if (typeof goToRegStep === 'function') goToRegStep(1, true);
 
       pendingOtpRegistration = null;
       closeVerifyEmailOtpModal();
+      if (typeof closeAuthModal === 'function') closeAuthModal();
 
       if (typeof updateAuthUI === 'function') updateAuthUI();
       if (typeof renderSellersSection === 'function') renderSellersSection();
@@ -593,7 +629,7 @@
         window.dispatchEvent(new Event('auth-state-changed'));
       }
 
-      notifyToast('Registration complete! Welcome to CampusKart.', 'success');
+      notifyToast('Email verified! Account created and signed in.', 'success');
 
       if (typeof pendingAuthAction !== 'undefined' && pendingAuthAction) {
         const action = pendingAuthAction;
@@ -603,19 +639,25 @@
         openDashboard('listings');
       }
     } catch (err) {
-      const friendly = formatFriendlySupabaseError(err, 'Verification failed. Please verify the 6-digit code and try again.');
+      const friendly = formatFriendlySupabaseError(err, 'Invalid or expired verification code. Please check your inbox and try again.');
       setVerifyOtpAlert(friendly);
       notifyToast(friendly, 'error');
     } finally {
       if (submitBtn) submitBtn.disabled = false;
       if (spinner) spinner.classList.add('hidden');
-      if (submitText) submitText.textContent = 'Verify & Complete Registration';
+      if (submitText) submitText.textContent = isInlineActive ? 'Verify & Create Account' : 'Verify & Complete Registration';
     }
   }
 
   async function resendSignupOtp() {
-    const emailDisplay = document.getElementById('verifyOtpEmailDisplay');
-    const resendBtn = document.getElementById('verifyOtpModalResendBtn');
+    const inlineView = document.getElementById('signupOtpView');
+    const isInlineActive = Boolean(inlineView && !inlineView.classList.contains('hidden'));
+    const emailDisplay = isInlineActive
+      ? document.getElementById('signupOtpEmailDisplay')
+      : document.getElementById('verifyOtpEmailDisplay');
+    const resendBtn = isInlineActive
+      ? document.getElementById('resendSignupOtpBtn')
+      : document.getElementById('verifyOtpModalResendBtn');
     const email = (pendingOtpRegistration && pendingOtpRegistration.email) || (emailDisplay ? emailDisplay.textContent.trim() : '');
 
     if (!email) {
@@ -1151,6 +1193,36 @@
       resendBtn.dataset.bound = 'true';
       resendBtn.addEventListener('click', resendSignupOtp);
     }
+
+    const inlineOtpForm = document.getElementById('signupOtpForm');
+    if (inlineOtpForm && !inlineOtpForm.dataset.bound) {
+      inlineOtpForm.dataset.bound = 'true';
+      inlineOtpForm.addEventListener('submit', submitSignupOtpVerification);
+    }
+
+    const inlineOtpInput = document.getElementById('signupOtpInput');
+    if (inlineOtpInput && !inlineOtpInput.dataset.bound) {
+      inlineOtpInput.dataset.bound = 'true';
+      inlineOtpInput.addEventListener('input', function () {
+        const digitsOnly = this.value.replace(/\D/g, '').slice(0, 6);
+        if (this.value !== digitsOnly) {
+          this.value = digitsOnly;
+        }
+        setVerifyOtpAlert('');
+      });
+    }
+
+    const inlineResendBtn = document.getElementById('resendSignupOtpBtn');
+    if (inlineResendBtn && !inlineResendBtn.dataset.bound) {
+      inlineResendBtn.dataset.bound = 'true';
+      inlineResendBtn.addEventListener('click', resendSignupOtp);
+    }
+
+    const backSignupBtn = document.getElementById('backFromSignupOtpBtn');
+    if (backSignupBtn && !backSignupBtn.dataset.bound) {
+      backSignupBtn.dataset.bound = 'true';
+      backSignupBtn.addEventListener('click', backFromSignupOtp);
+    }
   }
 
   if (typeof document !== 'undefined') {
@@ -1164,6 +1236,7 @@
   if (typeof window !== 'undefined') {
     window.registerWithEmailOtp = registerWithEmailOtp;
     window.openVerifyEmailOtpModal = openVerifyEmailOtpModal;
+    window.backFromSignupOtp = backFromSignupOtp;
     window.closeVerifyEmailOtpModal = closeVerifyEmailOtpModal;
     window.submitSignupOtpVerification = submitSignupOtpVerification;
     window.resendSignupOtp = resendSignupOtp;

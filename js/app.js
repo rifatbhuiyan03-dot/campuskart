@@ -1193,8 +1193,10 @@ function openAuthModal(mode = 'login', noticeMessage = null) {
 function closeAuthModal() {
   const modal = document.getElementById('authModal');
   const passwordSetupCard = document.getElementById('passwordSetupCard');
+  const signupOtpView = document.getElementById('signupOtpView');
   const formRegister = document.getElementById('registerForm');
   if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
+  if (signupOtpView) signupOtpView.classList.add('hidden');
   if (formRegister) formRegister.classList.remove('hidden');
   if (modal) {
     modal.classList.remove('active', 'show');
@@ -1210,12 +1212,14 @@ function switchAuthTab(mode) {
   const formLogin = document.getElementById('loginForm');
   const formRegister = document.getElementById('registerForm');
   const forgotFlow = document.getElementById('forgotPasswordFlow');
+  const signupOtpView = document.getElementById('signupOtpView');
   const passwordSetupCard = document.getElementById('passwordSetupCard');
   const alertBox = document.getElementById('authAlert');
 
   if (alertBox) alertBox.classList.add('hidden');
   if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
   if (forgotFlow) forgotFlow.classList.add('hidden');
+  if (signupOtpView) signupOtpView.classList.add('hidden');
 
   if (mode === 'login') {
     tabLogin?.classList.add('active', 'text-orange-600');
