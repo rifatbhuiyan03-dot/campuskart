@@ -212,6 +212,8 @@
     const inlineView = document.getElementById('signupOtpView');
     const regForm = document.getElementById('registerForm');
     const loginForm = document.getElementById('loginForm');
+    const forgotFlow = document.getElementById('forgotPasswordFlow');
+    const passwordSetupCard = document.getElementById('passwordSetupCard');
     const alertBox = document.getElementById('authAlert');
     const inlineEmailDisplay = document.getElementById('signupOtpEmailDisplay');
     const inlineInput = document.getElementById('signupOtpInput');
@@ -219,6 +221,8 @@
     if (inlineView && regForm) {
       if (alertBox) alertBox.classList.add('hidden');
       if (loginForm) loginForm.classList.add('hidden');
+      if (forgotFlow) forgotFlow.classList.add('hidden');
+      if (passwordSetupCard) passwordSetupCard.classList.add('hidden');
       regForm.classList.add('hidden');
       if (inlineEmailDisplay) inlineEmailDisplay.textContent = targetEmail;
       setVerifyOtpAlert('');
@@ -360,16 +364,7 @@
       throw new Error('An account with this email already exists. Please sign in instead.');
     }
 
-    // Do NOT log user in or finalize profile before OTP verification succeeds
-    if (typeof window !== 'undefined' && data && data.session) {
-      try {
-        await withAuthTimeout(supabase.auth.signOut({ scope: 'local' }), 4000, 'Session cleanup');
-      } catch (signOutErr) {
-        console.warn('Prevented auto-login session cleanup notice:', signOutErr);
-      }
-    }
-
-    pendingOtpRegistration = {
+    const registrationRecord = {
       email,
       fullName,
       studentId,
@@ -386,11 +381,38 @@
       userId: data && data.user ? data.user.id : null
     };
 
-    // Keep #authModal open and switch inline from #registerForm to #signupOtpView
-    openVerifyEmailOtpModal(email);
-    notifyToast(`6-digit verification code sent to ${email}`, 'info');
+    // 1. If data.user exists AND data.session === null (email confirmation required):
+    //    Immediately hide #registerForm and show the 6-digit OTP input view (#signupOtpInput).
+    //    Do NOT log the user in or upsert to public.profiles until verifyOtp({ type: 'signup' }) succeeds.
+    if (data && data.user && data.session === null) {
+      if (typeof currentUser !== 'undefined') currentUser = null;
+      if (typeof activeSupabaseSession !== 'undefined') activeSupabaseSession = null;
+      pendingOtpRegistration = registrationRecord;
+      openVerifyEmailOtpModal(email);
+      notifyToast(`Enter the 6-digit verification code sent to ${email}.`, 'info');
+      return { success: true, otpPending: true, email };
+    }
 
-    return { success: true, otpPending: true, email };
+    // 2. If Supabase returned an active session directly (email confirmation disabled on project):
+    if (data && data.user && data.session) {
+      if (typeof activeSupabaseSession !== 'undefined') {
+        activeSupabaseSession = data.session;
+      }
+      await syncProfileAfterVerification(registrationRecord, data.user);
+      const regForm = document.getElementById('registerForm');
+      if (regForm) regForm.reset();
+      if (typeof closeAuthModal === 'function') closeAuthModal();
+      if (typeof updateAuthUI === 'function') updateAuthUI();
+      if (typeof renderSellersSection === 'function') renderSellersSection();
+      if (typeof renderItems === 'function') renderItems();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth-state-changed'));
+      }
+      notifyToast('Account created and signed in!', 'success');
+      return { success: true, otpPending: false, email };
+    }
+
+    throw new Error('Could not complete sign-up. Please check your email and try again.');
   }
 
   async function syncProfileAfterVerification(regInfo, verifiedUser) {

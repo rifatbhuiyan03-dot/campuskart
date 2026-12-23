@@ -2880,7 +2880,7 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
       semester: (getLiveFieldVal('regSemesterEnrolled', 'reg-semester') || synced.semester || '').trim() || null,
       semesterEnrolled: (getLiveFieldVal('regSemesterEnrolled', 'reg-semester') || synced.semester || '').trim() || null,
       validUntil: (getLiveFieldVal('regValidUntil', 'reg-valid-until') || synced.validUntil || '').trim() || null,
-      email: verifiedEmailAddress || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || synced.email || '',
+      email: (isDirectTwoStep ? (getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || synced.email || '') : (verifiedEmailAddress || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || synced.email || '')),
       isOcrVerified: isOcrDone,
       isVerifiedStudent,
       avatarUrl: rawAvatar || null,
@@ -2889,9 +2889,36 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
     };
 
     const supabaseClient = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
-    let user = (activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user : null;
+    let user = (!isDirectTwoStep && activeSupabaseSession && activeSupabaseSession.user) ? activeSupabaseSession.user : null;
 
     if (supabaseClient && supabaseClient.auth) {
+      if (isDirectTwoStep && registrationData.email && typeof window.registerWithEmailOtp === 'function') {
+        // Direct Create Account submit -> always run auth.signUp() and wait for Email OTP if session === null
+        await withTimeout(
+          window.registerWithEmailOtp({
+            email: registrationData.email,
+            password: enteredPassword,
+            fullName: resolveSafeStudentName(registrationData.fullName, null, registrationData.email),
+            studentId: registrationData.studentId,
+            department: registrationData.department,
+            bloodGroup: registrationData.bloodGroup,
+            semester: registrationData.semester,
+            validUntil: registrationData.validUntil,
+            isOcrVerified: isOcrDone,
+            isVerifiedStudent,
+            avatarUrl: (typeof registrationData.avatarUrl === 'string' && /^https?:\/\//i.test(registrationData.avatarUrl))
+              ? registrationData.avatarUrl
+              : null,
+            lightweightAvatarUrl: synced.lightweightAvatarUrl || null,
+            avatarBlob: synced.avatarBlob || null,
+            phone: registrationData.phone || null
+          }),
+          8000,
+          'Account sign-up'
+        );
+        return;
+      }
+
       if (!user) {
         try {
           const { data: userData } = await withTimeout(supabaseClient.auth.getUser(), 8000, 'Auth user lookup');
@@ -2949,29 +2976,6 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
         } catch (updateErr) {
           console.warn('Auth update timeout/notice (continuing profile sync):', updateErr.message);
         }
-      } else if (isDirectTwoStep && registrationData.email && typeof window.registerWithEmailOtp === 'function') {
-        // Direct Email + Password registration (Student ID optional) -> signUp & open 6-digit Verify Email (OTP) Modal
-        await withTimeout(
-          window.registerWithEmailOtp({
-            email: registrationData.email,
-            password: enteredPassword,
-            fullName: cleanResolvedName,
-            studentId: registrationData.studentId,
-            department: registrationData.department,
-            bloodGroup: registrationData.bloodGroup,
-            semester: registrationData.semester,
-            validUntil: registrationData.validUntil,
-            isOcrVerified: isOcrDone,
-            isVerifiedStudent,
-            avatarUrl: safeJwtAvatarUrl,
-            lightweightAvatarUrl: synced.lightweightAvatarUrl || null,
-            avatarBlob: synced.avatarBlob || null,
-            phone: registrationData.phone || null
-          }),
-          8000,
-          'Account sign-up'
-        );
-        return;
       } else if (registrationData.email) {
         // Fallback Email + Password registration
         const { data: signUpData, error: signUpError } = await withTimeout(
@@ -3194,7 +3198,12 @@ const verifyPhoneOtp = verifyEmailOtp;
 
 function handleLogout() {
   currentUser = null;
+  activeSupabaseSession = null;
   saveSessionToStorage(null);
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (client && client.auth && typeof client.auth.signOut === 'function') {
+    client.auth.signOut({ scope: 'local' }).catch(() => {});
+  }
   if (typeof teardownRealtimeMessaging === 'function') teardownRealtimeMessaging();
   updateAuthUI();
   if (typeof renderWantedBoard === 'function') renderWantedBoard();
