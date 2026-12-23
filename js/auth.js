@@ -294,7 +294,6 @@
 
     pendingOtpRegistration = {
       email,
-      password,
       fullName,
       studentId,
       department,
@@ -428,7 +427,6 @@
         semester,
         validUntil,
         phone,
-        password: (regInfo && regInfo.password) || '',
         avatar: avatarUrl,
         avatar_url: avatarUrl,
         isEmailVerified: true,

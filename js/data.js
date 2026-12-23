@@ -12,8 +12,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 5th Sem",
     avatar: 'assets/MD Nayan Ahmmed.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_ruma',
@@ -23,8 +22,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "2nd Year, 4th Sem",
     avatar: 'assets/Afia Afrin.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_afia',
@@ -34,8 +32,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 5th Sem",
     avatar: 'assets/Afia Afrin.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_afrida',
@@ -45,8 +42,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 5th Sem",
     avatar: 'assets/Afrida Maisha.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_ashik',
@@ -56,8 +52,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Ashik.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_bulbul',
@@ -67,8 +62,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Bulbul Hasan.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_dolon',
@@ -78,8 +72,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "2nd Year, 4th Sem",
     avatar: 'assets/Dolon.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_faima',
@@ -89,8 +82,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "2nd Year, 4th Sem",
     avatar: 'assets/Faima Jaman.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_tushar',
@@ -100,8 +92,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Gaus Al Munir Tushar.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_imran',
@@ -111,8 +102,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 8th Sem",
     avatar: 'assets/Imran KhanImran Khan.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_bappy',
@@ -122,8 +112,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 6th Sem",
     avatar: 'assets/Md Bappy Bosunia.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_nayan',
@@ -133,8 +122,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 6th Sem",
     avatar: 'assets/MD Nayan Ahmmed.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_hanif',
@@ -144,8 +132,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 6th Sem",
     avatar: 'assets/Md. Abu Hanif.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_anika',
@@ -155,8 +142,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 5th Sem",
     avatar: 'assets/Meherun Anika.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_umair',
@@ -166,8 +152,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Mohammad Umair.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_mohua',
@@ -177,8 +162,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "2nd Year, 4th Sem",
     avatar: 'assets/Mohua Khan.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_parvez',
@@ -188,8 +172,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 6th Sem",
     avatar: 'assets/Parvez mosaraf.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   },
   {
     id: 'usr_sumuel',
@@ -199,8 +182,7 @@ const INITIAL_USERS = [
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Sumuel Tripura.png',
-    verified: true,
-    password: 'campus123'
+    verified: true
   }
 ];
 

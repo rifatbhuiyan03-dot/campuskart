@@ -125,20 +125,6 @@ const STORAGE_REQUESTS_KEY = 'campuskart_wanted_requests_v1';
 const STORAGE_REPORTS_KEY = 'campuskart_reports_v1';
 const STORAGE_CART_KEY = 'campuskart_cart_v1';
 
-const DEMO_ADMIN_USER = {
-  id: 'admin-nub-1',
-  name: 'NUB Campus Admin',
-  email: 'admin@nub.ac.bd',
-  studentId: 'NUB-ADMIN',
-  department: 'Moderation & Safety Office',
-  role: 'admin',
-  verified: true,
-  suspended: false,
-  password: 'admin123',
-  avatar: 'assets/MD Nayan Ahmmed.png',
-  createdAt: '2026-01-01'
-};
-
 const INITIAL_REPORTS = [
   {
     id: 'rep-seed-101',
@@ -211,7 +197,6 @@ const DEFAULT_NUB_USERS = [
     email: "rifat.cse@nub.ac.bd",
     studentId: "202110045",
     department: "Computer Science & Engineering (CSE)",
-    password: "campus123",
     avatar: "assets/MD Nayan Ahmmed.png",
     createdAt: "2026-01-10"
   },
@@ -221,7 +206,6 @@ const DEFAULT_NUB_USERS = [
     email: "ruma.cse@nub.ac.bd",
     studentId: "202220015",
     department: "Computer Science & Engineering (CSE)",
-    password: "campus123",
     avatar: "assets/Afia Afrin.png",
     createdAt: "2026-02-14"
   }
@@ -230,6 +214,9 @@ const DEFAULT_NUB_USERS = [
 // State
 let items = [];
 let wantedRequests = [];
+let communityFeedError = null;
+let communityFeedLoaded = false;
+let activeRealtimeCommunityChannel = null;
 let itemReports = [];
 let wishlist = new Set();
 let registeredUsers = [];
@@ -552,7 +539,6 @@ function loadAuthData() {
           email: u.email,
           studentId: u.studentId,
           department: u.department,
-          password: u.password || 'campus123',
           avatar: cleanAvatar,
           createdAt: "2026-01-10"
         });
@@ -567,8 +553,9 @@ function loadAuthData() {
       }
     });
 
-    // Ensure all registeredUsers have lowercase assets/ and clean moderation flags
+    // Ensure all registeredUsers have lowercase assets/, clean moderation flags, and zero plaintext passwords
     registeredUsers.forEach(reg => {
+      if (reg && 'password' in reg) delete reg.password;
       if (reg.avatar && reg.avatar.startsWith('Assets/')) {
         reg.avatar = 'assets/' + reg.avatar.slice(7);
       }
@@ -580,6 +567,13 @@ function loadAuthData() {
     const savedSession = localStorage.getItem(STORAGE_AUTH_KEY);
     if (savedSession) {
       currentUser = JSON.parse(savedSession);
+      if (currentUser && 'password' in currentUser) {
+        delete currentUser.password;
+      }
+      if (currentUser) {
+        // Never trust client-cached admin role until server profile verification runs
+        currentUser.role = 'member';
+      }
       // Synchronize logged-in user avatar from registeredUsers pool
       if (currentUser && currentUser.studentId) {
         const found = registeredUsers.find(u => u.studentId === currentUser.studentId);
@@ -604,13 +598,24 @@ function loadAuthData() {
   }
 }
 
+function sanitizeUserForStorage(u) {
+  if (!u || typeof u !== 'object') return u;
+  const copy = Object.assign({}, u);
+  delete copy.password;
+  if ('role' in copy && copy.role === 'admin') {
+    copy.role = 'member';
+  }
+  return copy;
+}
+
 function saveUsersToStorage() {
+  const safeUsers = (registeredUsers || []).map(sanitizeUserForStorage);
   try {
-    localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(registeredUsers));
+    localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(safeUsers));
   } catch (e) {
     console.warn('Could not save users to localStorage:', e);
     try {
-      const compactUsers = registeredUsers.map(u => {
+      const compactUsers = safeUsers.map(u => {
         if (u && typeof u.avatar === 'string' && u.avatar.length > 150000) {
           return Object.assign({}, u, { avatar: '', avatar_url: '' });
         }
@@ -624,7 +629,7 @@ function saveUsersToStorage() {
 function saveSessionToStorage(user) {
   try {
     if (user) {
-      localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(user));
+      localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(sanitizeUserForStorage(user)));
     } else {
       localStorage.removeItem(STORAGE_AUTH_KEY);
     }
@@ -632,7 +637,7 @@ function saveSessionToStorage(user) {
     console.warn('Could not save session to localStorage:', e);
     if (user) {
       try {
-        const compactUser = Object.assign({}, user);
+        const compactUser = sanitizeUserForStorage(user);
         if (typeof compactUser.avatar === 'string' && compactUser.avatar.length > 150000) {
           compactUser.avatar = '';
           compactUser.avatar_url = '';
@@ -715,10 +720,15 @@ function updateAuthUI() {
   const navContainer = document.getElementById('navAuthContainer');
   const drawerProfileCard = document.getElementById('drawerProfileCard');
   const navMessagesBtn = document.getElementById('navMessagesBtn');
+  const navAdminPanelBtn = document.getElementById('navAdminPanelBtn');
 
   if (navMessagesBtn) {
     if (currentUser) navMessagesBtn.classList.remove('hidden');
     else navMessagesBtn.classList.add('hidden');
+  }
+  if (navAdminPanelBtn) {
+    if (isAdminUser(currentUser)) navAdminPanelBtn.classList.remove('hidden');
+    else navAdminPanelBtn.classList.add('hidden');
   }
 
   if (navContainer) {
@@ -1466,6 +1476,32 @@ function togglePasswordVisibility(inputId, btn) {
   }
 }
 
+async function fetchProfileRecordSafe(client, userId) {
+  if (!client || !userId) return null;
+  try {
+    const { data, error } = await client
+      .from('profiles')
+      .select('id, full_name, email, student_id, department, blood_group, avatar_url, phone, is_verified, role')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (!error) return data || null;
+
+    // Fallback gracefully if profiles.role column migration hasn't been run yet
+    if (error.code === '42703' || /role/i.test(error.message || '')) {
+      const { data: fallbackData } = await client
+        .from('profiles')
+        .select('id, full_name, email, student_id, department, blood_group, avatar_url, phone, is_verified')
+        .eq('id', userId)
+        .maybeSingle();
+      return fallbackData ? Object.assign({}, fallbackData, { role: 'member' }) : null;
+    }
+  } catch (err) {
+    console.warn('Profile fetch notice:', err?.message || err);
+  }
+  return null;
+}
+
 async function handleLoginSubmit(e) {
   e.preventDefault();
   const emailOrId = document.getElementById('loginEmail')?.value.trim();
@@ -1473,113 +1509,121 @@ async function handleLoginSubmit(e) {
   const remember = document.getElementById('loginRememberMe')?.checked;
 
   if (!emailOrId || !password) {
-    showAuthAlert('Please enter your NUB email/Student ID and password.', 'error');
+    showAuthAlert('Please enter your email/Student ID and password.', 'error');
     return;
   }
 
-  let user = registeredUsers.find(u =>
-    (u.email.toLowerCase() === emailOrId.toLowerCase() || u.studentId.toLowerCase() === emailOrId.toLowerCase()) &&
-    u.password === password
-  );
-
-  // Allow direct Admin demo email/password sign-in too
-  if (!user && emailOrId.toLowerCase() === DEMO_ADMIN_USER.email && (password === DEMO_ADMIN_USER.password || password === 'campus123')) {
-    user = { ...DEMO_ADMIN_USER };
-  }
-
-  if (user && user.suspended) {
-    showAuthAlert('Your CampusKart account has been suspended by moderation. Contact admin@nub.ac.bd for review.', 'error');
-    return;
-  }
-
-  // Attempt Supabase email/password sign-in when an email is entered
   const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
-  let sbUser = null;
-  if (client && client.auth && emailOrId.includes('@')) {
+  if (!client || !client.auth) {
+    showAuthAlert('Authentication service is unavailable right now. Please refresh and try again.', 'error');
+    return;
+  }
+
+  let loginEmail = emailOrId.toLowerCase();
+
+  // If user typed a Student ID instead of an email, look up their email on the server first
+  if (!loginEmail.includes('@')) {
     try {
-      const { data, error } = await client.auth.signInWithPassword({
-        email: emailOrId.toLowerCase(),
-        password
-      });
-      if (!error && data?.user) {
-        sbUser = data.user;
-        activeSupabaseSession = data.session || activeSupabaseSession;
-        let sbProfile = null;
-        try {
-          const { data: profData } = await client
-            .from('profiles')
-            .select('full_name, student_id, department, blood_group, avatar_url, phone, is_verified')
-            .eq('id', sbUser.id)
-            .maybeSingle();
-          sbProfile = profData || null;
-        } catch (_) {}
-
-        const resolvedSid = (sbProfile?.student_id || sbUser.user_metadata?.student_id || '').trim() || null;
-        const isStuVerified = Boolean(
-          sbProfile?.is_verified === true ||
-          sbUser.user_metadata?.is_verified_nub === true ||
-          (resolvedSid && resolvedSid.length >= 5)
-        );
-        const resolvedName = sbProfile?.full_name || sbUser.user_metadata?.full_name || (sbUser.email ? sbUser.email.split('@')[0] : 'Community Member');
-        const resolvedDept = sbProfile?.department || sbUser.user_metadata?.department || null;
-
-        if (!user) {
-          user = {
-            id: sbUser.id,
-            name: resolvedName,
-            full_name: resolvedName,
-            email: sbUser.email,
-            studentId: resolvedSid,
-            student_id: resolvedSid,
-            department: resolvedDept,
-            bloodGroup: sbProfile?.blood_group || sbUser.user_metadata?.blood_group || null,
-            phone: sbProfile?.phone || sbUser.user_metadata?.phone || '',
-            avatar: sbProfile?.avatar_url || sbUser.user_metadata?.avatar_url || getStudentAvatarFallback(resolvedName),
-            verified: isStuVerified,
-            isVerifiedNub: isStuVerified,
-            is_verified: isStuVerified,
-            password
-          };
-          registeredUsers.push(user);
-          saveUsersToStorage();
-        } else {
-          Object.assign(user, {
-            id: sbUser.id,
-            name: resolvedName,
-            studentId: resolvedSid,
-            student_id: resolvedSid,
-            department: resolvedDept,
-            verified: isStuVerified,
-            isVerifiedNub: isStuVerified,
-            is_verified: isStuVerified
-          });
-        }
+      const { data: sidProfile } = await client
+        .from('profiles')
+        .select('email')
+        .eq('student_id', emailOrId)
+        .maybeSingle();
+      if (sidProfile?.email) {
+        loginEmail = sidProfile.email.trim().toLowerCase();
+      } else {
+        showAuthAlert('Please sign in with your registered email address.', 'error');
+        return;
       }
-    } catch (err) {
-      console.warn('Supabase signInWithPassword fallback:', err.message);
+    } catch (_) {
+      showAuthAlert('Please sign in with your registered email address.', 'error');
+      return;
     }
   }
 
-  if (!user) {
-    showAuthAlert('Invalid credentials. Check your @nub.ac.bd email/Student ID and password, or register an account.', 'error');
+  let sbUser = null;
+  let sbProfile = null;
+
+  try {
+    const { data, error } = await client.auth.signInWithPassword({
+      email: loginEmail,
+      password
+    });
+
+    if (error || !data?.user) {
+      showAuthAlert(error?.message || 'Invalid email or password. Please check your credentials or sign up.', 'error');
+      return;
+    }
+
+    sbUser = data.user;
+    activeSupabaseSession = data.session || activeSupabaseSession;
+    sbProfile = await fetchProfileRecordSafe(client, sbUser.id);
+  } catch (err) {
+    console.error('Supabase signInWithPassword error:', err);
+    showAuthAlert(err?.message || 'Unable to sign in right now. Please try again.', 'error');
     return;
   }
+
+  const existingLocal = registeredUsers.find(u =>
+    (u.id && String(u.id) === String(sbUser.id)) ||
+    (u.email && u.email.toLowerCase() === (sbUser.email || '').toLowerCase())
+  );
+  if (existingLocal && existingLocal.suspended) {
+    try { await client.auth.signOut(); } catch (_) {}
+    showAuthAlert('Your CampusKart account has been suspended by moderation.', 'error');
+    return;
+  }
+
+  const resolvedSid = (sbProfile?.student_id || sbUser.user_metadata?.student_id || '').trim() || null;
+  const isStuVerified = Boolean(
+    sbProfile?.is_verified === true ||
+    sbUser.user_metadata?.is_verified_nub === true ||
+    (resolvedSid && resolvedSid.length >= 5)
+  );
+  const resolvedName = sbProfile?.full_name || sbUser.user_metadata?.full_name || (sbUser.email ? sbUser.email.split('@')[0] : 'Community Member');
+  const resolvedDept = sbProfile?.department || sbUser.user_metadata?.department || null;
+  const verifiedServerRole = (sbProfile?.role === 'admin' || sbUser.app_metadata?.role === 'admin') ? 'admin' : 'member';
+
+  const user = {
+    id: sbUser.id,
+    supabaseId: sbUser.id,
+    name: resolvedName,
+    full_name: resolvedName,
+    email: sbUser.email,
+    studentId: resolvedSid,
+    student_id: resolvedSid,
+    department: resolvedDept,
+    bloodGroup: sbProfile?.blood_group || sbUser.user_metadata?.blood_group || null,
+    phone: sbProfile?.phone || sbUser.user_metadata?.phone || '',
+    avatar: sbProfile?.avatar_url || sbUser.user_metadata?.avatar_url || getStudentAvatarFallback(resolvedName),
+    verified: isStuVerified,
+    isVerifiedNub: isStuVerified,
+    is_verified: isStuVerified,
+    role: verifiedServerRole,
+    app_metadata: sbUser.app_metadata || {},
+    user_metadata: sbUser.user_metadata || {}
+  };
+
+  if (existingLocal) {
+    Object.assign(existingLocal, sanitizeUserForStorage(user));
+  } else {
+    registeredUsers.push(sanitizeUserForStorage(user));
+  }
+  saveUsersToStorage();
 
   currentUser = { ...user };
   if (remember) {
     saveSessionToStorage(currentUser);
   }
 
-  if (sbUser) {
-    syncVerificationRecordsToSupabase({
-      fullName: currentUser.name,
-      studentId: currentUser.studentId,
-      department: currentUser.department,
-      bloodGroup: currentUser.bloodGroup,
-      email: currentUser.email,
-      avatarUrl: currentUser.avatar
-    }, sbUser).catch(() => {});
-  }
+  syncVerificationRecordsToSupabase({
+    fullName: currentUser.name,
+    studentId: currentUser.studentId,
+    department: currentUser.department,
+    bloodGroup: currentUser.bloodGroup,
+    email: currentUser.email,
+    avatarUrl: currentUser.avatar
+  }, sbUser).catch(() => {});
 
   updateAuthUI();
   if (typeof renderWantedBoard === 'function') renderWantedBoard();
@@ -1815,13 +1859,6 @@ async function handleForgotUpdatePassword(e) {
       return;
     }
 
-    // Sync local registered user password cache cleanly if matched
-    const localIdx = registeredUsers.findIndex(u => (u.email || '').toLowerCase() === pendingForgotResetEmail);
-    if (localIdx !== -1) {
-      registeredUsers[localIdx].password = newPass;
-      saveUsersToStorage();
-    }
-
     const updatedEmail = pendingForgotResetEmail;
     pendingForgotResetEmail = '';
     isForgotOtpVerified = false;
@@ -1889,7 +1926,6 @@ async function handleSellerRegisterSubmit(e) {
       studentId: existingIdx !== -1 ? registeredUsers[existingIdx].studentId : '202110045',
       department: existingIdx !== -1 ? (registeredUsers[existingIdx].department || 'CSE') : 'CSE',
       sellerCategories: selectedCats,
-      password,
       avatar: getStudentAvatarFallback(ownerName),
       verified: true,
       createdAt: new Date().toISOString()
@@ -2756,13 +2792,17 @@ async function checkExistingSessionAndSyncProfile() {
   try {
     const { data: sessionData } = await client.auth.getSession();
     const sessionUser = sessionData?.session?.user || (await client.auth.getUser())?.data?.user;
-    if (!sessionUser) return;
+    if (!sessionUser) {
+      activeSupabaseSession = null;
+      if (currentUser && currentUser.role === 'admin') {
+        currentUser.role = 'member';
+        updateAuthUI();
+      }
+      return;
+    }
 
-    const { data: existingProfile } = await client
-      .from('profiles')
-      .select('id, student_id, full_name, email, department, blood_group, avatar_url, phone, is_verified')
-      .eq('id', sessionUser.id)
-      .maybeSingle();
+    activeSupabaseSession = sessionData?.session || activeSupabaseSession;
+    const existingProfile = await fetchProfileRecordSafe(client, sessionUser.id);
 
     if (!existingProfile) {
       await syncVerificationRecordsToSupabase({
@@ -2781,10 +2821,12 @@ async function checkExistingSessionAndSyncProfile() {
       (resolvedSid && resolvedSid.length >= 5)
     );
     const resolvedName = existingProfile?.full_name || sessionUser.user_metadata?.full_name || (sessionUser.email ? sessionUser.email.split('@')[0] : 'Community Member');
+    const verifiedServerRole = (existingProfile?.role === 'admin' || sessionUser.app_metadata?.role === 'admin') ? 'admin' : 'member';
 
     if (!currentUser) {
       currentUser = {
         id: sessionUser.id,
+        supabaseId: sessionUser.id,
         name: resolvedName,
         full_name: resolvedName,
         email: sessionUser.email,
@@ -2797,9 +2839,17 @@ async function checkExistingSessionAndSyncProfile() {
         verified: isStuVerified,
         isVerifiedNub: isStuVerified,
         is_verified: isStuVerified,
+        role: verifiedServerRole,
+        app_metadata: sessionUser.app_metadata || {},
         user_metadata: sessionUser.user_metadata || {}
       };
       saveSessionToStorage(currentUser);
+      updateAuthUI();
+    } else {
+      currentUser.id = sessionUser.id;
+      currentUser.supabaseId = sessionUser.id;
+      currentUser.role = verifiedServerRole;
+      currentUser.app_metadata = sessionUser.app_metadata || {};
       updateAuthUI();
     }
   } catch (err) {
@@ -3018,7 +3068,6 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
         phone,
         avatar: avatarPath,
         avatar_url: avatarPath,
-        password: enteredPassword,
         isEmailVerified: true,
         isOcrVerified: isOcrDone,
         isVerifiedNub: isVerifiedStudent,
@@ -3045,7 +3094,6 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
         semester: registrationData.semester || null,
         validUntil: registrationData.validUntil || null,
         phone,
-        password: enteredPassword,
         avatar: avatarPath,
         avatar_url: avatarPath,
         isEmailVerified: true,
@@ -5167,22 +5215,10 @@ function loadData() {
       }
     });
   }
-  // Load "Looking For / Wanted" requests with initial seed fallback
-  try {
-    const savedRequests = localStorage.getItem(STORAGE_REQUESTS_KEY);
-    if (savedRequests) {
-      const parsed = JSON.parse(savedRequests);
-      wantedRequests = Array.isArray(parsed) && parsed.length > 0
-        ? parsed
-        : JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
-    } else {
-      wantedRequests = JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
-      saveWantedRequestsToStorage();
-    }
-  } catch (reqErr) {
-    console.warn('Error reading wantedRequests from localStorage:', reqErr);
-    wantedRequests = JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
-  }
+  // Initialize Community posts cleanly (populated directly from Supabase server)
+  wantedRequests = [];
+  communityFeedError = null;
+  communityFeedLoaded = false;
 
   // Load moderation reports cleanly (preserve empty array if admin resolved all reports)
   try {
@@ -5334,6 +5370,69 @@ function initRealtimeItemsFeed() {
   }
 }
 
+function initRealtimeCommunityPosts() {
+  if (activeRealtimeCommunityChannel) return;
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.subscribeToCommunityPosts === 'function') {
+    activeRealtimeCommunityChannel = SupabaseService.subscribeToCommunityPosts((eventType, newRow, oldRow) => {
+      const evt = String(eventType || '').toUpperCase();
+      if (evt === 'INSERT' && newRow && newRow.id) {
+        if (!wantedRequests.some(r => String(r.id) === String(newRow.id))) {
+          wantedRequests.unshift(newRow);
+        }
+      } else if (evt === 'UPDATE' && newRow && newRow.id) {
+        const idx = wantedRequests.findIndex(r => String(r.id) === String(newRow.id));
+        if (idx !== -1) {
+          wantedRequests[idx] = Object.assign({}, wantedRequests[idx], newRow);
+        } else {
+          wantedRequests.unshift(newRow);
+        }
+      } else if (evt === 'DELETE' && oldRow && oldRow.id) {
+        wantedRequests = wantedRequests.filter(r => String(r.id) !== String(oldRow.id));
+      }
+      communityFeedError = null;
+      renderWantedBoard();
+      updateNotificationBadges();
+    });
+  }
+}
+
+async function loadCommunityPostsFromServer(showErrorToast = false) {
+  if (typeof SupabaseService === 'undefined' || typeof SupabaseService.fetchCommunityPosts !== 'function') {
+    const errMsg = 'Supabase client service is unavailable. Unable to load Community posts.';
+    console.error('[Community]', errMsg);
+    communityFeedError = errMsg;
+    communityFeedLoaded = true;
+    wantedRequests = [];
+    renderWantedBoard();
+    if (showErrorToast) showToast(errMsg, 'error');
+    return { success: false, error: errMsg };
+  }
+
+  const reqRes = await SupabaseService.fetchCommunityPosts();
+  communityFeedLoaded = true;
+
+  if (reqRes && reqRes.success && Array.isArray(reqRes.data)) {
+    wantedRequests = reqRes.data;
+    communityFeedError = null;
+    saveWantedRequestsToStorage();
+    renderWantedBoard();
+    updateNotificationBadges();
+    initRealtimeCommunityPosts();
+    return reqRes;
+  }
+
+  const errMsg = (reqRes && reqRes.error) ? reqRes.error : 'Failed to load Community posts from Supabase.';
+  console.error('[Community] Server fetch failed:', reqRes?.code || '', errMsg);
+  wantedRequests = [];
+  communityFeedError = errMsg;
+  renderWantedBoard();
+  updateNotificationBadges();
+  if (showErrorToast) {
+    showToast(`Community server error: ${errMsg}`, 'error');
+  }
+  return reqRes;
+}
+
 async function syncCloudMarketplaceData() {
   if (typeof SupabaseService === 'undefined') return;
 
@@ -5373,25 +5472,15 @@ async function syncCloudMarketplaceData() {
     // 2. Subscribe to Supabase Realtime INSERT / UPDATE / DELETE on public.items
     initRealtimeItemsFeed();
 
-    // 3. Sync public.requests ("Looking For / Wanted")
-    if (typeof SupabaseService.fetchRequests === 'function') {
-      const reqRes = await SupabaseService.fetchRequests();
-      if (reqRes && reqRes.success && Array.isArray(reqRes.data)) {
-        const cloudIds = new Set(reqRes.data.map(r => String(r.id)));
-        const localUnsynced = wantedRequests.filter(r => String(r.id).startsWith('req-') && !cloudIds.has(String(r.id)));
-        wantedRequests = [...reqRes.data, ...localUnsynced];
-        saveWantedRequestsToStorage();
-        renderWantedBoard();
-        updateNotificationBadges();
-      }
-    }
+    // 3. Load public.community_posts directly from Supabase server (surface errors explicitly)
+    await loadCommunityPostsFromServer(false);
 
     // 4. Initialize 1-on-1 Realtime Messaging Inbox for signed-in student
     if (typeof initRealtimeUserInbox === 'function') {
       initRealtimeUserInbox();
     }
   } catch (err) {
-    console.warn('syncCloudMarketplaceData fallback:', err);
+    console.error('syncCloudMarketplaceData error:', err);
   }
 }
 
@@ -6084,6 +6173,9 @@ function navigateToView(viewName = 'home', detailItemId = null) {
     document.getElementById('viewCommunity')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.add('hidden');
     renderWantedBoard();
+    if (!communityFeedLoaded || communityFeedError) {
+      loadCommunityPostsFromServer(true);
+    }
   } else if (target === 'cart') {
     document.getElementById('viewCart')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.add('hidden');
@@ -8542,6 +8634,14 @@ function closeWantedRequestModal() {
   }
 }
 
+function isCommunityPostOwner(req, user) {
+  if (!req || !user) return false;
+  if (user.id && req.user_id && String(req.user_id) === String(user.id)) return true;
+  if (user.supabaseId && req.user_id && String(req.user_id) === String(user.supabaseId)) return true;
+  if (user.studentId && req.student_id && String(req.student_id) === String(user.studentId)) return true;
+  return false;
+}
+
 async function handleWantedRequestSubmit(e) {
   e.preventDefault();
   if (!currentUser) {
@@ -8577,66 +8677,65 @@ async function handleWantedRequestSubmit(e) {
   if (submitLabel) submitLabel.textContent = 'Posting...';
 
   const newRequest = {
-    id: `req-${Date.now()}`,
     user_id: currentUser.id || null,
-    student_name: currentUser.name || 'Verified Student',
-    student_id: String(currentUser.studentId || '202110045'),
-    department: currentUser.department || 'Computer Science & Engineering (CSE)',
+    student_name: currentUser.name || 'Community Member',
+    student_id: currentUser.studentId ? String(currentUser.studentId) : null,
+    department: currentUser.department || 'General',
     title,
+    post_category: 'Wanted Item',
     course_code: courseCode,
     urgency,
     budget_range: budgetRange || null,
     contact_note: contactNote || null,
-    status: 'Open',
-    created_at: new Date().toISOString()
+    upvotes: 1,
+    replies: [],
+    status: 'Open'
   };
 
-  wantedRequests.unshift(newRequest);
-  saveWantedRequestsToStorage();
-
-  // Attempt Supabase PostgreSQL insert in parallel/safely
   try {
-    if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.createRequest === 'function') {
-      const res = await SupabaseService.createRequest(newRequest);
-      if (res && res.success && res.data && res.data.id) {
-        const idx = wantedRequests.findIndex(r => r.id === newRequest.id);
-        if (idx !== -1) {
-          wantedRequests[idx] = res.data;
-          saveWantedRequestsToStorage();
-        }
-      }
+    if (typeof SupabaseService === 'undefined' || typeof SupabaseService.createCommunityPost !== 'function') {
+      throw new Error('Supabase Community service is unavailable.');
     }
+
+    const res = await SupabaseService.createCommunityPost(newRequest);
+    if (!res || !res.success || !res.data) {
+      throw new Error(res?.error || 'Could not save Wanted request to Supabase server.');
+    }
+
+    communityFeedError = null;
+    wantedRequests.unshift(res.data);
+    saveWantedRequestsToStorage();
+    e.target.reset();
+    closeWantedRequestModal();
+
+    currentWantedFilter = 'all';
+    filterWantedBoard('all');
+    renderDashboard();
+
+    showToast({
+      title: 'Wanted Request Posted!',
+      message: `Peers on CampusKart can now see your request for "${title}".`,
+      type: 'success',
+      actionType: 'item_posted',
+      icon: 'fa-solid fa-bullhorn'
+    });
+
+    navigateToView('community');
   } catch (err) {
-    console.warn('Wanted request cloud sync fallback:', err);
+    console.error('[Community] Wanted request creation failed:', err);
+    showToast(`Failed to post request: ${err.message || 'Server error'}`, 'error');
   } finally {
     if (submitBtn) submitBtn.disabled = false;
     if (spinner) spinner.classList.add('hidden');
     if (submitLabel) submitLabel.textContent = 'Post Request';
   }
-
-  e.target.reset();
-  closeWantedRequestModal();
-
-  currentWantedFilter = 'all';
-  filterWantedBoard('all');
-  renderDashboard();
-
-  showToast({
-    title: 'Wanted Request Posted!',
-    message: `Peers on CampusKart can now see your request for "${title}".`,
-    type: 'success',
-    actionType: 'item_posted',
-    icon: 'fa-solid fa-bullhorn'
-  });
-
-  navigateToView('community');
 }
 
 async function handleCommunityComposerSubmit(e) {
   e.preventDefault();
   if (!currentUser) {
     pendingAuthAction = () => navigateToView('community');
-    openAuthModal('login', 'Please log in with your @nub.ac.bd account to create a Community post.');
+    openAuthModal('login', 'Please log in to create a Community post.');
     return;
   }
 
@@ -8666,11 +8765,10 @@ async function handleCommunityComposerSubmit(e) {
   if (label) label.textContent = 'Posting...';
 
   const newRequest = {
-    id: `req-${Date.now()}`,
     user_id: currentUser.id || null,
-    student_name: currentUser.name || 'Verified Student',
-    student_id: String(currentUser.studentId || '42240201669'),
-    department: currentUser.department || 'Computer Science & Engineering (CSE)',
+    student_name: currentUser.name || 'Community Member',
+    student_id: currentUser.studentId ? String(currentUser.studentId) : null,
+    department: currentUser.department || 'General',
     title,
     post_category: postCategory,
     course_code: courseCode,
@@ -8678,49 +8776,48 @@ async function handleCommunityComposerSubmit(e) {
     budget_range: budgetRange || null,
     contact_note: contactNote || null,
     upvotes: 1,
-    upvoted_by_me: true,
-    status: 'Open',
-    created_at: new Date().toISOString()
+    replies: [],
+    status: 'Open'
   };
 
-  wantedRequests.unshift(newRequest);
-  saveWantedRequestsToStorage();
-
   try {
-    if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.createRequest === 'function') {
-      const res = await SupabaseService.createRequest(newRequest);
-      if (res && res.success && res.data && res.data.id) {
-        const idx = wantedRequests.findIndex(r => r.id === newRequest.id);
-        if (idx !== -1) {
-          wantedRequests[idx] = Object.assign({}, res.data, {
-            post_category: postCategory,
-            upvotes: 1,
-            upvoted_by_me: true
-          });
-          saveWantedRequestsToStorage();
-        }
-      }
+    if (typeof SupabaseService === 'undefined' || typeof SupabaseService.createCommunityPost !== 'function') {
+      throw new Error('Supabase Community service is unavailable.');
     }
+
+    const res = await SupabaseService.createCommunityPost(newRequest);
+    if (!res || !res.success || !res.data) {
+      throw new Error(res?.error || 'Could not publish community post to Supabase server.');
+    }
+
+    communityFeedError = null;
+    const savedRow = Object.assign({}, res.data, {
+      post_category: res.data.post_category || postCategory,
+      upvoted_by_me: true
+    });
+    wantedRequests.unshift(savedRow);
+    saveWantedRequestsToStorage();
+
+    e.target.reset();
+    currentWantedFilter = 'all';
+    filterWantedBoard('all');
+    renderDashboard();
+
+    showToast({
+      title: 'Posted to Community!',
+      message: `"${title}" is now live on CampusKart.`,
+      type: 'success',
+      actionType: 'item_posted',
+      icon: 'fa-solid fa-paper-plane'
+    });
   } catch (err) {
-    console.warn('Community post cloud sync fallback:', err);
+    console.error('[Community] Post creation failed:', err);
+    showToast(`Could not publish post: ${err.message || 'Server error'}`, 'error');
   } finally {
     if (btn) btn.disabled = false;
     if (spinner) spinner.classList.add('hidden');
     if (label) label.textContent = 'Create Post';
   }
-
-  e.target.reset();
-  currentWantedFilter = 'all';
-  filterWantedBoard('all');
-  renderDashboard();
-
-  showToast({
-    title: 'Posted to Community!',
-    message: `"${title}" is now visible to NUB peers.`,
-    type: 'success',
-    actionType: 'item_posted',
-    icon: 'fa-solid fa-paper-plane'
-  });
 }
 
 function setCommunitySort(mode) {
@@ -8752,7 +8849,7 @@ function setCommunityDeptFilter(dept) {
   renderWantedBoard();
 }
 
-function handleUpvoteCommunityPost(reqId) {
+async function handleUpvoteCommunityPost(reqId) {
   const req = wantedRequests.find(r => String(r.id) === String(reqId));
   if (!req) return;
   const currentlyUpvoted = Boolean(req.upvoted_by_me);
@@ -8761,6 +8858,13 @@ function handleUpvoteCommunityPost(reqId) {
   req.upvotes = currentlyUpvoted ? Math.max(0, currentVotes - 1) : currentVotes + 1;
   saveWantedRequestsToStorage();
   renderWantedBoard();
+
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.updateCommunityPostFields === 'function' && !String(req.id).startsWith('req-')) {
+    const res = await SupabaseService.updateCommunityPostFields(req.id, { upvotes: req.upvotes });
+    if (res && !res.success) {
+      console.error('[Community] Upvote sync notice:', res.error);
+    }
+  }
 }
 
 function filterWantedBoard(filterKey) {
@@ -8809,13 +8913,35 @@ function renderWantedBoard() {
 
   if (!grid) return;
 
+  if (communityFeedError) {
+    if (summaryEl) {
+      summaryEl.textContent = 'Server sync unavailable';
+    }
+    grid.innerHTML = `
+      <div id="communityServerErrorBanner" class="py-10 px-6 text-center bg-rose-50/70 rounded-2xl border border-rose-200 space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="space-y-1">
+          <h3 class="text-sm font-bold text-slate-900">Unable to Load Community Posts from Server</h3>
+          <p class="text-xs text-rose-700 max-w-md mx-auto">${escapeHtml(communityFeedError)}</p>
+        </div>
+        <button type="button" onclick="loadCommunityPostsFromServer(true)" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate-right text-[11px]"></i>
+          <span>Retry Server Sync</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
   let filtered = [...wantedRequests];
 
   if (currentWantedFilter === 'Open') {
     filtered = filtered.filter(r => (r.status || 'Open') === 'Open');
   } else if (currentWantedFilter === 'mine') {
     if (currentUser) {
-      filtered = filtered.filter(r => String(r.student_id || '') === String(currentUser.studentId || ''));
+      filtered = filtered.filter(r => isCommunityPostOwner(r, currentUser));
     } else {
       filtered = [];
     }
@@ -8879,7 +9005,7 @@ function renderWantedBoard() {
 
   grid.innerHTML = filtered.map(req => {
     const isFulfilled = (req.status || 'Open') === 'Fulfilled';
-    const isOwner = currentUser && String(req.student_id || '') === String(currentUser.studentId || '');
+    const isOwner = isCommunityPostOwner(req, currentUser);
     const postCat = getCommunityPostCategory(req);
     const shortDept = (req.department || 'NUB').replace(/Computer Science & Engineering \(CSE\)/i, 'CSE');
     const votes = typeof req.upvotes === 'number' ? req.upvotes : 3;
@@ -8993,10 +9119,10 @@ function toggleCommunityReplyBox(reqId) {
   if (el) el.classList.toggle('hidden');
 }
 
-function handleAddCommunityReply(e, reqId) {
+async function handleAddCommunityReply(e, reqId) {
   e.preventDefault();
   if (!currentUser) {
-    openAuthModal('login', 'Please log in with your @nub.ac.bd account to reply to community posts.');
+    openAuthModal('login', 'Please log in to reply to community posts.');
     return;
   }
   const input = e.target.querySelector('input');
@@ -9008,7 +9134,7 @@ function handleAddCommunityReply(e, reqId) {
   if (!Array.isArray(req.replies)) req.replies = [];
   req.replies.push({
     id: `rep-${Date.now()}`,
-    authorName: currentUser.name || 'Verified Student',
+    authorName: currentUser.name || 'Community Member',
     text,
     createdAt: new Date().toISOString()
   });
@@ -9016,6 +9142,14 @@ function handleAddCommunityReply(e, reqId) {
   saveWantedRequestsToStorage();
   renderWantedBoard();
   showToast('Reply posted!', 'success');
+
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.updateCommunityPostFields === 'function' && !String(req.id).startsWith('req-')) {
+    const res = await SupabaseService.updateCommunityPostFields(req.id, { replies: req.replies });
+    if (res && !res.success) {
+      console.error('[Community] Reply sync error:', res.error);
+      showToast(`Reply saved locally only: ${res.error}`, 'warning');
+    }
+  }
 }
 
 function renderDashboardWantedPanel() {
@@ -9023,7 +9157,7 @@ function renderDashboardWantedPanel() {
   const panel = document.getElementById('dashWantedPanel');
   if (!panel) return;
 
-  const myRequests = wantedRequests.filter(r => String(r.student_id || '') === String(currentUser.studentId || ''));
+  const myRequests = wantedRequests.filter(r => isCommunityPostOwner(r, currentUser));
   if (myRequests.length === 0) {
     panel.innerHTML = `
       <div class="py-12 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 p-6">
@@ -9075,12 +9209,21 @@ async function handleToggleWantedStatus(requestId) {
   const req = wantedRequests.find(r => String(r.id) === String(requestId));
   if (!req || !currentUser) return;
 
-  if (String(req.student_id || '') !== String(currentUser.studentId || '')) {
-    showToast('You can only update your own Wanted requests.', 'warning');
+  if (!isCommunityPostOwner(req, currentUser)) {
+    showToast('You can only update your own Community posts.', 'warning');
     return;
   }
 
   const nextStatus = (req.status || 'Open') === 'Fulfilled' ? 'Open' : 'Fulfilled';
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.updateRequestStatus === 'function' && !String(req.id).startsWith('req-')) {
+    const res = await SupabaseService.updateRequestStatus(req.id, nextStatus);
+    if (res && !res.success) {
+      console.error('[Community] Status update error:', res.error);
+      showToast(`Could not update post status: ${res.error}`, 'error');
+      return;
+    }
+  }
+
   req.status = nextStatus;
   saveWantedRequestsToStorage();
   renderWantedBoard();
@@ -9093,14 +9236,6 @@ async function handleToggleWantedStatus(requestId) {
     actionType: 'status_updated',
     icon: 'fa-solid fa-circle-check'
   });
-
-  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.updateRequestStatus === 'function' && !String(req.id).startsWith('req-')) {
-    try {
-      await SupabaseService.updateRequestStatus(req.id, nextStatus);
-    } catch (err) {
-      console.warn('Wanted status cloud update fallback:', err);
-    }
-  }
 }
 
 async function handleDeleteWantedRequest(requestId) {
@@ -9108,27 +9243,28 @@ async function handleDeleteWantedRequest(requestId) {
   if (idx === -1 || !currentUser) return;
   const req = wantedRequests[idx];
 
-  if (String(req.student_id || '') !== String(currentUser.studentId || '')) {
-    showToast('You can only delete your own Wanted requests.', 'warning');
+  if (!isCommunityPostOwner(req, currentUser)) {
+    showToast('You can only delete your own Community posts.', 'warning');
     return;
   }
 
-  if (!confirm(`Delete your Wanted request for "${req.title}"?`)) return;
+  if (!confirm(`Delete your Community post "${req.title}"?`)) return;
+
+  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.deleteRequest === 'function' && !String(req.id).startsWith('req-')) {
+    const res = await SupabaseService.deleteRequest(req.id);
+    if (res && !res.success) {
+      console.error('[Community] Delete error:', res.error);
+      showToast(`Could not delete post: ${res.error}`, 'error');
+      return;
+    }
+  }
 
   wantedRequests.splice(idx, 1);
   saveWantedRequestsToStorage();
   renderWantedBoard();
   renderDashboard();
 
-  showToast(`🗑️ Wanted request "${req.title}" removed.`, 'info');
-
-  if (typeof SupabaseService !== 'undefined' && typeof SupabaseService.deleteRequest === 'function' && !String(req.id).startsWith('req-')) {
-    try {
-      await SupabaseService.deleteRequest(req.id);
-    } catch (err) {
-      console.warn('Wanted request cloud delete fallback:', err);
-    }
-  }
+  showToast(`🗑️ Community post "${req.title}" removed.`, 'info');
 }
 
 /**
@@ -10341,8 +10477,33 @@ function renderDashboardMessagesPanel() {
 
 function isAdminUser(user) {
   if (!user) return false;
-  const email = String(user.email || '').trim().toLowerCase();
-  return user.role === 'admin' || email === 'admin@nub.ac.bd' || String(user.studentId || '').toUpperCase() === 'NUB-ADMIN';
+  return Boolean(
+    user.role === 'admin' ||
+    user.app_metadata?.role === 'admin'
+  );
+}
+
+async function verifyServerAdminRole() {
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (!client || !client.auth) return false;
+
+  try {
+    const { data: sessionRes } = await client.auth.getSession();
+    const sessionUser = sessionRes?.session?.user || (await client.auth.getUser())?.data?.user;
+    if (!sessionUser || !sessionUser.id) return false;
+
+    const prof = await fetchProfileRecordSafe(client, sessionUser.id);
+    const isAdmin = Boolean(prof?.role === 'admin' || sessionUser.app_metadata?.role === 'admin');
+    if (currentUser) {
+      currentUser.role = isAdmin ? 'admin' : 'member';
+      currentUser.app_metadata = sessionUser.app_metadata || {};
+      updateAuthUI();
+    }
+    return isAdmin;
+  } catch (err) {
+    console.warn('Admin role verification error:', err?.message || err);
+    return false;
+  }
 }
 
 function saveReportsToStorage() {
@@ -10360,35 +10521,10 @@ function updateAdminReportBadges() {
     if (!el) return;
     el.textContent = count;
     if (id !== 'adminReportsCountBadge') {
-      if (count > 0) el.classList.remove('hidden');
+      if (count > 0 && isAdminUser(currentUser)) el.classList.remove('hidden');
       else el.classList.add('hidden');
     }
   });
-}
-
-function handleDemoAdminLogin() {
-  currentUser = { ...DEMO_ADMIN_USER };
-  saveSessionToStorage(currentUser);
-  updateAuthUI();
-  updateAdminReportBadges();
-  if (typeof renderWantedBoard === 'function') renderWantedBoard();
-  if (typeof initRealtimeUserInbox === 'function') initRealtimeUserInbox();
-  closeAuthModal();
-
-  showToast({
-    title: 'Admin Mode Activated',
-    message: `Signed in as ${DEMO_ADMIN_USER.name} (${DEMO_ADMIN_USER.email}).`,
-    type: 'success',
-    icon: 'fa-solid fa-shield-halved'
-  });
-
-  if (pendingAuthAction) {
-    const action = pendingAuthAction;
-    pendingAuthAction = null;
-    action();
-  } else {
-    openAdminPanel();
-  }
 }
 
 function openReportModal(itemId) {
@@ -10493,10 +10629,16 @@ function handleReportSubmit(e) {
   });
 }
 
-function openAdminPanel() {
-  if (!isAdminUser(currentUser)) {
+async function openAdminPanel() {
+  if (!currentUser) {
     pendingAuthAction = openAdminPanel;
-    openAuthModal('login', 'Sign in with admin@nub.ac.bd or click Demo Admin Login below to access the Moderation Panel.');
+    openAuthModal('login', 'Sign in with an authorized administrator account to access Moderation.');
+    return;
+  }
+
+  const serverVerifiedAdmin = await verifyServerAdminRole();
+  if (!serverVerifiedAdmin) {
+    showToast('Access denied: Administrator privileges verified on server are required.', 'error');
     return;
   }
 
@@ -11071,7 +11213,6 @@ if (typeof window !== 'undefined') {
   window.closeApprovalModal = closeApprovalModal;
   window.closeReviewModal = closeReviewModal;
   window.closeEditListingModal = closeEditListingModal;
-  window.handleDemoAdminLogin = handleDemoAdminLogin;
   window.openReportModal = openReportModal;
   window.closeReportModal = closeReportModal;
   window.handleReportSubmit = handleReportSubmit;
@@ -11115,6 +11256,7 @@ if (typeof window !== 'undefined') {
   window.closeWantedRequestModal = closeWantedRequestModal;
   window.filterWantedBoard = filterWantedBoard;
   window.renderWantedBoard = renderWantedBoard;
+  window.loadCommunityPostsFromServer = loadCommunityPostsFromServer;
   window.renderDashboardWantedPanel = renderDashboardWantedPanel;
   window.handleToggleWantedStatus = handleToggleWantedStatus;
   window.handleDeleteWantedRequest = handleDeleteWantedRequest;

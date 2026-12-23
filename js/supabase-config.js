@@ -592,122 +592,243 @@ const SupabaseService = {
   },
 
   /**
-   * Fetch all "Looking For / Wanted" requests from Supabase 'requests' table
+   * Fetch all Community posts & Wanted requests directly from Supabase 'community_posts' table
    */
-  async fetchRequests() {
+  async fetchCommunityPosts() {
+    if (!supabaseClient) initSupabaseClient();
     if (!supabaseClient || !isSupabaseConfigured()) {
-      return { success: false, mode: 'local', data: [] };
+      const msg = 'Supabase client is not configured. Unable to load Community posts from server.';
+      console.error('Supabase fetchCommunityPosts error:', msg);
+      return { success: false, mode: 'error', data: [], error: msg, code: 'NOT_CONFIGURED' };
     }
 
     try {
       const { data, error } = await supabaseClient
-        .from('requests')
+        .from('community_posts')
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
-      return { success: true, mode: 'cloud', data: data || [] };
+      if (error) {
+        console.error('Supabase fetchCommunityPosts error:', error.code || '', error.message || error);
+        return {
+          success: false,
+          mode: 'error',
+          data: [],
+          error: error.message || 'Unable to load community posts from server.',
+          code: error.code || 'FETCH_ERROR'
+        };
+      }
+
+      return { success: true, mode: 'cloud', data: Array.isArray(data) ? data : [] };
     } catch (err) {
-      console.warn('Supabase fetchRequests notice:', err.message);
-      return { success: false, mode: 'local', data: [], error: err.message };
+      console.error('Supabase fetchCommunityPosts exception:', err);
+      return {
+        success: false,
+        mode: 'error',
+        data: [],
+        error: err?.message || 'Unable to reach Supabase server.',
+        code: err?.code || 'NETWORK_ERROR'
+      };
     }
   },
 
+  async fetchRequests() {
+    return this.fetchCommunityPosts();
+  },
+
   /**
-   * Insert a new "Looking For / Wanted" request into Supabase 'requests' table
+   * Insert a new Community post / Wanted request into Supabase 'community_posts' table
    */
-  async createRequest(requestPayload) {
+  async createCommunityPost(requestPayload) {
+    if (!supabaseClient) initSupabaseClient();
     if (!supabaseClient || !isSupabaseConfigured()) {
-      return { success: false, mode: 'local', error: 'Supabase not configured' };
+      const msg = 'Supabase client is not configured. Unable to publish post.';
+      console.error('Supabase createCommunityPost error:', msg);
+      return { success: false, mode: 'error', error: msg, code: 'NOT_CONFIGURED' };
     }
 
     try {
       const { data: sessionRes } = await supabaseClient.auth.getSession();
       const authUser = sessionRes?.session?.user || null;
       if (!authUser || !authUser.id) {
-        return { success: false, mode: 'local', error: 'No authenticated Supabase user session' };
+        return {
+          success: false,
+          mode: 'error',
+          error: 'Please sign in with an active account to post to Community.',
+          code: 'AUTH_REQUIRED'
+        };
       }
 
       const dbRow = {
         user_id: authUser.id,
-        student_name: requestPayload.student_name,
-        student_id: requestPayload.student_id,
-        department: requestPayload.department || 'ECSE',
+        student_name: requestPayload.student_name || 'Community Member',
+        student_id: requestPayload.student_id || null,
+        department: requestPayload.department || 'General',
         title: requestPayload.title,
-        course_code: requestPayload.course_code || null,
+        post_category: requestPayload.post_category || 'Wanted Item',
+        course_code: requestPayload.course_code || 'General',
         urgency: requestPayload.urgency || 'Standard',
         budget_range: requestPayload.budget_range || null,
         contact_note: requestPayload.contact_note || null,
+        upvotes: typeof requestPayload.upvotes === 'number' ? requestPayload.upvotes : 1,
+        replies: Array.isArray(requestPayload.replies) ? requestPayload.replies : [],
         status: requestPayload.status || 'Open'
       };
 
       const { data, error } = await supabaseClient
-        .from('requests')
+        .from('community_posts')
         .insert([dbRow])
         .select();
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase createCommunityPost error:', error.code || '', error.message || error);
+        return {
+          success: false,
+          mode: 'error',
+          error: error.message || 'Unable to save community post on server.',
+          code: error.code || 'INSERT_ERROR'
+        };
+      }
+
       return { success: true, mode: 'cloud', data: data?.[0] || null };
     } catch (err) {
-      console.warn('Supabase createRequest fallback:', err.message);
-      return { success: false, mode: 'local', error: err.message };
+      console.error('Supabase createCommunityPost exception:', err);
+      return {
+        success: false,
+        mode: 'error',
+        error: err?.message || 'Unable to publish community post.',
+        code: err?.code || 'NETWORK_ERROR'
+      };
     }
   },
 
+  async createRequest(requestPayload) {
+    return this.createCommunityPost(requestPayload);
+  },
+
   /**
-   * Update a Wanted request status ('Open' | 'Fulfilled') for the owning authenticated user
+   * Update a Community post status or replies in Supabase 'community_posts'
    */
   async updateRequestStatus(requestId, newStatus) {
+    if (!supabaseClient) initSupabaseClient();
     if (!supabaseClient || !isSupabaseConfigured()) {
-      return { success: false, mode: 'local', error: 'Supabase not configured' };
+      return { success: false, mode: 'error', error: 'Supabase not configured' };
     }
 
     try {
       const { data: sessionRes } = await supabaseClient.auth.getSession();
       const authUser = sessionRes?.session?.user || null;
       if (!authUser || !authUser.id) {
-        return { success: false, mode: 'local', error: 'No authenticated Supabase user session' };
+        return { success: false, mode: 'error', error: 'No authenticated Supabase user session' };
       }
 
       const { data, error } = await supabaseClient
-        .from('requests')
+        .from('community_posts')
         .update({ status: newStatus })
         .eq('id', requestId)
         .select();
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase updateRequestStatus error:', error.code || '', error.message || error);
+        return { success: false, mode: 'error', error: error.message, code: error.code };
+      }
       return { success: true, mode: 'cloud', data: data?.[0] || null };
     } catch (err) {
-      console.warn('Supabase updateRequestStatus fallback:', err.message);
-      return { success: false, mode: 'local', error: err.message };
+      console.error('Supabase updateRequestStatus exception:', err);
+      return { success: false, mode: 'error', error: err.message };
     }
   },
 
   /**
-   * Delete a Wanted request for the owning authenticated user
+   * Update upvotes or replies on a Community post in Supabase 'community_posts'
+   */
+  async updateCommunityPostFields(requestId, patch) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'error', error: 'Supabase not configured' };
+    }
+
+    try {
+      const { data, error } = await supabaseClient
+        .from('community_posts')
+        .update(patch)
+        .eq('id', requestId)
+        .select();
+
+      if (error) {
+        console.error('Supabase updateCommunityPostFields error:', error.code || '', error.message || error);
+        return { success: false, mode: 'error', error: error.message, code: error.code };
+      }
+      return { success: true, mode: 'cloud', data: data?.[0] || null };
+    } catch (err) {
+      console.error('Supabase updateCommunityPostFields exception:', err);
+      return { success: false, mode: 'error', error: err.message };
+    }
+  },
+
+  /**
+   * Delete a Community post for the owning authenticated user
    */
   async deleteRequest(requestId) {
+    if (!supabaseClient) initSupabaseClient();
     if (!supabaseClient || !isSupabaseConfigured()) {
-      return { success: false, mode: 'local', error: 'Supabase not configured' };
+      return { success: false, mode: 'error', error: 'Supabase not configured' };
     }
 
     try {
       const { data: sessionRes } = await supabaseClient.auth.getSession();
       const authUser = sessionRes?.session?.user || null;
       if (!authUser || !authUser.id) {
-        return { success: false, mode: 'local', error: 'No authenticated Supabase user session' };
+        return { success: false, mode: 'error', error: 'No authenticated Supabase user session' };
       }
 
       const { error } = await supabaseClient
-        .from('requests')
+        .from('community_posts')
         .delete()
         .eq('id', requestId);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase deleteRequest error:', error.code || '', error.message || error);
+        return { success: false, mode: 'error', error: error.message, code: error.code };
+      }
       return { success: true, mode: 'cloud' };
     } catch (err) {
-      console.warn('Supabase deleteRequest fallback:', err.message);
-      return { success: false, mode: 'local', error: err.message };
+      console.error('Supabase deleteRequest exception:', err);
+      return { success: false, mode: 'error', error: err.message };
+    }
+  },
+
+  /**
+   * Subscribe to Realtime changes on public.community_posts
+   */
+  subscribeToCommunityPosts(onPostChange) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return null;
+    }
+
+    try {
+      const channel = supabaseClient.channel('ck-public-community-posts');
+      channel
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'community_posts'
+          },
+          (payload) => {
+            if (!payload || typeof onPostChange !== 'function') return;
+            const eventType = payload.eventType || payload.type;
+            onPostChange(eventType, payload.new || null, payload.old || null);
+          }
+        )
+        .subscribe();
+
+      return channel;
+    } catch (err) {
+      console.error('Supabase subscribeToCommunityPosts error:', err);
+      return null;
     }
   },
 

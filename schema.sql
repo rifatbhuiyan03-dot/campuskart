@@ -359,53 +359,76 @@ INSERT INTO public.transactions (
 ON CONFLICT (id) DO NOTHING;
 
 -- ============================================================================
--- MIGRATION: ITEM STATUS & "LOOKING FOR / WANTED" REVERSE REQUEST BOARD
+-- MIGRATION: SERVER-SIDE ADMIN ROLE + COMMUNITY POSTS BOARD
 -- ============================================================================
 
--- 1. Ensure items table has status column with default 'Available'
+-- 1. Add server-verified role column on profiles ('member' default; promote admins manually in SQL)
+ALTER TABLE public.profiles
+ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member';
+
+-- 2. Ensure items table has status column with default 'Available'
 ALTER TABLE public.items
 ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Available';
 
--- 2. Create the requests table for the "Wanted" feed
-CREATE TABLE IF NOT EXISTS public.requests (
+-- 3. Create the community_posts table for the Community Feed & Wanted board
+CREATE TABLE IF NOT EXISTS public.community_posts (
   id BIGSERIAL PRIMARY KEY,
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
   student_name TEXT NOT NULL,
-  student_id TEXT NOT NULL,
-  department TEXT NOT NULL,
+  student_id TEXT,
+  department TEXT DEFAULT 'General',
   title TEXT NOT NULL,
-  course_code TEXT,
+  post_category TEXT DEFAULT 'Wanted Item',
+  course_code TEXT DEFAULT 'General',
   urgency TEXT DEFAULT 'Standard', -- 'Standard', 'Urgent (24h)', 'Exam Prep'
   budget_range TEXT,
   contact_note TEXT,
+  upvotes INTEGER DEFAULT 1,
+  replies JSONB DEFAULT '[]'::jsonb,
   status TEXT DEFAULT 'Open', -- 'Open', 'Fulfilled'
   created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 3. Grants and RLS for requests
-GRANT ALL ON TABLE public.requests TO postgres, service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.requests TO authenticated;
-GRANT SELECT ON TABLE public.requests TO anon;
+CREATE INDEX IF NOT EXISTS idx_community_posts_created_at
+  ON public.community_posts (created_at DESC);
 
-ALTER TABLE public.requests ENABLE ROW LEVEL SECURITY;
+-- 4. Grants and RLS for community_posts
+GRANT ALL ON TABLE public.community_posts TO postgres, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.community_posts TO authenticated;
+GRANT SELECT ON TABLE public.community_posts TO anon;
 
-DROP POLICY IF EXISTS "Requests viewable by all" ON public.requests;
-CREATE POLICY "Requests viewable by all"
-ON public.requests FOR SELECT USING (true);
+ALTER TABLE public.community_posts ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "Authenticated users can create requests" ON public.requests;
-CREATE POLICY "Authenticated users can create requests"
-ON public.requests FOR INSERT WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Community posts viewable by all" ON public.community_posts;
+CREATE POLICY "Community posts viewable by all"
+ON public.community_posts FOR SELECT USING (true);
 
-DROP POLICY IF EXISTS "Owners can update or close requests" ON public.requests;
-CREATE POLICY "Owners can update or close requests"
-ON public.requests FOR UPDATE
+DROP POLICY IF EXISTS "Authenticated users can create community posts" ON public.community_posts;
+CREATE POLICY "Authenticated users can create community posts"
+ON public.community_posts FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Owners can update community posts" ON public.community_posts;
+CREATE POLICY "Owners can update community posts"
+ON public.community_posts FOR UPDATE
 USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
-DROP POLICY IF EXISTS "Owners can delete requests" ON public.requests;
-CREATE POLICY "Owners can delete requests"
-ON public.requests FOR DELETE
+DROP POLICY IF EXISTS "Owners can delete community posts" ON public.community_posts;
+CREATE POLICY "Owners can delete community posts"
+ON public.community_posts FOR DELETE
 USING (auth.uid() = user_id);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'community_posts'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.community_posts;
+  END IF;
+END $$;
 
 -- ============================================================================
 -- REALTIME 1-ON-1 PEER MESSAGING ('messages' table + Realtime Publication)
