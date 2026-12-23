@@ -270,6 +270,22 @@
       window.pruneOversizedAuthCookiesAndStorage();
     }
 
+    // Enforce unique email check against public.profiles before calling auth.signUp
+    try {
+      const { data: existingProfile } = await withAuthTimeout(
+        supabase.from('profiles').select('id').ilike('email', email).maybeSingle(),
+        5000,
+        'Email availability check'
+      );
+      if (existingProfile && existingProfile.id) {
+        throw new Error('An account with this email already exists. Please sign in instead.');
+      }
+    } catch (lookupErr) {
+      if (lookupErr && /already exists/i.test(lookupErr.message || '')) {
+        throw lookupErr;
+      }
+    }
+
     const { data, error } = await withAuthTimeout(
       supabase.auth.signUp({
         email,
@@ -283,7 +299,7 @@
             semester,
             valid_until: validUntil,
             avatar_url: safeJwtAvatar,
-            phone,
+            phone: phone || null,
             is_verified_nub: isVerifiedStudent
           }
         }
@@ -300,15 +316,29 @@
       throw new Error('An account with this email already exists. Please sign in instead.');
     }
 
-    // Prevent instant auto-login: clear any unexpected local session until 6-digit OTP is verified
-    if (typeof window !== 'undefined') {
-      if (data && data.session) {
-        try {
-          await withAuthTimeout(supabase.auth.signOut({ scope: 'local' }), 4000, 'Session cleanup');
-        } catch (signOutErr) {
-          console.warn('Prevented auto-login session cleanup notice:', signOutErr);
-        }
+    // If Supabase returned an active session immediately (email confirm off), sync profile directly
+    if (data && data.session && data.user) {
+      await syncProfileAfterVerification({
+        email,
+        fullName,
+        studentId,
+        department,
+        bloodGroup,
+        semester,
+        validUntil,
+        isOcrVerified,
+        isVerifiedStudent,
+        avatarUrl: safeJwtAvatar,
+        phone: phone || null
+      }, data.user);
+
+      if (typeof closeAuthModal === 'function') closeAuthModal();
+      if (typeof updateAuthUI === 'function') updateAuthUI();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth-state-changed'));
       }
+      notifyToast('Account created successfully! Welcome to CampusKart.', 'success');
+      return { success: true, immediate: true, user: data.user, email };
     }
 
     pendingOtpRegistration = {
@@ -324,7 +354,7 @@
       avatarUrl: safeJwtAvatar || (typeof lightweightAvatarUrl === 'string' && lightweightAvatarUrl.length <= 2048 ? lightweightAvatarUrl : null),
       lightweightAvatarUrl,
       avatarBlob,
-      phone,
+      phone: phone || null,
       userId: data && data.user ? data.user.id : null
     };
 
@@ -334,7 +364,7 @@
     openVerifyEmailOtpModal(email);
     notifyToast(`6-digit verification code sent to ${email}`, 'info');
 
-    return { success: true, email };
+    return { success: true, immediate: false, email };
   }
 
   async function syncProfileAfterVerification(regInfo, verifiedUser) {

@@ -1261,175 +1261,16 @@ function syncSplitRegNameAndId() {
 }
 
 async function handleStep1DirectSignup() {
-  const fullNameEl = document.getElementById('regFullNameInput');
-  const studentIdEl = document.getElementById('regStudentIdInput');
-  const emailEl = document.getElementById('regEmail');
-  const pwdEl = document.getElementById('regPassword');
-  const confirmEl = document.getElementById('regConfirmPassword');
-
-  const fullName = (fullNameEl?.value || '').trim();
-  const studentId = (studentIdEl?.value || '').trim() || null;
-  const email = (emailEl?.value || '').trim().toLowerCase();
-  const pwd = pwdEl?.value || '';
-  const confirmPwd = confirmEl?.value || '';
-
-  if (!fullName || fullName.length < 2) {
-    showAuthAlert('Please enter your full name (at least 2 characters).', 'error');
-    fullNameEl?.focus();
-    return;
-  }
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showAuthAlert('Please enter a valid email address.', 'error');
-    emailEl?.focus();
-    return;
-  }
-  if (!pwd || pwd.length < 6) {
-    showAuthAlert('Please set a password with at least 6 characters.', 'error');
-    pwdEl?.focus();
-    return;
-  }
-  if (pwd !== confirmPwd) {
-    showAuthAlert('Passwords do not match. Please re-enter.', 'error');
-    confirmEl?.focus();
-    return;
-  }
-
-  syncSplitRegNameAndId();
-  regData.fullName = fullName;
-  regData.email = email;
-  regData.studentId = studentId || '';
-
-  const btn = document.getElementById('step1DirectSignupBtn');
-  const spinner = document.getElementById('step1DirectSignupSpinner');
-  const label = document.getElementById('step1DirectSignupText');
-
-  if (btn) btn.disabled = true;
-  if (spinner) spinner.classList.remove('hidden');
-  if (label) label.textContent = 'Creating account...';
-
-  try {
-    await handlePasswordSetupSubmit(true, { allowWithoutOcr: true });
-  } finally {
-    if (btn) btn.disabled = false;
-    if (spinner) spinner.classList.add('hidden');
-    if (label) label.textContent = 'Create Account (Skip ID Verification)';
-  }
+  return handleRegisterSubmit();
 }
 
-function setRegistrationOtpGateUI(verified) {
-  const nextBtn = document.getElementById('regNextStepBtn');
-  const ind2 = document.getElementById('regStepIndicator2');
-  const badge = document.getElementById('emailVerifiedBadge');
-  const inlineErr = document.getElementById('otpInlineError');
-
-  if (verified) {
-    if (nextBtn) {
-      nextBtn.disabled = false;
-      nextBtn.style.opacity = '1';
-      nextBtn.style.cursor = 'pointer';
-      nextBtn.style.pointerEvents = 'auto';
-      nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-      nextBtn.classList.add('cursor-pointer');
-    }
-    if (ind2) {
-      ind2.removeAttribute('aria-disabled');
-      ind2.classList.remove('pointer-events-none', 'opacity-60', 'cursor-not-allowed', 'select-none');
-      ind2.classList.add('cursor-pointer');
-      ind2.onclick = () => goToRegStep(2);
-    }
-    if (badge) {
-      badge.textContent = '✓ Email Verified Successfully';
-      badge.classList.remove('hidden');
-    }
-    if (inlineErr) {
-      inlineErr.classList.add('hidden');
-      inlineErr.textContent = '';
-    }
-  } else {
-    if (nextBtn) {
-      nextBtn.disabled = true;
-      nextBtn.style.opacity = '0.5';
-      nextBtn.style.cursor = 'not-allowed';
-      nextBtn.classList.remove('cursor-pointer');
-    }
-    if (ind2) {
-      ind2.setAttribute('aria-disabled', 'true');
-      ind2.classList.add('pointer-events-none', 'opacity-60', 'cursor-not-allowed', 'select-none');
-      ind2.classList.remove('cursor-pointer');
-      ind2.onclick = null;
-    }
-    if (badge) {
-      badge.classList.add('hidden');
-    }
-  }
+function setRegistrationOtpGateUI() {
+  // Single-step signup enabled without Step 2 gating
 }
 
-function goToRegStep(step = 1, skipValidation = false) {
+function goToRegStep() {
   const step1El = document.getElementById('regStep1');
-  const step2El = document.getElementById('regStep2');
-  const ind1 = document.getElementById('regStepIndicator1');
-  const ind2 = document.getElementById('regStepIndicator2');
-  const alertBox = document.getElementById('authAlert');
-  if (alertBox) alertBox.classList.add('hidden');
-
-  if (step === 2 && !skipValidation) {
-    // Strict OTP Verification Gatekeeper
-    if (!isEmailVerified) {
-      setRegistrationOtpGateUI(false);
-      const otpMsg = 'Please enter the valid OTP sent to your email to continue.';
-      const inlineErr = document.getElementById('otpInlineError');
-      if (inlineErr) {
-        inlineErr.textContent = otpMsg;
-        inlineErr.classList.remove('hidden');
-      }
-      showAuthAlert(otpMsg, 'error');
-      showToast(otpMsg, 'error');
-      document.getElementById('regOtpInput')?.focus();
-      return;
-    }
-
-    const email = document.getElementById('regEmail')?.value.trim().toLowerCase() || '';
-    const pwd = document.getElementById('regPassword')?.value || '';
-    const confirmPwd = document.getElementById('regConfirmPassword')?.value || '';
-
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      showAuthAlert('Please enter a valid student email address.', 'error');
-      document.getElementById('regEmail')?.focus();
-      return;
-    }
-    if (!pwd || pwd.length < 6) {
-      showAuthAlert('Please set a password with at least 6 characters.', 'error');
-      document.getElementById('regPassword')?.focus();
-      return;
-    }
-    if (pwd !== confirmPwd) {
-      showAuthAlert('Passwords do not match. Please re-enter.', 'error');
-      document.getElementById('regConfirmPassword')?.focus();
-      return;
-    }
-  }
-
-  if (step === 2) {
-    step1El?.classList.add('hidden');
-    step2El?.classList.remove('hidden');
-    if (ind1) {
-      ind1.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-center cursor-pointer';
-      ind1.onclick = () => goToRegStep(1, true);
-    }
-    if (ind2) {
-      ind2.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center cursor-pointer';
-    }
-  } else {
-    step2El?.classList.add('hidden');
-    step1El?.classList.remove('hidden');
-    if (ind1) {
-      ind1.className = 'reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-center';
-    }
-    if (ind2) {
-      const gateClasses = isEmailVerified ? 'cursor-pointer' : 'pointer-events-none opacity-60 cursor-not-allowed select-none';
-      ind2.className = `reg-step-pill flex-1 py-1.5 px-3 rounded-full bg-slate-50 text-gray-400 border border-gray-200 font-semibold text-center ${gateClasses}`;
-    }
-  }
+  if (step1El) step1El.classList.remove('hidden');
 }
 
 function showAuthAlert(message, type = 'error') {
@@ -3278,7 +3119,7 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
     if (saveBtn) saveBtn.disabled = false;
     if (saveSpinner) saveSpinner.classList.add('hidden');
     if (saveBtnText) {
-      saveBtnText.textContent = isDirectTwoStep ? 'Complete Registration' : 'Save & Complete Registration';
+      saveBtnText.textContent = isDirectTwoStep ? 'Create Account' : 'Save & Complete Registration';
     }
   }
 }
@@ -3286,16 +3127,58 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
 async function handleRegisterSubmit(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-  const fullNameEl = document.getElementById('regName') || document.getElementById('regFullNameInput');
-  const nameVal = (fullNameEl?.value || document.getElementById('regFullNameInput')?.value || '').trim();
+  const fullNameEl = document.getElementById('regFullNameInput') || document.getElementById('regName');
+  const studentIdEl = document.getElementById('regStudentIdInput') || document.getElementById('regStudentId');
+  const emailEl = document.getElementById('regEmail');
+  const phoneEl = document.getElementById('regPhone');
+  const pwdEl = document.getElementById('regPassword');
+  const confirmEl = document.getElementById('regConfirmPassword');
+  const termsEl = document.getElementById('regTerms');
+
+  const nameVal = (fullNameEl?.value || '').trim();
+  const studentIdVal = (studentIdEl?.value || '').trim();
+  const emailVal = (emailEl?.value || '').trim().toLowerCase();
+  const phoneVal = (phoneEl?.value || '').trim() || null;
+  const pwdVal = pwdEl ? pwdEl.value : '';
+  const confirmVal = confirmEl ? confirmEl.value : '';
+
   if (!nameVal || nameVal.length < 2) {
-    goToRegStep(1, true);
-    showAuthAlert('Please enter your full name.', 'error');
-    document.getElementById('regFullNameInput')?.focus();
+    showAuthAlert('Please enter your full name (at least 2 characters).', 'error');
+    fullNameEl?.focus();
+    return;
+  }
+  if (!studentIdVal) {
+    showAuthAlert('Please enter your Student ID number.', 'error');
+    studentIdEl?.focus();
+    return;
+  }
+  if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+    showAuthAlert('Please enter a valid email address.', 'error');
+    emailEl?.focus();
+    return;
+  }
+  if (!pwdVal || pwdVal.length < 6) {
+    showAuthAlert('Password must be at least 6 characters long.', 'error');
+    pwdEl?.focus();
+    return;
+  }
+  if (pwdVal !== confirmVal) {
+    showAuthAlert('Passwords do not match. Please re-enter.', 'error');
+    confirmEl?.focus();
+    return;
+  }
+  if (termsEl && !termsEl.checked) {
+    showAuthAlert('Please accept the community & marketplace terms to create an account.', 'error');
+    termsEl.focus();
     return;
   }
 
-  // Student ID & OCR verification are optional: proceed cleanly whether verified or left blank
+  syncSplitRegNameAndId();
+  regData.fullName = nameVal;
+  regData.studentId = studentIdVal;
+  regData.email = emailVal;
+  regData.phone = phoneVal;
+
   await handlePasswordSetupSubmit(true, { allowWithoutOcr: true });
 }
 
