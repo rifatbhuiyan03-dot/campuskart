@@ -81,21 +81,40 @@
       return 'Request headers exceeded size limit and stale tokens were cleared. Please try submitting again.';
     }
     if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
-      return 'Network error: Unable to reach authentication server. Please check your internet connection and try again.';
+      return 'Network error: Unable to reach the server. Please check your internet connection and try again.';
+    }
+    if (lower.includes('unable to validate email') || lower.includes('invalid format') || (lower.includes('email') && lower.includes('invalid'))) {
+      return 'Please enter a valid email address (for example, name@nub.ac.bd).';
+    }
+    if (lower.includes('weak_password') || (lower.includes('password') && (lower.includes('at least') || lower.includes('weak') || lower.includes('characters')))) {
+      return 'Password is too weak. Please use at least 6 characters with letters and numbers.';
+    }
+    if (lower.includes('invalid login credentials') || lower.includes('invalid_credentials')) {
+      return 'Incorrect email or password. Double-check your details or reset your password.';
+    }
+    if (lower.includes('email not confirmed')) {
+      return 'Please verify your email address first using the 6-digit code sent to your inbox.';
     }
     if (lower.includes('expired') || lower.includes('otp_expired')) {
       return 'Your 6-digit verification code has expired. Please click "Resend Code" to receive a new code.';
     }
-    if (lower.includes('token has expired or is invalid') || lower.includes('invalid token') || lower.includes('otp') && lower.includes('invalid')) {
+    if (lower.includes('token has expired or is invalid') || lower.includes('invalid token') || (lower.includes('otp') && lower.includes('invalid'))) {
       return 'Invalid 6-digit verification code. Please double-check your inbox and try again.';
     }
-    if (lower.includes('already registered') || lower.includes('user already exists')) {
+    if (lower.includes('already registered') || lower.includes('user already exists') || lower.includes('already been registered')) {
       return 'An account with this email already exists. Please sign in instead.';
     }
-    if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('for security purposes')) {
-      return raw;
+    if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('for security purposes') || lower.includes('over_email_send_rate_limit')) {
+      return 'Too many attempts right now. Please wait about 60 seconds before trying again.';
     }
-    return raw || fallbackMsg || 'Something went wrong. Please try again.';
+    if (lower.includes('signups not allowed')) {
+      return 'New registrations are temporarily paused. Please try again shortly.';
+    }
+    if (typeof window !== 'undefined' && typeof window.pruneOversizedAuthCookiesAndStorage === 'function' && lower.includes('jwt')) {
+      window.pruneOversizedAuthCookiesAndStorage();
+      return 'Your session expired. Please sign in again.';
+    }
+    return fallbackMsg || 'Something went wrong. Please check your details and try again.';
   }
 
   function setEditProfileAlert(message) {
@@ -1123,5 +1142,6 @@
     window.saveProfile = saveProfile;
     window.updateProfile = updateProfile;
     window.handleEditProfileSubmit = handleEditProfileSubmit;
+    window.formatFriendlySupabaseError = formatFriendlySupabaseError;
   }
 })();

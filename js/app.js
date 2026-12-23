@@ -1589,6 +1589,29 @@ async function fetchProfileRecordSafe(client, userId) {
   return null;
 }
 
+function getFriendlyAuthErrorMessage(err, fallback = 'Something went wrong. Please check your details and try again.') {
+  if (typeof window !== 'undefined' && typeof window.formatFriendlySupabaseError === 'function') {
+    return window.formatFriendlySupabaseError(err, fallback);
+  }
+  const raw = String((err && (err.message || err.error_description)) || err || '').toLowerCase();
+  if (raw.includes('invalid format') || (raw.includes('email') && raw.includes('invalid'))) {
+    return 'Please enter a valid email address (for example, name@nub.ac.bd).';
+  }
+  if (raw.includes('password') && (raw.includes('at least') || raw.includes('weak') || raw.includes('characters'))) {
+    return 'Password is too weak. Please use at least 6 characters.';
+  }
+  if (raw.includes('already registered') || raw.includes('already exists')) {
+    return 'An account with this email already exists. Please sign in instead.';
+  }
+  if (raw.includes('rate limit') || raw.includes('too many requests') || raw.includes('security purposes')) {
+    return 'Too many attempts right now. Please wait about 60 seconds before trying again.';
+  }
+  if (raw.includes('invalid login credentials')) {
+    return 'Incorrect email or password. Double-check your details or reset your password.';
+  }
+  return fallback;
+}
+
 async function handleLoginSubmit(e) {
   e.preventDefault();
   const emailOrId = document.getElementById('loginEmail')?.value.trim();
@@ -1638,7 +1661,7 @@ async function handleLoginSubmit(e) {
     });
 
     if (error || !data?.user) {
-      showAuthAlert(error?.message || 'Invalid email or password. Please check your credentials or sign up.', 'error');
+      showAuthAlert(getFriendlyAuthErrorMessage(error, 'Incorrect email or password. Double-check your details or sign up.'), 'error');
       return;
     }
 
@@ -1647,7 +1670,7 @@ async function handleLoginSubmit(e) {
     sbProfile = await fetchProfileRecordSafe(client, sbUser.id);
   } catch (err) {
     console.error('Supabase signInWithPassword error:', err);
-    showAuthAlert(err?.message || 'Unable to sign in right now. Please try again.', 'error');
+    showAuthAlert(getFriendlyAuthErrorMessage(err, 'Unable to sign in right now. Please try again.'), 'error');
     return;
   }
 
@@ -3116,7 +3139,7 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
           'Account sign-up'
         );
         if (signUpError) {
-          throw new Error(signUpError.message || 'Failed to create account.');
+          throw new Error(getFriendlyAuthErrorMessage(signUpError, 'Could not create your account right now. Please check your details.'));
         }
         if (signUpData?.user) {
           user = signUpData.user;
@@ -3247,7 +3270,7 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
     }
   } catch (err) {
     console.error('Complete Registration error:', err);
-    const errMsg = (err && err.message) || 'Could not complete registration. Please try again.';
+    const errMsg = getFriendlyAuthErrorMessage(err, 'Could not complete registration. Please check your email and password.');
     showAuthAlert(errMsg, 'error');
     showToast(errMsg, 'error');
   } finally {
@@ -4155,8 +4178,13 @@ function renderDashboardListingsPanel() {
     }
 
     // Transaction Pill
-    const txLabel = it.transaction === 'Borrow' ? 'BORROW' : (it.transaction === 'Exchange' ? 'EXCHANGE' : 'FOR SALE');
-    const txColor = it.transaction === 'Borrow' ? 'bg-purple-100 text-purple-700 border-purple-200' : (it.transaction === 'Exchange' ? 'bg-sky-100 text-sky-700 border-sky-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200');
+    const isFreeItem = it.transaction !== 'Borrow' && it.transaction !== 'Exchange' && (Number(it.price || 0) === 0 || String(it.priceLabel || '').trim().toUpperCase() === 'FREE');
+    const txLabel = isSold
+      ? String(it.status || 'SOLD').toUpperCase()
+      : (it.transaction === 'Borrow' ? 'BORROW' : (it.transaction === 'Exchange' ? 'EXCHANGE' : (isFreeItem ? 'FREE' : 'FOR SALE')));
+    const txColor = isSold
+      ? 'bg-slate-200 text-slate-700 border-slate-300'
+      : (it.transaction === 'Borrow' ? 'bg-purple-100 text-purple-700 border-purple-200' : (it.transaction === 'Exchange' ? 'bg-sky-100 text-sky-700 border-sky-200' : (isFreeItem ? 'bg-orange-100 text-orange-700 border-orange-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200')));
 
     // Condition Pill
     const condColor = it.condition === 'Brand New' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (it.condition === 'Like New' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200');
@@ -5167,6 +5195,36 @@ window.resetDemoData = resetDemoData;
  * =========================================================================
  */
 
+function normalizeCourseCodeLabel(code) {
+  const clean = String(code || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return 'General';
+  if (clean.toLowerCase() === 'general') return 'General';
+  if (clean.toLowerCase() === 'all courses') return 'All Courses';
+  return clean.toUpperCase();
+}
+
+function isDigitalVirtualItem(item) {
+  if (!item) return false;
+  if (item.is_virtual === true || item.isVirtual === true) return true;
+  const cat = String(item.category || '').trim().toLowerCase();
+  const digitalCats = new Set([
+    'virtual product',
+    'virtual products',
+    'notes',
+    'e-books',
+    'ebooks',
+    'software',
+    'templates',
+    'digital goods',
+    'digital',
+    'study notes & pdfs',
+    'software & tools',
+    'exam banks',
+    'tutoring & services'
+  ]);
+  return digitalCats.has(cat);
+}
+
 function loadData() {
   try {
     const savedItems = localStorage.getItem(STORAGE_ITEMS_KEY);
@@ -5183,7 +5241,7 @@ function loadData() {
     items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
     saveItemsToStorage();
   } else {
-    // Synchronize seller avatars, names, and image_url from INITIAL_ITEMS
+    // Synchronize seller avatars, names, virtual flags, and image_url from INITIAL_ITEMS
     if (typeof INITIAL_ITEMS !== 'undefined' && Array.isArray(INITIAL_ITEMS)) {
       INITIAL_ITEMS.forEach(initItem => {
         const match = items.find(it => it.id === initItem.id || (it.title || '').toLowerCase().trim() === (initItem.title || '').toLowerCase().trim());
@@ -5201,6 +5259,11 @@ function loadData() {
           if (initItem.image) {
             match.image = sanitizeSeedItemImage(match.image, match.title, match.category);
           }
+          match.isVirtual = Boolean(initItem.isVirtual);
+          match.is_virtual = Boolean(initItem.isVirtual);
+          match.virtualCategory = initItem.virtualCategory || null;
+          match.isNew = Boolean(initItem.isNew);
+          if (initItem.category) match.category = initItem.category;
         }
       });
     }
@@ -5284,6 +5347,7 @@ function loadData() {
       } else if (categoryMigrationMap[it.category]) {
         it.category = categoryMigrationMap[it.category];
       }
+      it.courseCode = normalizeCourseCodeLabel(it.courseCode);
       it.transaction = it.transaction || it.transactionType || 'Sell';
       it.transactionType = it.transaction;
       it.status = normalizeItemStatusValue(it.status || 'Available');
@@ -5373,7 +5437,9 @@ function mapDbRowToMarketplaceItem(dbRow) {
     id: String(dbRow.id),
     title: dbRow.title || 'Untitled Listing',
     category: dbRow.category || 'Textbooks',
-    courseCode: dbRow.course_code || 'General',
+    courseCode: normalizeCourseCodeLabel(dbRow.course_code),
+    isVirtual: Boolean(dbRow.is_virtual || dbRow.category === 'Virtual Product'),
+    is_virtual: Boolean(dbRow.is_virtual || dbRow.category === 'Virtual Product'),
     condition: dbRow.condition || 'Good',
     transaction: dbRow.transaction_type || 'Sell',
     transactionType: dbRow.transaction_type || 'Sell',
@@ -5613,26 +5679,44 @@ function populateDropdowns() {
   const modalCategory = document.getElementById('postCategory');
   const quickCourseChips = document.getElementById('quickCourseChips');
 
-  const allCourses = Array.from(new Set([...COURSE_CODES, ...items.map(i => i.courseCode)])).filter(Boolean);
+  const courseMap = new Map();
+  [...COURSE_CODES, ...items.map(i => i.courseCode)].forEach(raw => {
+    if (!raw) return;
+    const normalized = normalizeCourseCodeLabel(raw);
+    const key = normalized.toLowerCase();
+    if (!courseMap.has(key)) {
+      courseMap.set(key, normalized);
+    }
+  });
+  const allCourses = Array.from(courseMap.values());
+
+  const catMap = new Map();
+  CATEGORIES.forEach(cat => {
+    const clean = String(cat || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!catMap.has(key)) catMap.set(key, clean);
+  });
+  const uniqueCategories = Array.from(catMap.values());
 
   if (courseFilter) {
-    courseFilter.innerHTML = allCourses.map(c => `<option value="${c}">${c}</option>`).join('');
+    courseFilter.innerHTML = allCourses.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
   }
 
   if (modalCourse) {
     const selectableCourses = allCourses.filter(c => c !== 'All Courses');
     modalCourse.innerHTML = `<option value="">Select or type course...</option>` +
-      selectableCourses.map(c => `<option value="${c}">${c}</option>`).join('');
+      selectableCourses.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
   }
 
   if (categoryFilter) {
-    categoryFilter.innerHTML = CATEGORIES.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+    categoryFilter.innerHTML = uniqueCategories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
   }
 
   if (modalCategory) {
-    const selectableCats = CATEGORIES.filter(c => c !== 'All Categories');
+    const selectableCats = uniqueCategories.filter(c => c !== 'All Categories');
     modalCategory.innerHTML = `<option value="">Select category...</option>` +
-      selectableCats.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+      selectableCats.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
   }
 
   if (quickCourseChips) {
@@ -6205,6 +6289,8 @@ function syncSidebarInputsFromFilters() {
   const maxEl = document.getElementById('sidebarMaxPrice');
   const rateSel = document.getElementById('sidebarMinRating');
   const sellerEl = document.getElementById('sidebarSellerSearch');
+  const ribbonCampus = document.getElementById('ribbonCampusSelect');
+  const ribbonCat = document.getElementById('ribbonCategorySelect');
 
   if (filterCat) filterCat.value = activeFilters.category || 'All Categories';
   if (filterCond) filterCond.value = activeFilters.condition || 'All';
@@ -6214,6 +6300,8 @@ function syncSidebarInputsFromFilters() {
   if (maxEl) maxEl.value = activeFilters.maxPrice !== null && activeFilters.maxPrice !== '' ? activeFilters.maxPrice : '';
   if (rateSel) rateSel.value = String(activeFilters.minRating || 0);
   if (sellerEl) sellerEl.value = activeFilters.sellerQuery || '';
+  if (ribbonCampus) ribbonCampus.value = (!activeFilters.locationArea || activeFilters.locationArea === 'All') ? 'All Campus' : activeFilters.locationArea;
+  if (ribbonCat) ribbonCat.value = activeFilters.category || 'All Categories';
 }
 
 function navigateToView(viewName = 'home', detailItemId = null, options = {}) {
@@ -6364,6 +6452,23 @@ function applyQuickRibbonFilter(mode) {
   }
 }
 
+function parseValidPriceBound(inputEl) {
+  if (!inputEl) return null;
+  const rawStr = String(inputEl.value || '').trim();
+  if (!rawStr) return null;
+  const parsed = Number(rawStr);
+  if (!Number.isFinite(parsed) || Number.isNaN(parsed)) {
+    inputEl.value = '';
+    return null;
+  }
+  if (parsed < 0) {
+    inputEl.value = '0';
+    showToast('Price cannot be negative — adjusted to ৳0.', 'info');
+    return 0;
+  }
+  return Math.floor(parsed);
+}
+
 function applySidebarFilters() {
   const locSel = document.getElementById('sidebarLocationSelect');
   const minEl = document.getElementById('sidebarMinPrice');
@@ -6371,12 +6476,25 @@ function applySidebarFilters() {
   const rateSel = document.getElementById('sidebarMinRating');
   const sellerEl = document.getElementById('sidebarSellerSearch');
 
+  let minVal = parseValidPriceBound(minEl);
+  let maxVal = parseValidPriceBound(maxEl);
+
+  if (minVal !== null && maxVal !== null && minVal > maxVal) {
+    const tmp = minVal;
+    minVal = maxVal;
+    maxVal = tmp;
+    if (minEl) minEl.value = String(minVal);
+    if (maxEl) maxEl.value = String(maxVal);
+    showToast('Minimum price was higher than maximum — range swapped.', 'info');
+  }
+
   activeFilters.locationArea = locSel?.value || 'All';
-  activeFilters.minPrice = minEl && minEl.value !== '' ? Number(minEl.value) : null;
-  activeFilters.maxPrice = maxEl && maxEl.value !== '' ? Number(maxEl.value) : null;
+  activeFilters.minPrice = minVal;
+  activeFilters.maxPrice = maxVal;
   activeFilters.minRating = rateSel ? Number(rateSel.value || 0) : 0;
   activeFilters.sellerQuery = (sellerEl?.value || '').trim().toLowerCase();
   activeFilters.currentPage = 1;
+  syncSidebarInputsFromFilters();
   renderItems();
 }
 
@@ -7042,7 +7160,7 @@ function resetFilters() {
     sortBy: 'newest',
     showWishlistOnly: false,
     sellerId: null,
-    itemsPerPage: activeFilters.itemsPerPage || 15,
+    itemsPerPage: 15,
     currentPage: 1,
     viewMode: activeFilters.viewMode || 'grid'
   };
@@ -7053,6 +7171,10 @@ function resetFilters() {
   const headerClearSearchBtn = document.getElementById('headerClearSearchBtn');
   const mobileClearSearchBtn = document.getElementById('mobileClearSearchBtn');
   const sortBy = document.getElementById('sortBy');
+  const perPageSel = document.getElementById('itemsPerPageSelect');
+  const ribbonCampus = document.getElementById('ribbonCampusSelect');
+  const ribbonCategory = document.getElementById('ribbonCategorySelect');
+  const titleEl = document.getElementById('productsViewTitle');
 
   if (searchInput) searchInput.value = '';
   if (headerSearchInput) headerSearchInput.value = '';
@@ -7060,6 +7182,10 @@ function resetFilters() {
   if (headerClearSearchBtn) headerClearSearchBtn.classList.add('hidden');
   if (mobileClearSearchBtn) mobileClearSearchBtn.classList.add('hidden');
   if (sortBy) sortBy.value = 'newest';
+  if (perPageSel) perPageSel.value = '15';
+  if (ribbonCampus) ribbonCampus.value = 'All Campus';
+  if (ribbonCategory) ribbonCategory.value = 'All Categories';
+  if (titleEl) titleEl.textContent = currentActiveView === 'preowned' ? 'Pre-Owned Products' : 'All Products';
 
   syncSidebarInputsFromFilters();
 
@@ -7124,7 +7250,7 @@ function getFilteredItems() {
     if (activeFilters.ribbonMode === 'featured' && !(item.isFeatured || item.featured)) {
       return false;
     }
-    if (activeFilters.ribbonMode === 'new' && !(item.isNew || item.condition === 'Brand New' || item.condition === 'Like New')) {
+    if (activeFilters.ribbonMode === 'new' && !/^(brand\s*new|new)$/i.test(String(item.condition || '').trim())) {
       return false;
     }
     if (activeFilters.ribbonMode === 'saver') {
@@ -7159,23 +7285,29 @@ function getFilteredItems() {
     }
 
     if (activeFilters.searchQuery) {
-      const q = activeFilters.searchQuery.trim().toLowerCase();
-      const qClean = q.replace(/[-\s]+/g, '');
-      const matchTitle = (item.title || '').toLowerCase().includes(q);
-      const matchDesc = (item.description || '').toLowerCase().includes(q);
-      const course = (item.courseCode || item.course_code || '').toLowerCase();
-      const courseClean = course.replace(/[-\s]+/g, '');
-      const matchCourse = course.includes(q) || (qClean.length >= 2 && courseClean.includes(qClean));
-      const matchCategory = (item.category || '').toLowerCase().includes(q);
-      const matchLocation = ((item.location || item.campus_location || '')).toLowerCase().includes(q);
-      const matchSeller = ((item.seller?.name || item.seller_name || '')).toLowerCase().includes(q);
-      if (!matchTitle && !matchDesc && !matchCourse && !matchCategory && !matchLocation && !matchSeller) {
-        return false;
-      }
+      const normalizedQuery = activeFilters.searchQuery.trim().toLowerCase().replace(/\s+/g, ' ');
+      const tokens = normalizedQuery.split(' ').filter(Boolean);
+      const course = String(item.courseCode || item.course_code || '').toLowerCase();
+      const courseCompact = course.replace(/[-\s]+/g, '');
+      const haystack = [
+        item.title || '',
+        item.description || '',
+        item.category || '',
+        course,
+        courseCompact,
+        item.seller?.name || item.seller_name || '',
+        item.location || item.campus_location || ''
+      ].join(' ').toLowerCase().replace(/\s+/g, ' ');
+
+      const allMatch = tokens.every(tok => {
+        const tokCompact = tok.replace(/-/g, '');
+        return haystack.includes(tok) || (tokCompact.length >= 2 && courseCompact.includes(tokCompact));
+      });
+      if (!allMatch) return false;
     }
 
     if (activeFilters.courseCode !== 'All Courses') {
-      if (item.courseCode !== activeFilters.courseCode) {
+      if (normalizeCourseCodeLabel(item.courseCode).toLowerCase() !== normalizeCourseCodeLabel(activeFilters.courseCode).toLowerCase()) {
         return false;
       }
     }
@@ -7278,9 +7410,10 @@ function renderHomeSections() {
 
   if (newGrid) {
     const sortedNewest = [...items].sort((a, b) => getItemCreatedTimestamp(b) - getItemCreatedTimestamp(a));
+    const isBrandNewCond = it => /^(brand\s*new|new)$/i.test(String(it.condition || '').trim());
     const newPool = [
-      ...sortedNewest.filter(it => it.isNew || it.condition === 'Brand New' || it.condition === 'Like New'),
-      ...sortedNewest.filter(it => !(it.isNew || it.condition === 'Brand New' || it.condition === 'Like New'))
+      ...sortedNewest.filter(isBrandNewCond),
+      ...sortedNewest.filter(it => !isBrandNewCond(it))
     ];
     const seen = new Set();
     const newItems = [];
@@ -7312,9 +7445,9 @@ function setVirtualCategoryFilter(cat) {
 
 function getVirtualItemSubcategory(it) {
   if (it.virtualCategory) return it.virtualCategory;
-  const txt = `${it.title || ''} ${it.description || ''}`.toLowerCase();
+  const txt = `${it.title || ''} ${it.category || ''} ${it.description || ''}`.toLowerCase();
   if (/exam|question|formula|midterm|past/.test(txt)) return 'Exam Banks';
-  if (/assembly|emu8086|software|code|template|python|matlab/.test(txt)) return 'Software & Tools';
+  if (/software|template|code|python|matlab|app|subscription/.test(txt)) return 'Software & Tools';
   if (/tutor|session|mentoring|design/.test(txt)) return 'Tutoring & Services';
   return 'Study Notes & PDFs';
 }
@@ -7323,11 +7456,7 @@ function renderVirtualProducts() {
   const virtualGrid = document.getElementById('virtualItemsGrid');
   if (!virtualGrid) return;
 
-  let virtualItems = items.filter(it =>
-    it.category === 'Virtual Product' ||
-    it.isVirtual === true ||
-    /notes|exam bank|manual|digital|software/i.test(`${it.title || ''} ${it.category || ''}`)
-  );
+  let virtualItems = items.filter(it => isDigitalVirtualItem(it));
 
   if (virtualCategoryFilter && virtualCategoryFilter !== 'All') {
     virtualItems = virtualItems.filter(it => getVirtualItemSubcategory(it) === virtualCategoryFilter);
@@ -7508,26 +7637,33 @@ function generateCardHtml(item, scopePrefix = 'main') {
   }
 
   const isCompleted = isItemCompletedStatus(item.status);
-  const showNewBadge = !isCompleted && (item.isNew || item.condition === 'Brand New' || item.condition === 'Like New');
+  const rawCondition = String(item.condition || '').trim();
+  const isBrandNew = /^(brand\s*new|new)$/i.test(rawCondition);
+  const showNewBadge = !isCompleted && isBrandNew;
+  const topLeftBadgeHtml = isCompleted
+    ? ''
+    : (showNewBadge
+        ? `<span class="inline-block px-2 py-0.5 rounded-md bg-emerald-500 text-white text-[9px] font-extrabold uppercase tracking-wide shadow-xs">NEW</span>`
+        : (rawCondition ? `<span class="inline-block px-2 py-0.5 rounded-md bg-white/90 text-slate-700 border border-slate-200/80 text-[9px] font-bold shadow-xs">${escapeHtml(rawCondition)}</span>` : ''));
   const hasOriginalPrice = item.originalPrice && Number(item.originalPrice) > Number(item.price || 0);
 
   // Micro Status Tag
-  let tagText = 'Free Meetup';
+  let tagText = 'FOR SALE';
   let tagStyle = 'bg-emerald-50 text-emerald-700';
   if (isCompleted) {
-    tagText = item.status === 'Completed' ? 'Completed' : 'Sold';
-    tagStyle = 'bg-slate-100 text-slate-600';
-  } else if (item.category === 'Virtual Product' || item.isVirtual) {
-    tagText = 'Digital • Free Delivery';
+    tagText = String(item.status || 'SOLD').toUpperCase();
+    tagStyle = 'bg-slate-200 text-slate-700';
+  } else if (isDigitalVirtualItem(item)) {
+    tagText = displayPrice === 'FREE' ? 'FREE • DIGITAL' : 'Digital • Free Delivery';
     tagStyle = 'bg-teal-50 text-teal-700';
   } else if (item.transaction === 'Borrow') {
-    tagText = 'Borrow';
+    tagText = 'BORROW';
     tagStyle = 'bg-purple-50 text-purple-700';
   } else if (item.transaction === 'Exchange') {
-    tagText = 'Swap';
+    tagText = 'EXCHANGE';
     tagStyle = 'bg-sky-50 text-sky-700';
   } else if (displayPrice === 'FREE') {
-    tagText = 'Donate';
+    tagText = 'FREE';
     tagStyle = 'bg-orange-50 text-orange-700';
   }
 
@@ -7548,10 +7684,10 @@ function generateCardHtml(item, scopePrefix = 'main') {
              onerror="handleItemImageError(this, '${item.category || ''}')" />
         ${isCompleted ? `<div class="pointer-events-none absolute inset-0 bg-slate-900/40 flex items-center justify-center"><span class="px-3 py-1 rounded-full bg-slate-900/90 text-white text-[10px] font-extrabold uppercase tracking-wider shadow-md border border-white/20">${item.status === 'Completed' ? 'Completed' : 'Sold'}</span></div>` : ''}
 
-        <!-- Top Controls: Emerald NEW Pill + Wishlist Heart + 3-Dot Quick Menu -->
+        <!-- Top Controls: Condition / NEW Pill + Wishlist Heart + 3-Dot Quick Menu -->
         <div class="absolute top-2 left-2 right-2 flex items-start justify-between pointer-events-none">
           <div>
-            ${showNewBadge ? `<span class="inline-block px-2 py-0.5 rounded-md bg-emerald-500 text-white text-[9px] font-extrabold uppercase tracking-wide shadow-xs">NEW</span>` : ''}
+            ${topLeftBadgeHtml}
           </div>
 
           <div class="flex items-center gap-1 pointer-events-auto">
@@ -7574,7 +7710,7 @@ function generateCardHtml(item, scopePrefix = 'main') {
                    onclick="event.stopPropagation();"
                    class="card-quick-menu hidden absolute right-0 mt-1.5 w-40 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-30 text-xs">
                 <button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); openDetailsModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-orange-50 hover:text-orange-600 font-medium cursor-pointer">View Details</button>
-                <button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); ${quickActionFn};" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-orange-50 hover:text-orange-600 font-medium cursor-pointer">${quickActionLabel}</button>
+                ${!isCompleted ? `<button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); ${quickActionFn};" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-orange-50 hover:text-orange-600 font-medium cursor-pointer">${quickActionLabel}</button>` : ''}
                 <button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); filterByCourseTag('${item.courseCode}');" class="w-full text-left px-3 py-1.5 text-slate-700 hover:bg-orange-50 hover:text-orange-600 font-medium cursor-pointer">Course: ${item.courseCode || 'General'}</button>
                 <button type="button" onclick="document.getElementById('${menuDomId}').classList.add('hidden'); openReportModal('${item.id}');" class="w-full text-left px-3 py-1.5 text-rose-600 hover:bg-rose-50 font-medium cursor-pointer flex items-center gap-1.5 border-t border-slate-100 mt-1 pt-2"><i class="fa-regular fa-flag text-[10px]"></i><span>Report Item</span></button>
               </div>
@@ -8353,9 +8489,12 @@ function renderProductDetailsView(itemId) {
   else if (item.condition === 'Like New') conditionClass = 'condition-like-new';
   else if (item.condition === 'Fair') conditionClass = 'condition-fair';
 
+  const isFreeSale = !isNonSale && (Number(item.price || 0) === 0 || String(item.priceLabel || '').trim().toUpperCase() === 'FREE');
   let transactionLabel = 'FOR SALE';
-  if (isBorrow) transactionLabel = 'BORROW';
+  if (isCompleted) transactionLabel = String(item.status || 'SOLD').toUpperCase();
+  else if (isBorrow) transactionLabel = 'BORROW';
   else if (isExchange) transactionLabel = 'EXCHANGE / SWAP';
+  else if (isFreeSale) transactionLabel = 'FREE';
 
   const hasDiscount = item.originalPrice && Number(item.originalPrice) > Number(item.price || 0);
   const discountPct = hasDiscount ? Math.round(((Number(item.originalPrice) - Number(item.price || 0)) / Number(item.originalPrice)) * 100) : 0;
@@ -9257,6 +9396,40 @@ function getCommunityPostCategory(req) {
   return 'Wanted Item';
 }
 
+function matchesCommunityDepartment(post, deptFilter) {
+  if (!deptFilter || deptFilter === 'All') return true;
+  const target = String(deptFilter).trim().toUpperCase();
+  const dept = String(post?.department || '').trim();
+  const course = String(post?.course_code || '').trim().toUpperCase();
+
+  if (target === 'CSE') {
+    return /\bCSE\b/i.test(dept) || /computer science/i.test(dept) || /^CSE(?:\s|-|\d|$)/.test(course);
+  }
+  if (target === 'ECSE') {
+    return /\bECSE\b/i.test(dept) || /^ECSE(?:\s|-|\d|$)/.test(course);
+  }
+  if (target === 'EEE') {
+    return /\bEEE\b/i.test(dept) || /electrical\s*(?:&|and)?\s*electronic/i.test(dept) || /^EEE(?:\s|-|\d|$)/.test(course);
+  }
+  if (target === 'BBA') {
+    return /\bBBA\b/i.test(dept) || /business\s+admin/i.test(dept) || /^BBA(?:\s|-|\d|$)/.test(course);
+  }
+  if (target === 'ENG') {
+    // Strictly match English / ENG department or ENG courses, NEVER "Computer Science & Engineering"
+    return /\bENG\b/i.test(dept) || /\bEnglish\b/i.test(dept) || /^ENG(?:\s|-|\d|$)/.test(course);
+  }
+  if (target === 'LLB') {
+    return /\bLL\.?B\b/i.test(dept) || /\bLaw\b/i.test(dept) || /^LLB(?:\s|-|\d|$)/.test(course);
+  }
+  if (target === 'PHARMACY') {
+    return /\bPharmacy\b|\bB\.?Pharm\b/i.test(dept) || /^PHAR?M(?:\s|-|\d|$)/.test(course);
+  }
+
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wordRegex = new RegExp(`\\b${escaped}\\b`, 'i');
+  return wordRegex.test(dept) || course.startsWith(target);
+}
+
 function renderWantedBoard() {
   const grid = document.getElementById('wantedRequestsGrid');
   const openBadge = document.getElementById('wantedOpenCountBadge');
@@ -9319,16 +9492,15 @@ function renderWantedBoard() {
   }
 
   if (communityDeptFilter && communityDeptFilter !== 'All') {
-    filtered = filtered.filter(r =>
-      (r.department || '').toLowerCase().includes(communityDeptFilter.toLowerCase()) ||
-      (r.course_code || '').toLowerCase().includes(communityDeptFilter.toLowerCase())
-    );
+    filtered = filtered.filter(r => matchesCommunityDepartment(r, communityDeptFilter));
   }
 
   if (searchTerm) {
-    filtered = filtered.filter(r =>
-      `${r.title || ''} ${r.course_code || ''} ${r.contact_note || ''} ${r.student_name || ''}`.toLowerCase().includes(searchTerm)
-    );
+    const tokens = searchTerm.replace(/\s+/g, ' ').split(' ').filter(Boolean);
+    filtered = filtered.filter(r => {
+      const hay = `${r.title || ''} ${r.course_code || ''} ${r.contact_note || ''} ${r.student_name || ''} ${r.department || ''}`.toLowerCase();
+      return tokens.every(tok => hay.includes(tok));
+    });
   }
 
   // Sort Open posts first, then Trending (upvotes) or Latest
@@ -11659,6 +11831,9 @@ if (typeof window !== 'undefined') {
   window.getMaxItemQuantity = getMaxItemQuantity;
   window.formatVisibleStudentId = formatVisibleStudentId;
   window.getItemCreatedTimestamp = getItemCreatedTimestamp;
+  window.isDigitalVirtualItem = isDigitalVirtualItem;
+  window.normalizeCourseCodeLabel = normalizeCourseCodeLabel;
+  window.matchesCommunityDepartment = matchesCommunityDepartment;
   window.selectDetailsGalleryThumb = selectDetailsGalleryThumb;
   window.adjustDetailsQty = adjustDetailsQty;
   window.buyNowItem = buyNowItem;
