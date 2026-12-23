@@ -673,6 +673,44 @@ if (typeof window !== 'undefined') {
   window.safeAvatarUrl = safeAvatarUrl;
 }
 
+function isAccountVerifiedStudent(entity) {
+  if (!entity) return false;
+  if (entity.isOcrVerified === true || entity.is_verified === true || entity.verified === true || entity.isVerifiedNub === true) {
+    return true;
+  }
+  const sid = String(entity.studentId || entity.student_id || '').trim();
+  if (sid && sid !== 'null' && sid !== 'undefined' && sid !== '202110045' && sid.length >= 5) {
+    return entity.verified !== false && entity.isVerifiedNub !== false && entity.is_verified !== false;
+  }
+  // Pre-seeded demo student accounts keep Verified Student status unless explicitly revoked
+  if (sid === '202110045' && entity.verified !== false && entity.isVerifiedNub !== false && entity.is_verified !== false) {
+    return true;
+  }
+  return false;
+}
+
+function renderVerificationBadgeHtml(entity, compact = false) {
+  if (isAccountVerifiedStudent(entity)) {
+    return compact
+      ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold shrink-0" title="Verified Student"><i class="fa-solid fa-circle-check text-[9px] text-emerald-500"></i><span>Verified Student</span></span>`
+      : `<span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold px-2.5 py-0.5 rounded-full shrink-0"><span class="verified-pulse-badge w-2 h-2 rounded-full bg-emerald-500"></span><span>Verified Student</span></span>`;
+  }
+  return compact
+    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[9px] font-semibold shrink-0" title="Community Member"><i class="fa-solid fa-user text-[8px] text-slate-400"></i><span>Community Member</span></span>`
+    : `<span class="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold px-2.5 py-0.5 rounded-full shrink-0"><i class="fa-solid fa-user text-[9px] text-slate-500"></i><span>Community Member</span></span>`;
+}
+
+function isListingOwner(item, user) {
+  if (!item || !user || !item.seller) return false;
+  if (user.id && item.seller.authId && String(user.id) === String(item.seller.authId)) return true;
+  if (user.supabaseId && item.seller.authId && String(user.supabaseId) === String(item.seller.authId)) return true;
+  const userSid = user.studentId ? String(user.studentId).trim() : '';
+  const sellerSid = item.seller.studentId ? String(item.seller.studentId).trim() : '';
+  if (userSid && sellerSid && userSid === sellerSid) return true;
+  if (user.email && item.seller.email && user.email.toLowerCase() === item.seller.email.toLowerCase()) return true;
+  return false;
+}
+
 function updateAuthUI() {
   const navContainer = document.getElementById('navAuthContainer');
   const drawerProfileCard = document.getElementById('drawerProfileCard');
@@ -685,32 +723,37 @@ function updateAuthUI() {
 
   if (navContainer) {
     if (currentUser) {
-      const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student');
+      const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Member');
+      const isVerifiedStu = isAccountVerifiedStudent(currentUser);
+      const hasStudentId = Boolean(currentUser.studentId && String(currentUser.studentId).trim() !== '');
       navContainer.innerHTML = `
         <div class="relative">
           <button type="button" 
                   id="userDropdownBtn" 
                   class="flex items-center gap-2 py-1 pl-1.5 pr-3 rounded-full hover:bg-orange-50/80 transition border border-slate-200 bg-white shadow-xs group cursor-pointer"
-                  title="${currentUser.name} (${currentUser.studentId})">
-            <div class="relative w-7 h-7 rounded-full shrink-0 ring-2 ring-orange-500/35">
+                  title="${escapeHtml(currentUser.name)}${hasStudentId ? ` (${escapeHtml(currentUser.studentId)})` : ' (Community Member)'}">
+            <div class="relative w-7 h-7 rounded-full shrink-0 ring-2 ${isVerifiedStu ? 'ring-emerald-500/40' : 'ring-orange-500/35'}">
               <img src="${userAvatarUrl}" 
-                   alt="${currentUser.name}" 
+                   alt="${escapeHtml(currentUser.name)}" 
                    class="w-full h-full object-cover rounded-full" 
-                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
-              <span class="verified-pulse-badge absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" title="Verified Student"></span>
+                   onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Member'}');" />
+              ${isVerifiedStu ? `<span class="verified-pulse-badge absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" title="Verified Student"></span>` : ''}
             </div>
-            <span class="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[110px] truncate group-hover:text-orange-600 transition-colors">${currentUser.name}</span>
+            <span class="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[110px] truncate group-hover:text-orange-600 transition-colors">${escapeHtml(currentUser.name)}</span>
             <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
           </button>
 
-          <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-50 profile-dropdown-menu">
-            <div class="px-4 py-3 border-b border-slate-100">
-              <div class="flex items-center gap-1.5">
-                <p class="text-xs font-bold text-slate-900 truncate">${currentUser.name}</p>
-                <i class="fa-solid fa-circle-check text-emerald-500 text-[10px]"></i>
+          <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-50 profile-dropdown-menu">
+            <div class="px-4 py-3 border-b border-slate-100 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(currentUser.name)}</p>
+                ${isVerifiedStu ? '<i class="fa-solid fa-circle-check text-emerald-500 text-[11px] shrink-0" title="Verified Student"></i>' : ''}
               </div>
-              <p class="text-[11px] text-slate-500 truncate">${currentUser.email}</p>
-              <p class="text-[10px] text-orange-600 font-mono font-semibold mt-1">ID: ${currentUser.studentId}</p>
+              <p class="text-[11px] text-slate-500 truncate">${escapeHtml(currentUser.email)}</p>
+              <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                ${renderVerificationBadgeHtml(currentUser, true)}
+                ${hasStudentId ? `<span class="text-[10px] text-orange-600 font-mono font-semibold">ID: ${escapeHtml(currentUser.studentId)}</span>` : ''}
+              </div>
             </div>
 
             <div class="py-1">
@@ -825,26 +868,30 @@ function updateAuthUI() {
   // Side Drawer Profile / Welcome Card
   if (drawerProfileCard) {
     if (currentUser) {
-      const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student');
+      const userAvatarUrl = currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Member');
+      const isVerifiedStu = isAccountVerifiedStudent(currentUser);
+      const hasStudentId = Boolean(currentUser.studentId && String(currentUser.studentId).trim() !== '');
       drawerProfileCard.innerHTML = `
         <div class="flex items-center gap-3 mb-3">
           <img src="${userAvatarUrl}"
-               alt="${currentUser.name}"
-               class="w-11 h-11 rounded-full object-cover ring-2 ring-orange-500/40 shrink-0"
-               onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Student'}');" />
-          <div class="min-w-0">
+               alt="${escapeHtml(currentUser.name)}"
+               class="w-11 h-11 rounded-full object-cover ring-2 ${isVerifiedStu ? 'ring-emerald-500/50' : 'ring-orange-500/40'} shrink-0"
+               onerror="this.onerror=null; this.src=getStudentAvatarFallback('${currentUser.name ? currentUser.name.replace(/'/g, "\\'") : 'Member'}');" />
+          <div class="min-w-0 space-y-0.5">
             <div class="flex items-center gap-1">
-              <p class="text-sm font-bold text-slate-900 truncate">${currentUser.name}</p>
-              <i class="fa-solid fa-circle-check text-emerald-500 text-[11px] shrink-0"></i>
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(currentUser.name)}</p>
+              ${isVerifiedStu ? '<i class="fa-solid fa-circle-check text-emerald-500 text-[11px] shrink-0" title="Verified Student"></i>' : ''}
             </div>
-            <p class="text-[11px] text-slate-500 font-mono truncate">ID: ${currentUser.studentId}</p>
-            <p class="text-[11px] text-orange-600 font-medium truncate">${currentUser.department || 'NUB Student'}</p>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${renderVerificationBadgeHtml(currentUser, true)}
+            </div>
+            <p class="text-[11px] text-slate-500 ${hasStudentId ? 'font-mono' : ''} truncate">${hasStudentId ? `ID: ${escapeHtml(currentUser.studentId)}` : (currentUser.department || 'General Member')}</p>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" onclick="closeSideDrawer(); if (typeof openEditProfileModal === 'function') openEditProfileModal();" class="py-1.5 px-3 rounded-full bg-orange-500 hover:bg-orange-600 text-xs font-semibold text-white cursor-pointer col-span-2 inline-flex items-center justify-center gap-1.5 transition">
             <i class="fa-solid fa-user-pen text-[11px]"></i>
-            <span>Edit Profile</span>
+            <span>${hasStudentId ? 'Edit Profile' : 'Edit Profile / Add Student ID'}</span>
           </button>
           <button type="button" onclick="closeSideDrawer(); openDashboard('listings');" class="py-1.5 px-3 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-xs font-semibold text-slate-700 cursor-pointer">
             Dashboard
@@ -859,7 +906,7 @@ function updateAuthUI() {
         <div class="space-y-2.5">
           <div>
             <p class="text-sm font-bold text-slate-900">Welcome to CampusKart</p>
-            <p class="text-xs text-slate-500 mt-0.5">Sign in with your NUB student credentials to list or trade.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Open to students and community buyers &amp; sellers.</p>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="closeSideDrawer(); openAuthModal('login');" class="py-2 px-3 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer">
@@ -879,11 +926,12 @@ function updateAuthUI() {
   const postSellerMajor = document.getElementById('postSellerMajor');
   if (postSellerName && postSellerMajor) {
     if (currentUser) {
-      postSellerName.value = `${currentUser.name} (${currentUser.studentId})`;
-      postSellerMajor.value = `${currentUser.department || 'Undergrad'} (NUB)`;
+      const sidText = currentUser.studentId ? currentUser.studentId : 'Community Member';
+      postSellerName.value = `${currentUser.name} (${sidText})`;
+      postSellerMajor.value = currentUser.department || 'CampusKart Member';
     } else {
-      postSellerName.value = 'Guest Student';
-      postSellerMajor.value = 'NUB Student';
+      postSellerName.value = 'Guest Member';
+      postSellerMajor.value = 'CampusKart';
     }
   }
 
@@ -1101,17 +1149,73 @@ function syncSplitRegNameAndId() {
 
   if (splitName) {
     const val = splitName.value.trim();
-    if (val) regData.fullName = val;
-    if (step2Name && !step2Name.dataset.ocrLocked && val) {
+    regData.fullName = val;
+    if (step2Name && !step2Name.dataset.ocrLocked) {
       step2Name.value = val;
     }
   }
   if (splitId) {
     const idVal = splitId.value.trim();
-    if (idVal) regData.studentId = idVal;
-    if (step2Id && !step2Id.dataset.ocrLocked && idVal) {
+    regData.studentId = idVal;
+    if (step2Id && !step2Id.dataset.ocrLocked) {
       step2Id.value = idVal;
     }
+  }
+}
+
+async function handleStep1DirectSignup() {
+  const fullNameEl = document.getElementById('regFullNameInput');
+  const studentIdEl = document.getElementById('regStudentIdInput');
+  const emailEl = document.getElementById('regEmail');
+  const pwdEl = document.getElementById('regPassword');
+  const confirmEl = document.getElementById('regConfirmPassword');
+
+  const fullName = (fullNameEl?.value || '').trim();
+  const studentId = (studentIdEl?.value || '').trim() || null;
+  const email = (emailEl?.value || '').trim().toLowerCase();
+  const pwd = pwdEl?.value || '';
+  const confirmPwd = confirmEl?.value || '';
+
+  if (!fullName || fullName.length < 2) {
+    showAuthAlert('Please enter your full name (at least 2 characters).', 'error');
+    fullNameEl?.focus();
+    return;
+  }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showAuthAlert('Please enter a valid email address.', 'error');
+    emailEl?.focus();
+    return;
+  }
+  if (!pwd || pwd.length < 6) {
+    showAuthAlert('Please set a password with at least 6 characters.', 'error');
+    pwdEl?.focus();
+    return;
+  }
+  if (pwd !== confirmPwd) {
+    showAuthAlert('Passwords do not match. Please re-enter.', 'error');
+    confirmEl?.focus();
+    return;
+  }
+
+  syncSplitRegNameAndId();
+  regData.fullName = fullName;
+  regData.email = email;
+  regData.studentId = studentId || '';
+
+  const btn = document.getElementById('step1DirectSignupBtn');
+  const spinner = document.getElementById('step1DirectSignupSpinner');
+  const label = document.getElementById('step1DirectSignupText');
+
+  if (btn) btn.disabled = true;
+  if (spinner) spinner.classList.remove('hidden');
+  if (label) label.textContent = 'Creating account...';
+
+  try {
+    await handlePasswordSetupSubmit(true, { allowWithoutOcr: true });
+  } finally {
+    if (btn) btn.disabled = false;
+    if (spinner) spinner.classList.add('hidden');
+    if (label) label.textContent = 'Create Account (Skip ID Verification)';
   }
 }
 
@@ -1400,19 +1504,55 @@ async function handleLoginSubmit(e) {
       if (!error && data?.user) {
         sbUser = data.user;
         activeSupabaseSession = data.session || activeSupabaseSession;
+        let sbProfile = null;
+        try {
+          const { data: profData } = await client
+            .from('profiles')
+            .select('full_name, student_id, department, blood_group, avatar_url, phone, is_verified')
+            .eq('id', sbUser.id)
+            .maybeSingle();
+          sbProfile = profData || null;
+        } catch (_) {}
+
+        const resolvedSid = (sbProfile?.student_id || sbUser.user_metadata?.student_id || '').trim() || null;
+        const isStuVerified = Boolean(
+          sbProfile?.is_verified === true ||
+          sbUser.user_metadata?.is_verified_nub === true ||
+          (resolvedSid && resolvedSid.length >= 5)
+        );
+        const resolvedName = sbProfile?.full_name || sbUser.user_metadata?.full_name || (sbUser.email ? sbUser.email.split('@')[0] : 'Community Member');
+        const resolvedDept = sbProfile?.department || sbUser.user_metadata?.department || null;
+
         if (!user) {
           user = {
             id: sbUser.id,
-            name: sbUser.user_metadata?.full_name || 'Verified Student',
+            name: resolvedName,
+            full_name: resolvedName,
             email: sbUser.email,
-            studentId: sbUser.user_metadata?.student_id || '202110045',
-            department: sbUser.user_metadata?.department || 'CSE',
-            bloodGroup: sbUser.user_metadata?.blood_group || 'A+',
-            avatar: sbUser.user_metadata?.avatar_url || getStudentAvatarFallback(sbUser.user_metadata?.full_name || 'Student'),
+            studentId: resolvedSid,
+            student_id: resolvedSid,
+            department: resolvedDept,
+            bloodGroup: sbProfile?.blood_group || sbUser.user_metadata?.blood_group || null,
+            phone: sbProfile?.phone || sbUser.user_metadata?.phone || '',
+            avatar: sbProfile?.avatar_url || sbUser.user_metadata?.avatar_url || getStudentAvatarFallback(resolvedName),
+            verified: isStuVerified,
+            isVerifiedNub: isStuVerified,
+            is_verified: isStuVerified,
             password
           };
           registeredUsers.push(user);
           saveUsersToStorage();
+        } else {
+          Object.assign(user, {
+            id: sbUser.id,
+            name: resolvedName,
+            studentId: resolvedSid,
+            student_id: resolvedSid,
+            department: resolvedDept,
+            verified: isStuVerified,
+            isVerifiedNub: isStuVerified,
+            is_verified: isStuVerified
+          });
         }
       }
     } catch (err) {
@@ -2338,8 +2478,8 @@ async function resolveSafeAvatarUrlForProfile(supabase, user, merged = {}) {
  */
 function syncRegDataFromInputs() {
   const emailVal = getLiveFieldVal('regEmail', 'reg-email').toLowerCase();
-  const fullNameVal = getLiveFieldVal('regName', 'reg-full-name');
-  const studentIdVal = getLiveFieldVal('regStudentId', 'reg-student-id');
+  const fullNameVal = getLiveFieldVal('regName', 'regFullNameInput') || getLiveFieldVal('regFullNameInput', 'reg-full-name');
+  const studentIdVal = getLiveFieldVal('regStudentId', 'regStudentIdInput') || getLiveFieldVal('regStudentIdInput', 'reg-student-id');
   const deptVal = getLiveFieldVal('regDepartment', 'reg-dept');
   const bloodVal = getLiveFieldVal('regBloodGroup', 'reg-blood-group');
   const semesterVal = getLiveFieldVal('regSemesterEnrolled', 'reg-semester');
@@ -2361,9 +2501,9 @@ function syncRegDataFromInputs() {
   else if (typeof verifiedEmailAddress === 'string' && verifiedEmailAddress) regData.email = verifiedEmailAddress;
 
   if (fullNameVal) regData.fullName = fullNameVal;
-  if (studentIdVal) regData.studentId = studentIdVal;
+  regData.studentId = studentIdVal || '';
   if (deptVal) regData.department = deptVal;
-  else if (!regData.department) regData.department = 'ECSE';
+  else if (!studentIdVal) regData.department = '';
 
   if (bloodVal) regData.bloodGroup = bloodVal;
   if (semesterVal) regData.semester = semesterVal;
@@ -2373,16 +2513,23 @@ function syncRegDataFromInputs() {
   if (existingBlob) regData.avatarBlob = existingBlob;
   if (existingThumb) regData.lightweightAvatarUrl = existingThumb;
 
+  const isVerifiedStudent = Boolean(
+    window.isFrontCardVerified ||
+    (studentIdVal && studentIdVal.trim().length >= 5)
+  );
+
   window.currentRegistrationData = Object.assign({}, window.currentRegistrationData || {}, {
     email: regData.email,
     fullName: regData.fullName,
-    studentId: regData.studentId,
-    department: regData.department,
-    bloodGroup: regData.bloodGroup,
-    semester: regData.semester,
-    semesterEnrolled: regData.semester,
-    validUntil: regData.validUntil,
-    phone: regData.phone,
+    studentId: regData.studentId || null,
+    department: regData.department || null,
+    bloodGroup: regData.bloodGroup || null,
+    semester: regData.semester || null,
+    semesterEnrolled: regData.semester || null,
+    validUntil: regData.validUntil || null,
+    phone: regData.phone || null,
+    isVerifiedStudent,
+    isOcrVerified: Boolean(window.isFrontCardVerified),
     avatarUrl: regData.avatarUrl || null,
     avatar_url: regData.avatarUrl || null,
     lightweightAvatarUrl: regData.lightweightAvatarUrl || null,
@@ -2395,7 +2542,7 @@ function syncRegDataFromInputs() {
 
 function bindRegDataInputs() {
   const fieldIds = [
-    'regEmail', 'regPhone', 'regName', 'regStudentId',
+    'regEmail', 'regPhone', 'regName', 'regFullNameInput', 'regStudentId', 'regStudentIdInput',
     'regDepartment', 'regBloodGroup', 'regSemesterEnrolled', 'regValidUntil',
     'reg-full-name', 'reg-student-id', 'reg-dept', 'reg-blood-group',
     'reg-semester', 'reg-valid-until', 'reg-phone'
@@ -2410,7 +2557,7 @@ function bindRegDataInputs() {
 }
 
 /**
- * Executes comprehensive upsert to Supabase public.profiles & public.id_verifications
+ * Executes comprehensive upsert to Supabase public.profiles & optional public.id_verifications
  * using live DOM inputs + regData + user metadata.
  */
 async function completeRegistration(explicitUser = null, explicitClient = null, registrationOverrides = {}) {
@@ -2439,54 +2586,62 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
 
   const liveEmail = sanitizeProfileText(user.email || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || merged.email || '', 120);
   const rawFullName =
-    getLiveFieldVal('regName', 'reg-full-name') ||
+    getLiveFieldVal('regName', 'regFullNameInput') ||
+    getLiveFieldVal('regFullNameInput', 'reg-full-name') ||
     merged.fullName ||
     merged.full_name ||
     user.user_metadata?.full_name ||
     '';
   const resolvedFullName = sanitizeProfileText(resolveSafeStudentName(rawFullName, user, liveEmail), 120);
 
-  const studentIdVal = sanitizeProfileText(
-    getLiveFieldVal('regStudentId', 'reg-student-id') ||
+  const rawSid =
+    getLiveFieldVal('regStudentId', 'regStudentIdInput') ||
+    getLiveFieldVal('regStudentIdInput', 'reg-student-id') ||
     merged.studentId ||
     merged.student_id ||
     user.user_metadata?.student_id ||
-    currentUser?.studentId ||
-    '',
-    32
+    '';
+  const studentIdVal = sanitizeProfileText(rawSid, 32) || null;
+
+  const isOcrDone = Boolean(window.isFrontCardVerified || merged.isOcrVerified);
+  const isStudentVerified = Boolean(
+    isOcrDone ||
+    merged.isVerifiedStudent ||
+    user.user_metadata?.is_verified_nub ||
+    (studentIdVal && studentIdVal.length >= 5)
   );
+
   const departmentVal = sanitizeProfileText(
     getLiveFieldVal('regDepartment', 'reg-dept') ||
     merged.department ||
     user.user_metadata?.department ||
-    currentUser?.department ||
-    'ECSE',
+    (isStudentVerified ? 'ECSE' : ''),
     40
-  );
+  ) || null;
   const bloodGroupVal = sanitizeProfileText(
     getLiveFieldVal('regBloodGroup', 'reg-blood-group') ||
     merged.bloodGroup ||
     merged.blood_group ||
     user.user_metadata?.blood_group ||
-    'A+',
+    '',
     12
-  );
+  ) || null;
   const semesterVal = sanitizeProfileText(
     getLiveFieldVal('regSemesterEnrolled', 'reg-semester') ||
     merged.semester ||
     merged.semesterEnrolled ||
     user.user_metadata?.semester ||
-    'Summer 2024',
+    '',
     40
-  );
+  ) || null;
   const validUntilVal = sanitizeProfileText(
     getLiveFieldVal('regValidUntil', 'reg-valid-until') ||
     merged.validUntil ||
     merged.valid_until ||
     user.user_metadata?.valid_until ||
-    'Spring 2028',
+    '',
     40
-  );
+  ) || null;
   const phoneVal = sanitizeProfileText(
     getLiveFieldVal('regPhone', 'reg-phone') ||
     merged.phone ||
@@ -2503,13 +2658,13 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
     email: liveEmail,
     full_name: resolvedFullName,
     student_id: studentIdVal || null,
-    department: departmentVal || 'ECSE',
-    blood_group: bloodGroupVal || null,
-    semester: semesterVal || null,
-    valid_until: validUntilVal || null,
+    department: departmentVal,
+    blood_group: bloodGroupVal,
+    semester: semesterVal,
+    valid_until: validUntilVal,
     phone: phoneVal,
     avatar_url: cleanAvatarUrl,
-    is_verified: true,
+    is_verified: isStudentVerified,
     updated_at: new Date().toISOString()
   };
 
@@ -2523,7 +2678,7 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
       'Profile sync'
     );
 
-    // If schema lacks an optional column (e.g., is_verified), retry cleanly without breaking core student fields
+    // If schema lacks an optional column (e.g., is_verified), retry cleanly without breaking core user fields
     if (error && error.message && (/column/i.test(error.message) || /schema cache/i.test(error.message))) {
       console.warn('Profile schema column adjustment needed:', error.message);
       const retryPayload = Object.assign({}, profilePayload);
@@ -2542,17 +2697,17 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
     if (error) {
       console.error('Profile sync failed:', error);
       profileSyncResult = { success: false, error };
-      showToast('Failed to save student profile: ' + error.message, 'error');
+      showToast('Failed to save profile: ' + error.message, 'error');
     } else {
       profileSyncResult = { success: true, data, profile: profilePayload };
     }
   } catch (err) {
     console.error('Profile sync failed:', err);
     profileSyncResult = { success: false, error: err };
-    showToast('Failed to save student profile: ' + (err.message || 'Network timeout'), 'error');
+    showToast('Failed to save profile: ' + (err.message || 'Network timeout'), 'error');
   }
 
-  // Sync public.id_verifications
+  // Sync public.id_verifications ONLY when a Student ID or OCR card was provided
   if (studentIdVal) {
     try {
       const { error: idVerifError } = await withTimeout(
@@ -2562,7 +2717,7 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
             user_id: user.id,
             student_id: studentIdVal,
             full_name: resolvedFullName,
-            department: departmentVal,
+            department: departmentVal || 'ECSE',
             blood_group: bloodGroupVal,
             semester_enrolled: semesterVal,
             valid_until: validUntilVal,
@@ -2585,9 +2740,7 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
 }
 
 /**
- * Syncs verified student profile and ID verification record to Supabase tables:
- * - public.profiles
- * - public.id_verifications
+ * Syncs verified student or general community profile to Supabase tables
  */
 async function syncVerificationRecordsToSupabase(registrationData = {}, explicitUser = null) {
   return completeRegistration(explicitUser, null, registrationData);
@@ -2607,29 +2760,43 @@ async function checkExistingSessionAndSyncProfile() {
 
     const { data: existingProfile } = await client
       .from('profiles')
-      .select('id, student_id, full_name, email, department, blood_group, avatar_url')
+      .select('id, student_id, full_name, email, department, blood_group, avatar_url, phone, is_verified')
       .eq('id', sessionUser.id)
       .maybeSingle();
 
     if (!existingProfile) {
       await syncVerificationRecordsToSupabase({
-        fullName: sessionUser.user_metadata?.full_name || currentUser?.name || 'Verified NUB Student',
-        studentId: sessionUser.user_metadata?.student_id || currentUser?.studentId || '',
-        department: sessionUser.user_metadata?.department || currentUser?.department || 'CSE',
-        bloodGroup: sessionUser.user_metadata?.blood_group || 'A+',
+        fullName: sessionUser.user_metadata?.full_name || currentUser?.name || (sessionUser.email ? sessionUser.email.split('@')[0] : 'Community Member'),
+        studentId: sessionUser.user_metadata?.student_id || currentUser?.studentId || null,
+        department: sessionUser.user_metadata?.department || currentUser?.department || null,
+        bloodGroup: sessionUser.user_metadata?.blood_group || null,
         email: sessionUser.email
       }, sessionUser);
     }
 
+    const resolvedSid = (existingProfile?.student_id || sessionUser.user_metadata?.student_id || '').trim() || null;
+    const isStuVerified = Boolean(
+      existingProfile?.is_verified === true ||
+      sessionUser.user_metadata?.is_verified_nub === true ||
+      (resolvedSid && resolvedSid.length >= 5)
+    );
+    const resolvedName = existingProfile?.full_name || sessionUser.user_metadata?.full_name || (sessionUser.email ? sessionUser.email.split('@')[0] : 'Community Member');
+
     if (!currentUser) {
       currentUser = {
         id: sessionUser.id,
-        name: existingProfile?.full_name || sessionUser.user_metadata?.full_name || 'Verified Student',
+        name: resolvedName,
+        full_name: resolvedName,
         email: sessionUser.email,
-        studentId: existingProfile?.student_id || sessionUser.user_metadata?.student_id || '202110045',
-        department: existingProfile?.department || sessionUser.user_metadata?.department || 'CSE',
-        bloodGroup: existingProfile?.blood_group || sessionUser.user_metadata?.blood_group || 'A+',
-        avatar: existingProfile?.avatar_url || sessionUser.user_metadata?.avatar_url || getStudentAvatarFallback(existingProfile?.full_name || 'Student'),
+        studentId: resolvedSid,
+        student_id: resolvedSid,
+        department: existingProfile?.department || sessionUser.user_metadata?.department || null,
+        bloodGroup: existingProfile?.blood_group || sessionUser.user_metadata?.blood_group || null,
+        phone: existingProfile?.phone || sessionUser.user_metadata?.phone || '',
+        avatar: existingProfile?.avatar_url || sessionUser.user_metadata?.avatar_url || getStudentAvatarFallback(resolvedName),
+        verified: isStuVerified,
+        isVerifiedNub: isStuVerified,
+        is_verified: isStuVerified,
         user_metadata: sessionUser.user_metadata || {}
       };
       saveSessionToStorage(currentUser);
@@ -2640,8 +2807,8 @@ async function checkExistingSessionAndSyncProfile() {
   }
 }
 
-// Handler for completing registration (2-step wizard or post-OTP setup)
-async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
+// Handler for completing registration (Step 1 direct signup OR Step 2 optional ID verification)
+async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) {
   if (isCompletingRegistration) return;
 
   const pwdInput = isDirectTwoStep
@@ -2685,16 +2852,32 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
   try {
     const synced = syncRegDataFromInputs();
     const rawAvatar = synced.avatarUrl || extractedAvatarDataUrl || uploadedIdFront || '';
+    const rawNameVal =
+      getLiveFieldVal('regName', 'regFullNameInput') ||
+      getLiveFieldVal('regFullNameInput', 'reg-full-name') ||
+      synced.fullName ||
+      '';
+    const rawStudentIdVal = (
+      getLiveFieldVal('regStudentId', 'regStudentIdInput') ||
+      getLiveFieldVal('regStudentIdInput', 'reg-student-id') ||
+      synced.studentId ||
+      ''
+    ).trim() || null;
+
+    const isOcrDone = Boolean(window.isFrontCardVerified || synced.isOcrVerified);
+    const isVerifiedStudent = Boolean(isOcrDone || (rawStudentIdVal && rawStudentIdVal.length >= 5));
 
     const registrationData = {
-      fullName: getLiveFieldVal('regName', 'reg-full-name') || synced.fullName || 'Student',
-      studentId: getLiveFieldVal('regStudentId', 'reg-student-id') || synced.studentId || '',
-      department: getLiveFieldVal('regDepartment', 'reg-dept') || synced.department || 'ECSE',
-      bloodGroup: getLiveFieldVal('regBloodGroup', 'reg-blood-group') || synced.bloodGroup || 'A+',
-      semester: getLiveFieldVal('regSemesterEnrolled', 'reg-semester') || synced.semester || 'Summer 2024',
-      semesterEnrolled: getLiveFieldVal('regSemesterEnrolled', 'reg-semester') || synced.semester || 'Summer 2024',
-      validUntil: getLiveFieldVal('regValidUntil', 'reg-valid-until') || synced.validUntil || 'Spring 2028',
+      fullName: rawNameVal || 'Member',
+      studentId: rawStudentIdVal,
+      department: (getLiveFieldVal('regDepartment', 'reg-dept') || synced.department || '').trim() || (isVerifiedStudent ? 'ECSE' : null),
+      bloodGroup: (getLiveFieldVal('regBloodGroup', 'reg-blood-group') || synced.bloodGroup || '').trim() || null,
+      semester: (getLiveFieldVal('regSemesterEnrolled', 'reg-semester') || synced.semester || '').trim() || null,
+      semesterEnrolled: (getLiveFieldVal('regSemesterEnrolled', 'reg-semester') || synced.semester || '').trim() || null,
+      validUntil: (getLiveFieldVal('regValidUntil', 'reg-valid-until') || synced.validUntil || '').trim() || null,
       email: verifiedEmailAddress || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || synced.email || '',
+      isOcrVerified: isOcrDone,
+      isVerifiedStudent,
       avatarUrl: rawAvatar || null,
       avatar_url: rawAvatar || null,
       phone: getLiveFieldVal('regPhone', 'reg-phone') || synced.phone || null
@@ -2732,14 +2915,14 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
 
       const authMetadata = {
         full_name: cleanResolvedName,
-        student_id: registrationData.studentId || '42240201669',
-        department: registrationData.department || 'ECSE',
-        blood_group: registrationData.bloodGroup || 'A+',
-        semester: registrationData.semester || 'Summer 2024',
-        valid_until: registrationData.validUntil || 'Spring 2028',
+        student_id: registrationData.studentId || null,
+        department: registrationData.department || null,
+        blood_group: registrationData.bloodGroup || null,
+        semester: registrationData.semester || null,
+        valid_until: registrationData.validUntil || null,
         avatar_url: safeJwtAvatarUrl,
         phone: registrationData.phone || null,
-        is_verified_nub: true
+        is_verified_nub: isVerifiedStudent
       };
 
       if (user) {
@@ -2751,7 +2934,7 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
               data: authMetadata
             }),
             8000,
-            'Updating student account'
+            'Updating account'
           );
           if (updateError) {
             console.warn('Non-fatal auth.updateUser error:', updateError.message);
@@ -2762,17 +2945,19 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
           console.warn('Auth update timeout/notice (continuing profile sync):', updateErr.message);
         }
       } else if (isDirectTwoStep && registrationData.email && typeof window.registerWithEmailOtp === 'function') {
-        // Direct Email + Password + Student ID registration -> signUp (with 8s timeout) & open 6-digit Verify Email (OTP) Modal
+        // Direct Email + Password registration (Student ID optional) -> signUp & open 6-digit Verify Email (OTP) Modal
         await withTimeout(
           window.registerWithEmailOtp({
             email: registrationData.email,
             password: enteredPassword,
             fullName: cleanResolvedName,
             studentId: registrationData.studentId,
-            department: registrationData.department || 'ECSE',
-            bloodGroup: registrationData.bloodGroup || 'A+',
-            semester: registrationData.semester || 'Summer 2024',
-            validUntil: registrationData.validUntil || 'Spring 2028',
+            department: registrationData.department,
+            bloodGroup: registrationData.bloodGroup,
+            semester: registrationData.semester,
+            validUntil: registrationData.validUntil,
+            isOcrVerified: isOcrDone,
+            isVerifiedStudent,
             avatarUrl: safeJwtAvatarUrl,
             lightweightAvatarUrl: synced.lightweightAvatarUrl || null,
             avatarBlob: synced.avatarBlob || null,
@@ -2803,19 +2988,19 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
       }
     }
 
-    // Sync profiles & id_verifications tables in Supabase with 8-second timeout
+    // Sync profiles (and optional id_verifications) tables in Supabase with 8-second timeout
     if (supabaseClient && user && user.id) {
       await syncVerificationRecordsToSupabase(registrationData, user);
     }
 
     // Finalize Local Session & UI immediately without page reload
-    const studentId = registrationData.studentId || '42240201669';
+    const studentId = registrationData.studentId || null;
     const name = resolveSafeStudentName(registrationData.fullName, user, registrationData.email);
-    const department = registrationData.department || 'ECSE';
+    const department = registrationData.department || null;
     const email = registrationData.email || verifiedEmailAddress || (user && user.email) || '';
     const avatarPath = registrationData.avatarUrl || rawAvatar || '';
-    const phone = registrationData.phone || '+8801712345678';
-    const userId = (user && user.id) || (activeSupabaseSession && activeSupabaseSession.user && activeSupabaseSession.user.id) || ('nub-user-' + Date.now().toString().slice(-5));
+    const phone = registrationData.phone || '';
+    const userId = (user && user.id) || (activeSupabaseSession && activeSupabaseSession.user && activeSupabaseSession.user.id) || ('ck-user-' + Date.now().toString().slice(-5));
 
     let userIndex = registeredUsers.findIndex(u =>
       (u.studentId && studentId && u.studentId.toLowerCase() === studentId.toLowerCase()) ||
@@ -2827,18 +3012,22 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
       Object.assign(registeredUsers[userIndex], {
         name,
         full_name: name,
+        studentId,
+        student_id: studentId,
         department,
         phone,
         avatar: avatarPath,
         avatar_url: avatarPath,
         password: enteredPassword,
         isEmailVerified: true,
-        isOcrVerified: true,
-        isVerifiedNub: true,
-        bloodGroup: registrationData.bloodGroup || 'A+',
-        semesterEnrolled: registrationData.semester || 'Summer 2024',
-        semester: registrationData.semester || 'Summer 2024',
-        validUntil: registrationData.validUntil || 'Spring 2028',
+        isOcrVerified: isOcrDone,
+        isVerifiedNub: isVerifiedStudent,
+        verified: isVerifiedStudent,
+        is_verified: isVerifiedStudent,
+        bloodGroup: registrationData.bloodGroup || null,
+        semesterEnrolled: registrationData.semester || null,
+        semester: registrationData.semester || null,
+        validUntil: registrationData.validUntil || null,
         supabaseId: userId
       });
       newUser = registeredUsers[userIndex];
@@ -2849,18 +3038,21 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
         full_name: name,
         email,
         studentId,
+        student_id: studentId,
         department,
-        bloodGroup: registrationData.bloodGroup || 'A+',
-        semesterEnrolled: registrationData.semester || 'Summer 2024',
-        semester: registrationData.semester || 'Summer 2024',
-        validUntil: registrationData.validUntil || 'Spring 2028',
+        bloodGroup: registrationData.bloodGroup || null,
+        semesterEnrolled: registrationData.semester || null,
+        semester: registrationData.semester || null,
+        validUntil: registrationData.validUntil || null,
         phone,
         password: enteredPassword,
         avatar: avatarPath,
         avatar_url: avatarPath,
         isEmailVerified: true,
-        isOcrVerified: true,
-        isVerifiedNub: true,
+        isOcrVerified: isOcrDone,
+        isVerifiedNub: isVerifiedStudent,
+        verified: isVerifiedStudent,
+        is_verified: isVerifiedStudent,
         supabaseId: userId,
         createdAt: new Date().toISOString()
       };
@@ -2936,14 +3128,17 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false) {
 async function handleRegisterSubmit(e) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-  if (!window.isFrontCardVerified || !window.currentRegistrationData || !window.currentRegistrationData.studentId) {
-    goToRegStep(2, true);
-    showToast('Please upload and scan your NUB Student ID Card (Front) to verify.', 'warning');
-    showAuthAlert('Please upload your NUB Student ID Card (Front) to complete verification.', 'error');
+  const fullNameEl = document.getElementById('regName') || document.getElementById('regFullNameInput');
+  const nameVal = (fullNameEl?.value || document.getElementById('regFullNameInput')?.value || '').trim();
+  if (!nameVal || nameVal.length < 2) {
+    goToRegStep(1, true);
+    showAuthAlert('Please enter your full name.', 'error');
+    document.getElementById('regFullNameInput')?.focus();
     return;
   }
 
-  await handlePasswordSetupSubmit(true);
+  // Student ID & OCR verification are optional: proceed cleanly whether verified or left blank
+  await handlePasswordSetupSubmit(true, { allowWithoutOcr: true });
 }
 
 const completeVerifiedRegistration = handlePasswordSetupSubmit;
@@ -2983,7 +3178,7 @@ function openRequestModal(itemId) {
     return;
   }
 
-  if (item.seller.studentId === currentUser.studentId) {
+  if (isListingOwner(item, currentUser)) {
     showToast('You own this listing! You cannot request your own item.', 'warning');
     return;
   }
@@ -3518,18 +3713,23 @@ function openDashboard(defaultTab = 'listings') {
   const userName = document.getElementById('dashUserName');
   const userDept = document.getElementById('dashUserDept');
   const userIdBadge = document.getElementById('dashUserIdBadge');
+  const dashVerifBadge = document.getElementById('dashVerificationBadge');
 
   if (userAvatar) {
     const rawAvatar = currentUser.avatar || currentUser.avatar_url;
-    userAvatar.src = rawAvatar ? (rawAvatar.startsWith('data:') ? rawAvatar : encodeURI(rawAvatar)) : getStudentAvatarFallback(currentUser.name || 'Student');
+    userAvatar.src = rawAvatar ? (rawAvatar.startsWith('data:') ? rawAvatar : encodeURI(rawAvatar)) : getStudentAvatarFallback(currentUser.name || 'Member');
     userAvatar.onerror = function() {
       this.onerror = null;
-      this.src = getStudentAvatarFallback(currentUser.name || 'Student');
+      this.src = getStudentAvatarFallback(currentUser.name || 'Member');
     };
   }
   if (userName) userName.textContent = currentUser.name;
-  if (userDept) userDept.textContent = currentUser.department || 'Computer Science & Engineering (CSE)';
-  if (userIdBadge) userIdBadge.textContent = `ID: ${currentUser.studentId}`;
+  const hasStuId = Boolean(currentUser.studentId && String(currentUser.studentId).trim() !== '');
+  if (userDept) userDept.textContent = currentUser.department || (hasStuId ? 'NUB Student' : 'Community Account');
+  if (userIdBadge) userIdBadge.textContent = hasStuId ? `ID: ${currentUser.studentId}` : 'General Member';
+  if (dashVerifBadge) {
+    dashVerifBadge.outerHTML = renderVerificationBadgeHtml(currentUser, false).replace('<span ', '<span id="dashVerificationBadge" ');
+  }
 
   // Switch to the requested tab
   if (defaultTab === 'requests') {
@@ -3629,7 +3829,7 @@ function filterDashListings(status) {
 function renderDashboard() {
   if (!currentUser) return;
 
-  const myListings = items.filter(it => it.seller.studentId === currentUser.studentId);
+  const myListings = items.filter(it => isListingOwner(it, currentUser));
   const myBorrows = items.filter(it => 
     (it.borrowDetails && it.borrowDetails.borrowerId === currentUser.studentId) ||
     (it.activeRequest && it.activeRequest.requesterId === currentUser.studentId)
@@ -3746,7 +3946,7 @@ function normalizeItemStatusValue(rawStatus) {
 
 function renderDashboardListingsPanel() {
   if (!currentUser) return;
-  const myListings = items.filter(it => it.seller.studentId === currentUser.studentId);
+  const myListings = items.filter(it => isListingOwner(it, currentUser));
   const container = document.getElementById('dashListingsContainer');
   const summaryText = document.getElementById('dashListingsSummaryText');
 
@@ -3919,7 +4119,7 @@ async function handleToggleSold(itemId) {
   const item = items.find(i => i.id === itemId);
   if (!item || !currentUser) return;
 
-  if (item.seller.studentId !== currentUser.studentId) {
+  if (!isListingOwner(item, currentUser)) {
     showToast('You can only modify your own listings.', 'warning');
     return;
   }
@@ -3980,7 +4180,7 @@ async function handleDeleteListing(itemId) {
   const item = items.find(i => i.id === itemId);
   if (!item || !currentUser) return;
 
-  if (item.seller.studentId !== currentUser.studentId) {
+  if (!isListingOwner(item, currentUser)) {
     showToast('You can only delete your own listings.', 'warning');
     return;
   }
@@ -5031,10 +5231,15 @@ function mapDbRowToMarketplaceItem(dbRow) {
   const authOwnerUuid = isValidUuidValue(dbRow.seller_id)
     ? dbRow.seller_id.trim()
     : (isValidUuidValue(dbRow.user_id) ? dbRow.user_id.trim() : null);
-  const resolvedStudentId = String(
+  const rawSid = String(
     dbRow.seller_student_id ||
     (!isValidUuidValue(dbRow.seller_id) && dbRow.seller_id ? dbRow.seller_id : '') ||
-    '202110045'
+    ''
+  ).trim();
+  const resolvedStudentId = (rawSid && rawSid !== 'null' && rawSid !== 'undefined') ? rawSid : null;
+  const sellerIsVerified = Boolean(
+    dbRow.seller_is_verified === true ||
+    (resolvedStudentId && resolvedStudentId.length >= 5)
   );
   return {
     id: String(dbRow.id),
@@ -5056,12 +5261,14 @@ function mapDbRowToMarketplaceItem(dbRow) {
     location: dbRow.location || dbRow.campus_location || 'NUB Central Library (Ashkona)',
     campus_location: dbRow.campus_location || dbRow.location || 'NUB Central Library (Ashkona)',
     seller: {
-      name: dbRow.seller_name || 'Verified Student',
+      name: dbRow.seller_name || 'CampusKart Member',
       studentId: resolvedStudentId,
       authId: authOwnerUuid,
-      avatar: dbRow.seller_avatar || getStudentAvatarFallback(dbRow.seller_name || 'Verified Student'),
-      major: dbRow.seller_major || 'NUB Student',
-      badge: 'NUB Verified Student',
+      avatar: dbRow.seller_avatar || getStudentAvatarFallback(dbRow.seller_name || 'Member'),
+      major: dbRow.seller_major || (sellerIsVerified ? 'NUB Student' : 'Community Member'),
+      verified: sellerIsVerified,
+      is_verified: sellerIsVerified,
+      badge: sellerIsVerified ? 'Verified Student' : 'Community Member',
       rating: 5.0,
       reviewsCount: 1,
       responseTime: '< 15 mins'
@@ -7144,7 +7351,13 @@ function generateCardHtml(item, scopePrefix = 'main') {
             <span class="text-sm font-extrabold tracking-tight ${displayPrice === 'FREE' ? 'text-emerald-600' : 'text-orange-500'}">${displayPrice}</span>
             ${hasOriginalPrice ? `<span class="text-[11px] text-slate-400 line-through">৳${item.originalPrice}</span>` : ''}
           </div>
-          <p class="text-[11px] text-slate-400 truncate">${escapeHtml(item.seller?.name || 'Verified NUB Student')}</p>
+          <div class="flex items-center gap-1 min-w-0">
+            <p class="text-[11px] text-slate-400 truncate">${escapeHtml(item.seller?.name || 'CampusKart Member')}</p>
+            ${isAccountVerifiedStudent(item.seller)
+              ? `<i class="fa-solid fa-circle-check text-emerald-500 text-[10px] shrink-0" title="Verified Student"></i>`
+              : `<span class="text-[9px] font-medium text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded-full shrink-0" title="Community Member">Member</span>`
+            }
+          </div>
         </div>
 
         <div class="pt-1 flex items-center justify-between gap-1.5 text-[10px] text-slate-400 border-t border-slate-50">
@@ -7173,19 +7386,23 @@ function renderSellersSection() {
   items.forEach(item => {
     const s = item.seller;
     if (!s || !s.name) return;
-    const key = s.studentId || s.name.toLowerCase();
+    const key = s.authId || s.studentId || s.name.toLowerCase();
+    const isVerified = isAccountVerifiedStudent(s);
     if (!sellerMap.has(key)) {
       sellerMap.set(key, {
-        studentId: s.studentId || '202110045',
+        studentId: s.studentId || null,
+        authId: s.authId || null,
         name: s.name,
         avatar: s.avatar || '',
-        department: s.department || s.major || 'Computer Science & Engineering (CSE)',
+        department: s.department || s.major || (isVerified ? 'NUB Student' : 'Community Member'),
+        verified: isVerified,
         rating: s.rating || 5.0,
         activeListings: 0,
         firstItemId: item.id
       });
     }
     const entry = sellerMap.get(key);
+    if (isVerified) entry.verified = true;
     if (item.status !== 'Sold') {
       entry.activeListings += 1;
     }
@@ -7194,13 +7411,15 @@ function renderSellersSection() {
   // Include initial/registered verified students if space remains (display up to 8 top active sellers)
   const pool = typeof INITIAL_USERS !== 'undefined' ? INITIAL_USERS : [];
   pool.forEach(u => {
-    const key = u.studentId || u.name.toLowerCase();
+    const key = u.id || u.studentId || u.name.toLowerCase();
     if (!sellerMap.has(key)) {
       sellerMap.set(key, {
-        studentId: u.studentId,
+        studentId: u.studentId || null,
+        authId: u.id || null,
         name: u.name,
         avatar: u.avatar || '',
         department: u.department || 'Computer Science & Engineering (CSE)',
+        verified: isAccountVerifiedStudent(u),
         rating: 4.9,
         activeListings: 0,
         firstItemId: null
@@ -7213,31 +7432,35 @@ function renderSellersSection() {
     .slice(0, 8);
 
   if (countBadge) {
-    countBadge.textContent = `${sellerMap.size} Verified Students`;
+    const verifiedCount = Array.from(sellerMap.values()).filter(s => s.verified).length;
+    countBadge.textContent = `${sellerMap.size} Sellers (${verifiedCount} Verified)`;
   }
 
   grid.innerHTML = sellers.map(seller => {
     const initials = getStudentInitials(seller.name);
-    const shortDept = (seller.department || 'CSE').replace(/Computer Science & Engineering \(CSE\)/i, 'CSE • NUB Ashkona');
+    const shortDept = (seller.department || (seller.verified ? 'CSE' : 'Community Member')).replace(/Computer Science & Engineering \(CSE\)/i, 'CSE • NUB Ashkona');
     const avatarSrc = seller.avatar ? safeAvatarUrl(seller.avatar, seller.name) : '';
+    const filterKey = seller.studentId || seller.authId || seller.name;
+    const contactKey = seller.studentId || seller.authId || '';
 
     return `
       <div class="seller-card surface-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-orange-200 transition">
         <div class="flex items-start gap-3.5">
           <div class="relative w-12 h-12 rounded-full shrink-0 bg-orange-50 text-orange-700 font-bold text-sm flex items-center justify-center overflow-hidden ring-2 ring-orange-100">
             ${avatarSrc
-              ? `<img src="${avatarSrc}" alt="${seller.name}" class="w-full h-full object-cover" onerror="this.remove();" />`
+              ? `<img src="${avatarSrc}" alt="${escapeHtml(seller.name)}" class="w-full h-full object-cover" onerror="this.remove();" />`
               : `<span>${initials}</span>`
             }
           </div>
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5">
-              <h3 class="seller-name text-sm font-bold text-slate-900 truncate">${seller.name}</h3>
-              <span class="verified-pulse-badge text-emerald-500 shrink-0" title="Verified NUB Student">
-                <i class="fa-solid fa-circle-check text-[11px]"></i>
-              </span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h3 class="seller-name text-sm font-bold text-slate-900 truncate">${escapeHtml(seller.name)}</h3>
+              ${seller.verified
+                ? `<span class="verified-pulse-badge text-emerald-500 shrink-0" title="Verified Student"><i class="fa-solid fa-circle-check text-[11px]"></i></span>`
+                : `<span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9px] font-semibold shrink-0">Community Member</span>`
+              }
             </div>
-            <p class="seller-meta text-xs text-slate-500 truncate mt-0.5">${shortDept}</p>
+            <p class="seller-meta text-xs text-slate-500 truncate mt-0.5">${escapeHtml(shortDept)}</p>
             <div class="badge mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[11px] font-semibold">
               <span>${seller.activeListings} Active Listing${seller.activeListings === 1 ? '' : 's'}</span>
             </div>
@@ -7246,12 +7469,12 @@ function renderSellersSection() {
 
         <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
           <button type="button"
-                  onclick="filterBySeller('${seller.studentId}', '${seller.name.replace(/'/g, "\\'")}')"
+                  onclick="filterBySeller('${String(filterKey).replace(/'/g, "\\'")}', '${seller.name.replace(/'/g, "\\'")}')"
                   class="flex-1 py-2 px-3 rounded-full bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-orange-600 text-xs font-semibold transition cursor-pointer">
             View Items
           </button>
           <button type="button"
-                  onclick="contactSellerFromDirectory('${seller.studentId}', '${seller.firstItemId || ''}')"
+                  onclick="contactSellerFromDirectory('${String(contactKey).replace(/'/g, "\\'")}', '${seller.firstItemId || ''}')"
                   class="py-2 px-3.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
             <i class="fa-regular fa-comment-dots text-[11px]"></i>
             <span>Chat</span>
@@ -7384,7 +7607,7 @@ function handleDetailsChatOfferAction(itemId) {
     return;
   }
 
-  if (item.seller.studentId === currentUser.studentId) {
+  if (isListingOwner(item, currentUser)) {
     showToast({
       title: 'Action Not Allowed',
       message: 'You cannot make an offer on your own listing!',
@@ -7410,7 +7633,7 @@ function handleDetailsBorrowAction(itemId) {
     return;
   }
 
-  if (item.seller.studentId === currentUser.studentId) {
+  if (isListingOwner(item, currentUser)) {
     showToast({
       title: 'Action Not Allowed',
       message: 'You cannot borrow your own listing!',
@@ -7713,7 +7936,7 @@ function renderProductDetailsView(itemId) {
   if (!item || !container) return;
 
   const isWishlisted = wishlist.has(item.id);
-  const isOwner = currentUser && item.seller && item.seller.studentId === currentUser.studentId;
+  const isOwner = isListingOwner(item, currentUser);
   const isCompleted = isItemCompletedStatus(item.status);
   const gallery = getProductGalleryImages(item);
 
@@ -7897,18 +8120,18 @@ function renderProductDetailsView(itemId) {
 
         <!-- Seller Info Card -->
         <div class="seller-card verified-student-listing p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-          <div class="flex items-center justify-between text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
-            <span>Verified NUB Seller</span>
-            <span class="text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Ashkona Campus</span>
+          <div class="flex items-center justify-between text-[10px] font-extrabold text-slate-400 uppercase tracking-wider gap-2">
+            <span>${isAccountVerifiedStudent(item.seller) ? 'Verified NUB Seller' : 'CampusKart Seller'}</span>
+            ${renderVerificationBadgeHtml(item.seller, true)}
           </div>
           <div class="flex items-center gap-3.5">
-            <img src="${safeAvatarUrl(item.seller?.avatar, item.seller?.name)}" alt="${escapeHtml(item.seller?.name || 'Student')}" class="w-12 h-12 rounded-full object-cover ring-2 ring-orange-200 shrink-0" onerror="this.onerror=null; this.src=getStudentAvatarFallback('${(item.seller?.name || 'Student').replace(/'/g, "\\'")}');" />
+            <img src="${safeAvatarUrl(item.seller?.avatar, item.seller?.name)}" alt="${escapeHtml(item.seller?.name || 'Member')}" class="w-12 h-12 rounded-full object-cover ring-2 ring-orange-200 shrink-0" onerror="this.onerror=null; this.src=getStudentAvatarFallback('${(item.seller?.name || 'Member').replace(/'/g, "\\'")}');" />
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5">
-                <h3 class="seller-name text-sm font-extrabold text-slate-900 truncate">${escapeHtml(item.seller?.name || 'Verified Student')}</h3>
-                <span class="verified-pulse-badge text-emerald-500"><i class="fa-solid fa-circle-check text-[11px]"></i></span>
+                <h3 class="seller-name text-sm font-extrabold text-slate-900 truncate">${escapeHtml(item.seller?.name || 'CampusKart Member')}</h3>
+                ${isAccountVerifiedStudent(item.seller) ? '<span class="verified-pulse-badge text-emerald-500" title="Verified Student"><i class="fa-solid fa-circle-check text-[11px]"></i></span>' : ''}
               </div>
-              <p class="seller-meta text-[11px] text-slate-500 font-mono">ID: ${maskStudentId(item.seller?.studentId)} &bull; ${escapeHtml((item.seller?.department || 'CSE').replace(/Computer Science & Engineering \(CSE\)/i, 'CSE'))}</p>
+              <p class="seller-meta text-[11px] text-slate-500 font-mono">${item.seller?.studentId ? `ID: ${maskStudentId(item.seller.studentId)} &bull; ` : ''}${escapeHtml((item.seller?.department || item.seller?.major || (isAccountVerifiedStudent(item.seller) ? 'CSE' : 'Community Member')).replace(/Computer Science & Engineering \(CSE\)/i, 'CSE'))}</p>
               <div class="flex items-center gap-1 text-xs mt-0.5">${renderStarRating(item.seller?.rating || 5)} <span class="font-bold text-slate-700">${item.seller?.rating || 5.0}</span></div>
             </div>
           </div>
@@ -8117,7 +8340,9 @@ async function handleNewListingSubmit(e) {
       return;
     }
 
-    const resolvedStudentId = String(currentUser.studentId || currentUser.student_id || '').trim() || '202110045';
+    const rawUserSid = String(currentUser.studentId || currentUser.student_id || '').trim();
+    const resolvedStudentId = (rawUserSid && rawUserSid !== 'null' && rawUserSid !== 'undefined') ? rawUserSid : null;
+    const posterIsVerified = isAccountVerifiedStudent(currentUser);
     const newItem = {
       title,
       category,
@@ -8139,17 +8364,19 @@ async function handleNewListingSubmit(e) {
       userId: authUserUuid,
       sellerStudentId: resolvedStudentId,
       seller: {
-        name: currentUser.name || 'Verified Student',
+        name: currentUser.name || 'CampusKart Member',
         studentId: resolvedStudentId,
         authId: authUserUuid,
-        avatar: currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Student'),
-        major: `${currentUser.department || 'NUB'} '26`,
-        badge: 'NUB Verified Student',
+        avatar: currentUser.avatar || currentUser.avatar_url || getStudentAvatarFallback(currentUser.name || 'Member'),
+        major: currentUser.department ? `${currentUser.department}` : (posterIsVerified ? 'NUB Student' : 'Community Member'),
+        verified: posterIsVerified,
+        is_verified: posterIsVerified,
+        badge: posterIsVerified ? 'Verified Student' : 'Community Member',
         rating: 5.0,
         reviewsCount: 1,
         responseTime: '< 5 mins'
       },
-      seller_name: currentUser.name || 'Verified Student',
+      seller_name: currentUser.name || 'CampusKart Member',
       seller_student_id: resolvedStudentId,
       postedAt: 'Just now',
       createdAt: new Date().toISOString(),
@@ -10903,6 +11130,10 @@ if (typeof window !== 'undefined') {
   window.applyRibbonCategoryFilter = applyRibbonCategoryFilter;
   window.applySidebarFilters = applySidebarFilters;
   window.syncSplitRegNameAndId = syncSplitRegNameAndId;
+  window.handleStep1DirectSignup = handleStep1DirectSignup;
+  window.isAccountVerifiedStudent = isAccountVerifiedStudent;
+  window.renderVerificationBadgeHtml = renderVerificationBadgeHtml;
+  window.isListingOwner = isListingOwner;
   window.handleCommunityComposerSubmit = handleCommunityComposerSubmit;
   window.setCommunitySort = setCommunitySort;
   window.setCommunityDeptFilter = setCommunityDeptFilter;

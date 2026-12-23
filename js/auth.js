@@ -57,7 +57,7 @@
     ) {
       const emailSrc = fallbackEmail || (user && user.email) || '';
       const emailPrefix = emailSrc.includes('@') ? emailSrc.split('@')[0].trim() : '';
-      resolved = (user && user.user_metadata && user.user_metadata.full_name) || emailPrefix || 'Verified Student';
+      resolved = (user && user.user_metadata && user.user_metadata.full_name) || emailPrefix || 'Community Member';
     }
     return resolved;
   }
@@ -220,11 +220,18 @@
     const email = (payload && payload.email ? payload.email : '').trim().toLowerCase();
     const password = payload && payload.password ? payload.password : '';
     const fullName = resolveSafeName(payload && payload.fullName, null, email);
-    const studentId = (payload && payload.studentId ? payload.studentId : '').trim() || '42240201669';
-    const department = (payload && payload.department ? payload.department : 'ECSE').trim();
-    const bloodGroup = (payload && payload.bloodGroup ? payload.bloodGroup : 'A+').trim();
-    const semester = (payload && payload.semester ? payload.semester : 'Summer 2024').trim();
-    const validUntil = (payload && payload.validUntil ? payload.validUntil : 'Spring 2028').trim();
+    const rawStudentId = payload && payload.studentId ? String(payload.studentId).trim() : '';
+    const studentId = (rawStudentId && rawStudentId !== 'null' && rawStudentId !== 'undefined') ? rawStudentId : null;
+    const isOcrVerified = Boolean(payload && payload.isOcrVerified);
+    const isVerifiedStudent = Boolean(
+      (payload && payload.isVerifiedStudent) ||
+      isOcrVerified ||
+      (studentId && studentId.length >= 5)
+    );
+    const department = (payload && payload.department ? String(payload.department).trim() : '') || (isVerifiedStudent ? 'ECSE' : null);
+    const bloodGroup = (payload && payload.bloodGroup ? String(payload.bloodGroup).trim() : '') || null;
+    const semester = (payload && payload.semester ? String(payload.semester).trim() : '') || null;
+    const validUntil = (payload && payload.validUntil ? String(payload.validUntil).trim() : '') || null;
     const avatarUrl = (payload && payload.avatarUrl) || null;
     const lightweightAvatarUrl = (payload && payload.lightweightAvatarUrl) || null;
     const avatarBlob = (payload && payload.avatarBlob) || null;
@@ -258,7 +265,7 @@
             valid_until: validUntil,
             avatar_url: safeJwtAvatar,
             phone,
-            is_verified_nub: true
+            is_verified_nub: isVerifiedStudent
           }
         }
       }),
@@ -294,6 +301,8 @@
       bloodGroup,
       semester,
       validUntil,
+      isOcrVerified,
+      isVerifiedStudent,
       avatarUrl: safeJwtAvatar || (typeof lightweightAvatarUrl === 'string' && lightweightAvatarUrl.length <= 2048 ? lightweightAvatarUrl : null),
       lightweightAvatarUrl,
       avatarBlob,
@@ -326,11 +335,19 @@
 
     const email = (verifiedUser && verifiedUser.email) || mergedInfo.email || '';
     const fullName = resolveSafeName(mergedInfo.fullName || userMeta.full_name, verifiedUser, email);
-    const studentId = mergedInfo.studentId || userMeta.student_id || '';
-    const department = mergedInfo.department || userMeta.department || 'ECSE';
-    const bloodGroup = mergedInfo.bloodGroup || userMeta.blood_group || 'A+';
-    const semester = mergedInfo.semester || mergedInfo.semesterEnrolled || userMeta.semester || 'Summer 2024';
-    const validUntil = mergedInfo.validUntil || userMeta.valid_until || 'Spring 2028';
+    const rawSid = String(mergedInfo.studentId || userMeta.student_id || '').trim();
+    const studentId = (rawSid && rawSid !== 'null' && rawSid !== 'undefined') ? rawSid : null;
+    const isOcrVerified = Boolean(mergedInfo.isOcrVerified || (typeof window !== 'undefined' && window.isFrontCardVerified));
+    const isStudentVerified = Boolean(
+      mergedInfo.isVerifiedStudent ||
+      isOcrVerified ||
+      userMeta.is_verified_nub ||
+      (studentId && studentId.length >= 5)
+    );
+    const department = mergedInfo.department || userMeta.department || (isStudentVerified ? 'ECSE' : null);
+    const bloodGroup = mergedInfo.bloodGroup || userMeta.blood_group || null;
+    const semester = mergedInfo.semester || mergedInfo.semesterEnrolled || userMeta.semester || null;
+    const validUntil = mergedInfo.validUntil || userMeta.valid_until || null;
     const avatarUrl = mergedInfo.avatarUrl || userMeta.avatar_url || '';
     const lightweightAvatarUrl = mergedInfo.lightweightAvatarUrl || null;
     const avatarBlob = mergedInfo.avatarBlob || null;
@@ -346,6 +363,8 @@
           bloodGroup,
           semester,
           validUntil,
+          isOcrVerified,
+          isVerifiedStudent,
           avatarUrl,
           lightweightAvatarUrl,
           avatarBlob,
@@ -363,13 +382,13 @@
           email,
           full_name: fullName,
           student_id: studentId || null,
-          department,
+          department: department || null,
           blood_group: bloodGroup || null,
           semester: semester || null,
           valid_until: validUntil || null,
           phone: phone || null,
           avatar_url: safeFallbackAvatar,
-          is_verified: true,
+          is_verified: isStudentVerified,
           updated_at: new Date().toISOString()
         };
 
@@ -413,8 +432,9 @@
         avatar: avatarUrl,
         avatar_url: avatarUrl,
         isEmailVerified: true,
-        isOcrVerified: true,
-        isVerifiedNub: true,
+        isOcrVerified,
+        isVerifiedNub: isStudentVerified,
+        verified: isStudentVerified,
         supabaseId: verifiedUser && verifiedUser.id ? verifiedUser.id : userId,
         createdAt: new Date().toISOString()
       };
@@ -702,7 +722,7 @@
     if (studentIdInput) studentIdInput.value = userObj.studentId || userObj.student_id || '';
 
     if (departmentSelect) {
-      const dept = userObj.department || 'CSE';
+      const dept = userObj.department || '';
       const hasOption = Array.from(departmentSelect.options).some(opt => opt.value === dept);
       if (!hasOption && dept) {
         const extraOpt = document.createElement('option');
@@ -809,16 +829,23 @@
           }
         }
 
+        const normalizedStudentId = data.studentId ? String(data.studentId).trim() : null;
+        const isStudentVerified = Boolean(
+          (normalizedStudentId && normalizedStudentId.length >= 5) ||
+          (userObj && (userObj.isOcrVerified || userObj.isVerifiedNub || userObj.verified))
+        );
+
         const profileUpsertPayload = {
           id: user.id,
           email: user.email || (userObj && userObj.email) || '',
           full_name: data.fullName,
-          student_id: data.studentId,
-          department: data.department,
+          student_id: normalizedStudentId || null,
+          department: data.department || null,
           semester: data.semester || null,
           blood_group: data.bloodGroup || null,
           phone: data.phone || null,
           avatar_url: resolvedDbAvatarUrl,
+          is_verified: isStudentVerified,
           updated_at: new Date().toISOString()
         };
 
@@ -857,11 +884,12 @@
             supabase.auth.updateUser({
               data: {
                 full_name: data.fullName,
-                student_id: data.studentId,
-                department: data.department,
-                semester: data.semester,
-                blood_group: data.bloodGroup,
+                student_id: data.studentId || null,
+                department: data.department || null,
+                semester: data.semester || null,
+                blood_group: data.bloodGroup || null,
                 phone: data.phone || null,
+                is_verified_nub: Boolean((data.studentId && String(data.studentId).trim().length >= 5) || (userObj && (userObj.isOcrVerified || userObj.verified))),
                 ...(safeJwtAvatar ? { avatar_url: safeJwtAvatar } : {})
               }
             }),
@@ -883,17 +911,28 @@
       const oldStudentId = currentUser.studentId || currentUser.student_id;
       const oldEmail = currentUser.email;
 
+      const updatedStudentId = data.studentId ? String(data.studentId).trim() : null;
+      const isNowVerified = Boolean(
+        (updatedStudentId && updatedStudentId.length >= 5) ||
+        currentUser.isOcrVerified ||
+        currentUser.isVerifiedNub ||
+        currentUser.verified
+      );
+
       Object.assign(currentUser, {
         name: data.fullName,
         full_name: data.fullName,
-        studentId: data.studentId,
-        student_id: data.studentId,
-        department: data.department,
-        semester: data.semester,
-        semesterEnrolled: data.semester,
-        bloodGroup: data.bloodGroup,
-        blood_group: data.bloodGroup,
+        studentId: updatedStudentId,
+        student_id: updatedStudentId,
+        department: data.department || null,
+        semester: data.semester || null,
+        semesterEnrolled: data.semester || null,
+        bloodGroup: data.bloodGroup || null,
+        blood_group: data.bloodGroup || null,
         phone: data.phone || currentUser.phone || '',
+        verified: isNowVerified,
+        isVerifiedNub: isNowVerified,
+        is_verified: isNowVerified,
         ...(resolvedUiAvatarUrl ? { avatar: resolvedUiAvatarUrl, avatar_url: resolvedDbAvatarUrl || resolvedUiAvatarUrl } : {})
       });
 
@@ -974,15 +1013,9 @@
       return;
     }
 
-    if (!studentId || studentId.length < 5) {
-      setEditProfileAlert('Please enter a valid Student ID.');
+    if (studentId && studentId.length < 5) {
+      setEditProfileAlert('If provided, Student ID must be at least 5 characters (or leave blank for a Community Member account).');
       document.getElementById('editProfileStudentId')?.focus();
-      return;
-    }
-
-    if (!department) {
-      setEditProfileAlert('Please select your department.');
-      document.getElementById('editProfileDepartment')?.focus();
       return;
     }
 

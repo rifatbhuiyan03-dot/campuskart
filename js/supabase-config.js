@@ -190,6 +190,32 @@ const SupabaseService = {
 
       if (itemsError) throw itemsError;
 
+      // 1b. Attach seller verification metadata from public.profiles
+      const itemRows = Array.isArray(dbItems) ? dbItems : [];
+      const sellerUuids = Array.from(new Set(itemRows.map(r => r.seller_id).filter(id => this.isValidUuid(id))));
+      if (sellerUuids.length > 0) {
+        try {
+          const { data: profRows } = await supabaseClient
+            .from('profiles')
+            .select('id, is_verified, student_id, full_name, department, avatar_url')
+            .in('id', sellerUuids);
+          if (Array.isArray(profRows)) {
+            const profMap = {};
+            profRows.forEach(p => { profMap[String(p.id)] = p; });
+            itemRows.forEach(row => {
+              const p = profMap[String(row.seller_id)];
+              if (p) {
+                row.seller_is_verified = Boolean(p.is_verified || (p.student_id && String(p.student_id).trim().length >= 5));
+                if (!row.seller_student_id && p.student_id) row.seller_student_id = p.student_id;
+                if (!row.seller_name && p.full_name) row.seller_name = p.full_name;
+              }
+            });
+          }
+        } catch (profErr) {
+          console.warn('Seller profiles lookup notice:', profErr.message);
+        }
+      }
+
       // 2. Fetch transactions
       let dbTransactions = [];
       try {
@@ -255,7 +281,8 @@ const SupabaseService = {
     const sessionUuid = await this.getAuthenticatedUserUuid();
     const candidateUuid = sessionUuid || item.sellerAuthId || item.userId || null;
     const authUuid = this.isValidUuid(candidateUuid) ? candidateUuid.trim() : null;
-    const studentIdStr = String(item.sellerStudentId || item.seller?.studentId || '').trim() || null;
+    const rawStudentId = String(item.sellerStudentId || item.seller?.studentId || '').trim();
+    const studentIdStr = (rawStudentId && rawStudentId !== 'null' && rawStudentId !== 'undefined') ? rawStudentId : null;
 
     const cleanStatus = (item.status || 'Available').trim();
     const payloadRow = {
