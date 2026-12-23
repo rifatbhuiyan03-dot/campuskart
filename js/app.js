@@ -423,6 +423,84 @@ const CSE_DEMO_ITEMS = [
 
 let currentDemoItemIndex = 0;
 let currentUploadedImageDataUrl = null;
+let pendingDeepLinkItemId = null;
+
+function extractRouteFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const rawHash = (window.location.hash || '').replace(/^#/, '');
+
+    let itemId = params.get('item') || null;
+    if (!itemId && rawHash.startsWith('product/')) {
+      itemId = decodeURIComponent(rawHash.slice('product/'.length));
+    } else if (!itemId && rawHash.startsWith('item=')) {
+      itemId = decodeURIComponent(rawHash.slice('item='.length));
+    }
+
+    if (itemId) {
+      return { view: 'details', itemId };
+    }
+
+    let view = (params.get('view') || '').toLowerCase();
+    if (!view && rawHash) {
+      const hashView = rawHash.startsWith('view=') ? rawHash.slice('view='.length) : rawHash;
+      if (['home', 'products', 'preowned', 'virtual', 'community', 'cart'].includes(hashView.toLowerCase())) {
+        view = hashView.toLowerCase();
+      }
+    }
+
+    const validViews = ['home', 'products', 'preowned', 'virtual', 'community', 'cart'];
+    return {
+      view: validViews.includes(view) ? view : 'home',
+      itemId: null
+    };
+  } catch (_) {
+    return { view: 'home', itemId: null };
+  }
+}
+
+function syncUrlToRoute(view, itemId = null, replaceHistory = false) {
+  if (typeof window === 'undefined' || !window.history || !window.history.pushState) return;
+  try {
+    const base = window.location.pathname || '/';
+    let nextUrl = base;
+    if (view === 'details' && itemId) {
+      nextUrl = `${base}?item=${encodeURIComponent(itemId)}`;
+    } else if (view && view !== 'home') {
+      nextUrl = `${base}?view=${encodeURIComponent(view)}`;
+    }
+
+    const currentFull = `${window.location.pathname}${window.location.search}`;
+    const stateObj = { view, itemId: itemId || null };
+    if (replaceHistory) {
+      window.history.replaceState(stateObj, '', nextUrl);
+    } else if (currentFull !== nextUrl) {
+      window.history.pushState(stateObj, '', nextUrl);
+    }
+  } catch (_) {}
+}
+
+function applyRouteFromUrl(options = {}) {
+  const route = extractRouteFromUrl();
+  if (route.view === 'details' && route.itemId) {
+    pendingDeepLinkItemId = route.itemId;
+    const found = items.find(i => String(i.id) === String(route.itemId));
+    if (found) {
+      openDetailsModal(found.id, { skipHistory: true });
+      pendingDeepLinkItemId = null;
+    } else {
+      navigateToView('details', route.itemId, { skipHistory: true });
+    }
+    return;
+  }
+
+  pendingDeepLinkItemId = null;
+  if (route.view !== 'home' || currentActiveView !== 'home') {
+    navigateToView(route.view, null, { skipHistory: true });
+  } else if (options.replaceHistory) {
+    syncUrlToRoute('home', null, true);
+  }
+}
 
 // Initialize application on DOM loaded
 document.addEventListener('DOMContentLoaded', () => {
@@ -492,6 +570,15 @@ document.addEventListener('DOMContentLoaded', () => {
     updateNotificationBadges();
   } catch (e) {
     console.warn('UI setup notice:', e);
+  }
+
+  // 4b. Restore URL route (?view=... / ?item=... / #product/...) & bind history Back/Forward navigation
+  try {
+    applyRouteFromUrl({ replaceHistory: true });
+    window.addEventListener('popstate', () => applyRouteFromUrl({ skipHistory: true }));
+    window.addEventListener('hashchange', () => applyRouteFromUrl({ skipHistory: true }));
+  } catch (e) {
+    console.warn('Route restore notice:', e);
   }
 
   // 5. Supabase non-blocking background initialization & session profile sync
@@ -3779,6 +3866,11 @@ function openDashboard(defaultTab = 'listings') {
     dashVerifBadge.outerHTML = renderVerificationBadgeHtml(currentUser, false).replace('<span ', '<span id="dashVerificationBadge" ');
   }
 
+  const dashResetBtn = document.getElementById('dashResetDemoBtn');
+  if (dashResetBtn) {
+    dashResetBtn.classList.toggle('hidden', !isAdminUser(currentUser));
+  }
+
   // Switch to the requested tab
   if (defaultTab === 'requests') {
     switchDashboardTab('listings');
@@ -4974,31 +5066,31 @@ window.clearSearch = clearSearch;
  * Resets marketplace data back to factory default (10 original campus items)
  * Clears dynamic overrides and resets all borrow/return transactions.
  */
-function resetDemoData() {
+async function resetDemoData() {
+  if (!isAdminUser(currentUser)) {
+    showToast('Reset Demo is restricted to verified CampusKart administrators.', 'error');
+    return;
+  }
+
+  const isVerifiedAdmin = await verifyServerAdminRole();
+  if (!isVerifiedAdmin) {
+    showToast('Server admin verification required to reset demo seed state.', 'error');
+    return;
+  }
+
+  if (!confirm('Reset demo filter state and default seed items? Live Supabase listings and your login session will remain untouched.')) {
+    return;
+  }
+
   try {
-    // Clear dynamic overrides from browser localStorage
-    localStorage.removeItem(STORAGE_ITEMS_KEY);
-    localStorage.removeItem(STORAGE_WISHLIST_KEY);
-    localStorage.removeItem(STORAGE_REVIEWS_KEY);
-    localStorage.removeItem(STORAGE_REQUESTS_KEY);
-    localStorage.removeItem(STORAGE_REPORTS_KEY);
-    localStorage.removeItem('campuskart_chat_messages_v1');
-    localStorage.removeItem('campuskart_wanted_chat_messages_v1');
-    localStorage.removeItem('campuskart_peer_offers_v1');
+    // Preserve live Supabase-synced listings and auth sessions; only refresh local seed items & filters
+    const liveCloudItems = (items || []).filter(it => it._fromCloud);
+    const seedPool = typeof INITIAL_ITEMS !== 'undefined' ? JSON.parse(JSON.stringify(INITIAL_ITEMS)) : [];
+    const cloudTitles = new Set(liveCloudItems.map(c => (c.title || '').toLowerCase().trim()));
+    const nonCollidingSeeds = seedPool.filter(s => !cloudTitles.has((s.title || '').toLowerCase().trim()));
+    items = [...liveCloudItems, ...nonCollidingSeeds];
 
-    // Instantly re-seed all 10 original default campus listings & Wanted requests
-    items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
-    wantedRequests = JSON.parse(JSON.stringify(INITIAL_WANTED_REQUESTS));
-    itemReports = JSON.parse(JSON.stringify(INITIAL_REPORTS));
-    wishlist = new Set();
-    reviews = typeof INITIAL_REVIEWS !== 'undefined' ? JSON.parse(JSON.stringify(INITIAL_REVIEWS)) : [];
-
-    // Save pristine factory default state
     saveItemsToStorage();
-    saveWishlistToStorage();
-    saveReviewsToStorage();
-    saveWantedRequestsToStorage();
-    saveReportsToStorage();
     updateAdminReportBadges();
 
     // Reset all filter options
@@ -5045,26 +5137,26 @@ function resetDemoData() {
     updateWishlistCount();
     updateNotificationBadges();
 
+    // Re-sync live Supabase catalog & community posts
+    if (typeof syncCloudMarketplaceData === 'function') {
+      syncCloudMarketplaceData();
+    }
+
     // Re-render dashboard if open
     const dashModal = document.getElementById('dashboardModal');
     if (dashModal && !dashModal.classList.contains('hidden') && typeof renderDashboard === 'function') {
       renderDashboard();
     }
 
-    // Quick toast notification as specified
     showToast({
-      title: 'Demo State Reset',
-      message: 'Demo data reset to factory default! 🚀',
+      title: 'Demo Filters Reset',
+      message: 'Filters reset cleanly while keeping live Supabase listings & session intact.',
       type: 'success',
       icon: 'fa-solid fa-arrows-rotate'
     });
   } catch (err) {
     console.error('Error resetting demo state:', err);
-    showToast({
-      title: 'Reset Notice',
-      message: 'Demo data reset to factory default! 🚀',
-      type: 'success'
-    });
+    showToast('Unable to reset demo state: ' + (err?.message || 'Error'), 'error');
   }
 }
 window.resetDemoData = resetDemoData;
@@ -5313,6 +5405,7 @@ function mapDbRowToMarketplaceItem(dbRow) {
     seller_student_id: resolvedStudentId,
     postedAt: formatRelativeTimestamp(dbRow.created_at),
     createdAt: dbRow.created_at || new Date().toISOString(),
+    created_at: dbRow.created_at || new Date().toISOString(),
     featured: Boolean(dbRow.featured !== false),
     views: dbRow.views || 1,
     _fromCloud: true
@@ -5466,6 +5559,19 @@ async function syncCloudMarketplaceData() {
 
         saveItemsToStorage();
         refreshMarketplaceAfterCatalogChange();
+
+        // Resolve deep-linked product (?item=... / #product/...) once Supabase catalog finishes loading
+        if (pendingDeepLinkItemId || (currentActiveView === 'details' && currentDetailsItemId)) {
+          const targetId = pendingDeepLinkItemId || currentDetailsItemId;
+          const deepMatch = items.find(i => String(i.id) === String(targetId));
+          if (deepMatch) {
+            pendingDeepLinkItemId = null;
+            openDetailsModal(deepMatch.id, { skipHistory: true });
+          } else if (currentActiveView === 'details') {
+            pendingDeepLinkItemId = null;
+            renderProductDetailsView(targetId);
+          }
+        }
       }
     }
 
@@ -6110,7 +6216,7 @@ function syncSidebarInputsFromFilters() {
   if (sellerEl) sellerEl.value = activeFilters.sellerQuery || '';
 }
 
-function navigateToView(viewName = 'home', detailItemId = null) {
+function navigateToView(viewName = 'home', detailItemId = null, options = {}) {
   if (viewName === 'login' || viewName === 'register') {
     openAuthModal(viewName);
     return;
@@ -6131,6 +6237,17 @@ function navigateToView(viewName = 'home', detailItemId = null) {
     previousNonDetailView = currentActiveView;
   }
   currentActiveView = target;
+  if (target === 'details' && detailItemId) {
+    currentDetailsItemId = detailItemId;
+  }
+
+  if (!options.skipHistory) {
+    syncUrlToRoute(
+      target,
+      target === 'details' ? (detailItemId || currentDetailsItemId) : null,
+      Boolean(options.replaceHistory)
+    );
+  }
 
   const sectionIds = [
     'viewHome', 'viewProducts', 'viewVirtual', 'viewCommunity',
@@ -6968,14 +7085,40 @@ if (typeof window !== 'undefined') {
   window.resetFilters = resetFilters;
 }
 
+function getItemCreatedTimestamp(item) {
+  if (!item) return 0;
+  const raw = item.created_at || item.createdAt;
+  if (raw) {
+    const parsed = new Date(raw).getTime();
+    if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+  }
+  const dp = String(item.datePosted || item.postedAt || '').toLowerCase();
+  const now = Date.now();
+  if (dp.includes('just now')) return now;
+  const minMatch = dp.match(/(\d+)\s*m(in)?\s*ago/);
+  if (minMatch) return now - Number(minMatch[1]) * 60 * 1000;
+  const hrMatch = dp.match(/(\d+)\s*h(our)?s?\s*ago/);
+  if (hrMatch) return now - Number(hrMatch[1]) * 3600 * 1000;
+  if (dp.includes('today')) return now - 6 * 3600 * 1000;
+  const dayMatch = dp.match(/(\d+)\s*d(ay)?s?\s*ago/);
+  if (dayMatch) return now - Number(dayMatch[1]) * 86400 * 1000;
+  const parsedDp = Date.parse(dp);
+  if (!Number.isNaN(parsedDp) && parsedDp > 0) return parsedDp;
+  return 0;
+}
+
 function getFilteredItems() {
   return items.filter(item => {
     if (activeFilters.showWishlistOnly && !wishlist.has(item.id)) {
       return false;
     }
 
-    if (activeFilters.sellerId && item.seller?.studentId !== activeFilters.sellerId) {
-      return false;
+    if (activeFilters.sellerId) {
+      const sellerMatch =
+        (item.seller?.authId && String(item.seller.authId) === String(activeFilters.sellerId)) ||
+        (item.seller?.studentId && String(item.seller.studentId) === String(activeFilters.sellerId)) ||
+        (item.seller?.name && item.seller.name.toLowerCase() === String(activeFilters.sellerId).toLowerCase());
+      if (!sellerMatch) return false;
     }
 
     if (activeFilters.ribbonMode === 'featured' && !(item.isFeatured || item.featured)) {
@@ -7064,6 +7207,9 @@ function getFilteredItems() {
     } else if (activeFilters.sortBy === 'price-desc') {
       return (b.price || 0) - (a.price || 0);
     } else if (activeFilters.sortBy === 'newest') {
+      const tsA = getItemCreatedTimestamp(a);
+      const tsB = getItemCreatedTimestamp(b);
+      if (tsB !== tsA) return tsB - tsA;
       const numA = parseInt(String(a.id || '').replace(/\D/g, ''), 10) || 0;
       const numB = parseInt(String(b.id || '').replace(/\D/g, ''), 10) || 0;
       return numB - numA;
@@ -7131,9 +7277,10 @@ function renderHomeSections() {
   }
 
   if (newGrid) {
+    const sortedNewest = [...items].sort((a, b) => getItemCreatedTimestamp(b) - getItemCreatedTimestamp(a));
     const newPool = [
-      ...items.filter(it => it.isNew || it.condition === 'Brand New' || it.condition === 'Like New'),
-      ...items.filter(it => !(it.isNew || it.condition === 'Brand New' || it.condition === 'Like New'))
+      ...sortedNewest.filter(it => it.isNew || it.condition === 'Brand New' || it.condition === 'Like New'),
+      ...sortedNewest.filter(it => !(it.isNew || it.condition === 'Brand New' || it.condition === 'Like New'))
     ];
     const seen = new Set();
     const newItems = [];
@@ -7385,13 +7532,16 @@ function generateCardHtml(item, scopePrefix = 'main') {
   }
 
   const quickActionLabel = item.transaction === 'Sell' ? 'Make Offer' : (item.transaction === 'Borrow' ? 'Request Borrow' : 'Propose Swap');
-  const quickActionFn = item.transaction === 'Sell' ? `openMakeOfferModal('${item.id}')` : `openRequestModal('${item.id}')`;
+  const quickActionFn = item.transaction === 'Sell'
+    ? `openMakeOfferModal('${item.id}')`
+    : `startTransactionChat('${item.id}', '${item.transaction}')`;
+  const cardImg = sanitizeSeedItemImage(item.image_url || item.image, item.title, item.category);
 
   return `
     <article class="item-card ${isCompleted ? 'item-card-sold opacity-80' : ''} bg-white rounded-2xl border border-slate-100 overflow-hidden flex flex-col justify-between group cursor-pointer relative shadow-xs hover:shadow-md transition" onclick="openDetailsModal('${item.id}')">
       <!-- Aspect-Ratio Locked Image Preview -->
       <div class="item-card-media relative w-full aspect-[4/3] bg-slate-100 overflow-hidden shrink-0 rounded-t-2xl">
-        <img src="${item.image}"
+        <img src="${cardImg}"
              alt="${escapeHtml(item.title)}"
              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
              loading="lazy"
@@ -7532,8 +7682,8 @@ function renderSellersSection() {
     const initials = getStudentInitials(seller.name);
     const shortDept = (seller.department || (seller.verified ? 'CSE' : 'Community Member')).replace(/Computer Science & Engineering \(CSE\)/i, 'CSE • NUB Ashkona');
     const avatarSrc = seller.avatar ? safeAvatarUrl(seller.avatar, seller.name) : '';
-    const filterKey = seller.studentId || seller.authId || seller.name;
-    const contactKey = seller.studentId || seller.authId || '';
+    const filterKey = seller.authId || seller.name;
+    const contactKey = seller.authId || seller.name || '';
 
     return `
       <div class="seller-card surface-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-orange-200 transition">
@@ -7584,12 +7734,16 @@ function filterBySeller(studentId, sellerName) {
   showToast(`Showing listings from ${sellerName}`, 'info');
 }
 
-function contactSellerFromDirectory(studentId, firstItemId) {
+function contactSellerFromDirectory(sellerKey, firstItemId) {
   if (firstItemId) {
     openChatDrawer(firstItemId);
     return;
   }
-  const sellerItem = items.find(it => it.seller?.studentId === studentId);
+  const sellerItem = items.find(it =>
+    (it.seller?.authId && String(it.seller.authId) === String(sellerKey)) ||
+    (it.seller?.studentId && String(it.seller.studentId) === String(sellerKey)) ||
+    (it.seller?.name && it.seller.name.toLowerCase() === String(sellerKey).toLowerCase())
+  );
   if (sellerItem) {
     openChatDrawer(sellerItem.id);
   } else {
@@ -7639,15 +7793,23 @@ function updateWishlistCount() {
 }
 
 /**
- * Helper to mask student ID for privacy while confirming genuine NUB student identity
- * e.g., 202110045 -> 20211****
+ * Helper to mask student ID for public privacy while confirming genuine NUB student identity
+ * e.g., 202110045 -> ****0045
  */
 function maskStudentId(id) {
-  if (!id) return '20211****';
+  if (!id) return 'Verified Student';
   const str = String(id).trim();
-  if (str.length <= 4) return str;
-  const visible = Math.min(5, Math.floor(str.length / 2) + 1);
-  return str.substring(0, visible) + '*'.repeat(str.length - visible);
+  if (!str) return 'Verified Student';
+  if (str.startsWith('****')) return str;
+  if (str.length <= 4) return '****';
+  return '****' + str.slice(-4);
+}
+
+function formatVisibleStudentId(id, isOwnerOrAdmin = false) {
+  if (!id) return '';
+  const str = String(id).trim();
+  if (!str) return '';
+  return isOwnerOrAdmin ? str : maskStudentId(str);
 }
 
 /**
@@ -7671,31 +7833,51 @@ function renderStarRating(rating = 5.0) {
 }
 
 /**
+ * Start a Borrow or Swap chat thread in #chatDrawer with a pre-filled proposal
+ */
+function startTransactionChat(itemId, mode = 'Borrow') {
+  const item = items.find(i => String(i.id) === String(itemId));
+  if (!item) {
+    showToast('Listing not found.', 'warning');
+    return;
+  }
+
+  if (!currentUser) {
+    pendingAuthAction = () => startTransactionChat(item.id, mode);
+    openAuthModal('login', `Please sign in to ${mode === 'Exchange' ? 'propose a swap' : 'request a borrow'} with ${item.seller?.name || 'the seller'}.`);
+    return;
+  }
+
+  if (isListingOwner(item, currentUser)) {
+    showToast({
+      title: 'Action Not Allowed',
+      message: `You cannot ${mode === 'Exchange' ? 'swap with' : 'borrow'} your own listing!`,
+      type: 'warning'
+    });
+    return;
+  }
+
+  const firstSeller = (item.seller?.name || 'there').split(' ')[0];
+  const prefill = mode === 'Exchange'
+    ? `Hi ${firstSeller}, I'd like to propose a swap for "${item.title}".${item.exchangeFor ? ` Regarding: ${item.exchangeFor}.` : ''} Let's discuss!`
+    : `Hi ${firstSeller}, I'd like to borrow "${item.title}" (${item.priceLabel || 'Borrow terms'}). When & where on campus works for pickup?`;
+
+  openChatDrawer(item.id, prefill);
+}
+
+/**
  * Handler for Primary "Chat / Make Offer" button inside Details Modal
  */
 function handleDetailsChatOfferAction(itemId) {
-  let item = items.find(i => i.id === itemId);
+  let item = items.find(i => String(i.id) === String(itemId));
   if (!item) {
-    if (itemId === 'ck-101' || itemId === 'item-1') {
-      item = items.find(i => i.id === 'item-1' || (i.title || '').toLowerCase().includes('casio'));
-    } else if (itemId === 'ck-102' || itemId === 'item-2') {
-      item = items.find(i => i.id === 'item-2' || (i.title || '').toLowerCase().includes('discrete'));
-    } else if (itemId === 'ck-103' || itemId === 'item-3') {
-      item = items.find(i => i.id === 'item-3' || (i.title || '').toLowerCase().includes('breadboard') || (i.title || '').toLowerCase().includes('logic design'));
-    } else if (itemId === 'item-4') {
-      item = items.find(i => i.id === 'item-4' || (i.title || '').toLowerCase().includes('operating systems') || (i.title || '').toLowerCase().includes('3373'));
-    } else if (itemId === 'item-5') {
-      item = items.find(i => i.id === 'item-5' || (i.title || '').toLowerCase().includes('drafting') || (i.title || '').toLowerCase().includes('t-scale'));
-    }
+    showToast('This listing is no longer available.', 'warning');
+    return;
   }
-  if (!item && items.length > 0) {
-    item = items[0];
-  }
-  if (!item) return;
 
   if (!currentUser) {
     closeDetailsModal();
-    openAuthModal('login', `Please sign in with your @nub.ac.bd account to make an offer or message ${item.seller.name}.`);
+    openAuthModal('login', `Please sign in to make an offer or message ${item.seller.name}.`);
     return;
   }
 
@@ -7713,29 +7895,13 @@ function handleDetailsChatOfferAction(itemId) {
 }
 
 /**
- * Handler for Secondary "Request to Borrow" button inside Details Modal
+ * Handler for Secondary "Request Borrow" / "Propose Swap" action
  */
 function handleDetailsBorrowAction(itemId) {
-  const item = items.find(i => i.id === itemId);
+  const item = items.find(i => String(i.id) === String(itemId));
   if (!item) return;
-
-  if (!currentUser) {
-    closeDetailsModal();
-    openAuthModal('login', `Please sign in with your @nub.ac.bd account to request to borrow from ${item.seller.name}.`);
-    return;
-  }
-
-  if (isListingOwner(item, currentUser)) {
-    showToast({
-      title: 'Action Not Allowed',
-      message: 'You cannot borrow your own listing!',
-      type: 'warning'
-    });
-    return;
-  }
-
-  closeDetailsModal();
-  openRequestModal(itemId);
+  const mode = item.transaction === 'Exchange' ? 'Exchange' : 'Borrow';
+  startTransactionChat(item.id, mode);
 }
 
 // =========================================================================
@@ -7748,6 +7914,28 @@ function loadCartFromStorage() {
     if (saved) {
       const parsed = JSON.parse(saved);
       cart = Array.isArray(parsed) ? parsed : [];
+      // Clamp single-unit quantities & filter out non-sale (Borrow/Swap) items on load
+      let adjusted = false;
+      cart = cart
+        .filter(entry => {
+          const it = items.find(i => String(i.id) === String(entry.itemId));
+          if (it && isNonSaleCartRestricted(it)) {
+            adjusted = true;
+            return false;
+          }
+          return true;
+        })
+        .map(entry => {
+          const it = items.find(i => String(i.id) === String(entry.itemId));
+          const maxQ = getMaxItemQuantity(it);
+          const q = Number(entry.quantity) || 1;
+          if (q > maxQ) {
+            adjusted = true;
+            return Object.assign({}, entry, { quantity: maxQ });
+          }
+          return entry;
+        });
+      if (adjusted) saveCartToStorage();
     } else {
       cart = [];
     }
@@ -7774,8 +7962,22 @@ function updateCartBadge() {
   });
 }
 
+function isNonSaleCartRestricted(item) {
+  const tx = String(item?.transaction || item?.transactionType || 'Sell').toLowerCase();
+  return tx === 'borrow' || tx === 'exchange' || tx === 'swap';
+}
+
+function getMaxItemQuantity(item) {
+  const stock = Number(item?.availableQuantity ?? item?.stock ?? item?.quantity ?? 1);
+  return (!Number.isNaN(stock) && stock > 1) ? Math.min(10, Math.floor(stock)) : 1;
+}
+
+function isItemInCart(itemId) {
+  return cart.some(entry => String(entry.itemId) === String(itemId));
+}
+
 function addToCart(itemId, qty = 1) {
-  const item = items.find(i => i.id === itemId);
+  const item = items.find(i => String(i.id) === String(itemId));
   if (!item) return;
 
   if (isItemCompletedStatus(item.status)) {
@@ -7783,34 +7985,60 @@ function addToCart(itemId, qty = 1) {
     return;
   }
 
-  const addQty = Math.max(1, parseInt(qty, 10) || 1);
-  const existing = cart.find(entry => entry.itemId === itemId);
+  // Bug #9: Borrow and Swap/Exchange items do not go through sale cart checkout
+  if (isNonSaleCartRestricted(item)) {
+    const mode = String(item.transaction || '').toLowerCase() === 'exchange' ? 'Exchange' : 'Borrow';
+    startTransactionChat(item.id, mode);
+    return;
+  }
+
+  const maxQty = getMaxItemQuantity(item);
+  const existing = cart.find(entry => String(entry.itemId) === String(itemId));
   if (existing) {
-    existing.quantity = Math.min(10, (existing.quantity || 1) + addQty);
+    if (maxQty <= 1 || (Number(existing.quantity) || 1) >= maxQty) {
+      showToast({
+        title: 'Already in Cart',
+        message: `"${item.title}" is a single unique listing and is already in your cart.`,
+        type: 'info',
+        icon: 'fa-solid fa-cart-shopping'
+      });
+      if (currentActiveView === 'details') renderProductDetailsView(item.id);
+      return;
+    }
+    const addQty = Math.max(1, parseInt(qty, 10) || 1);
+    existing.quantity = Math.min(maxQty, (existing.quantity || 1) + addQty);
   } else {
-    cart.push({ itemId, quantity: addQty, addedAt: new Date().toISOString() });
+    const addQty = Math.min(maxQty, Math.max(1, parseInt(qty, 10) || 1));
+    cart.push({ itemId: item.id, quantity: addQty, addedAt: new Date().toISOString() });
   }
 
   saveCartToStorage();
   updateCartBadge();
   if (currentActiveView === 'cart') renderCartView();
+  if (currentActiveView === 'details') renderProductDetailsView(item.id);
 
   showToast({
     title: 'Added to Cart!',
-    message: `${addQty}x "${item.title}" added to your CampusKart cart.`,
+    message: `"${item.title}" added to your CampusKart cart.`,
     type: 'success',
     icon: 'fa-solid fa-cart-plus'
   });
 }
 
 function updateCartQty(itemId, delta) {
-  const idx = cart.findIndex(entry => entry.itemId === itemId);
+  const idx = cart.findIndex(entry => String(entry.itemId) === String(itemId));
   if (idx === -1) return;
+  const item = items.find(i => String(i.id) === String(itemId));
+  const maxQty = getMaxItemQuantity(item);
   const nextQty = (Number(cart[idx].quantity) || 1) + delta;
   if (nextQty <= 0) {
     cart.splice(idx, 1);
+    if (currentActiveView === 'details') renderProductDetailsView(itemId);
   } else {
-    cart[idx].quantity = Math.min(10, nextQty);
+    if (nextQty > maxQty) {
+      showToast(`Only ${maxQty} unit available for "${item?.title || 'this listing'}".`, 'info');
+    }
+    cart[idx].quantity = Math.min(maxQty, nextQty);
   }
   saveCartToStorage();
   updateCartBadge();
@@ -7818,10 +8046,11 @@ function updateCartQty(itemId, delta) {
 }
 
 function removeFromCart(itemId) {
-  cart = cart.filter(entry => entry.itemId !== itemId);
+  cart = cart.filter(entry => String(entry.itemId) !== String(itemId));
   saveCartToStorage();
   updateCartBadge();
   renderCartView();
+  if (currentActiveView === 'details') renderProductDetailsView(itemId);
   showToast('Item removed from cart.', 'info');
 }
 
@@ -7834,10 +8063,35 @@ function renderCartView() {
   const totalEl = document.getElementById('cartTotalValue');
   if (!emptyEl || !filledEl || !itemsContainer) return;
 
-  // Resolve valid items still in catalog
+  // Prune non-sale (Borrow/Swap) items from sale cart so checkout only covers purchases
+  const cleaned = cart.filter(entry => {
+    const it = items.find(i => String(i.id) === String(entry.itemId));
+    return !it || !isNonSaleCartRestricted(it);
+  });
+  if (cleaned.length !== cart.length) {
+    cart = cleaned;
+    saveCartToStorage();
+    updateCartBadge();
+  }
+
+  // Resolve valid items still in catalog & enforce maxQty cap
+  let clampedAny = false;
   const validEntries = cart
-    .map(entry => ({ entry, item: items.find(i => i.id === entry.itemId) }))
-    .filter(pair => Boolean(pair.item));
+    .map(entry => ({ entry, item: items.find(i => String(i.id) === String(entry.itemId)) }))
+    .filter(pair => Boolean(pair.item))
+    .map(pair => {
+      const maxQ = getMaxItemQuantity(pair.item);
+      if ((Number(pair.entry.quantity) || 1) > maxQ) {
+        pair.entry.quantity = maxQ;
+        clampedAny = true;
+      }
+      return pair;
+    });
+
+  if (clampedAny) {
+    saveCartToStorage();
+    updateCartBadge();
+  }
 
   const totalUnits = validEntries.reduce((sum, pair) => sum + (Number(pair.entry.quantity) || 1), 0);
   if (countLabel) {
@@ -7856,14 +8110,16 @@ function renderCartView() {
   let subtotal = 0;
   itemsContainer.innerHTML = validEntries.map(({ entry, item }) => {
     const unitPrice = Number(item.price) || 0;
-    const qty = Number(entry.quantity) || 1;
+    const maxQty = getMaxItemQuantity(item);
+    const qty = Math.min(maxQty, Number(entry.quantity) || 1);
     const lineTotal = unitPrice * qty;
     subtotal += lineTotal;
     const shortLoc = (item.location || 'NUB Ashkona').split(',')[0];
+    const cardImg = sanitizeSeedItemImage(item.image_url || item.image, item.title, item.category);
 
     return `
       <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-        <img src="${item.image}"
+        <img src="${cardImg}"
              alt="${escapeHtml(item.title)}"
              onclick="openDetailsModal('${item.id}')"
              class="w-full sm:w-24 h-36 sm:h-24 rounded-xl object-cover bg-slate-100 shrink-0 cursor-pointer"
@@ -7886,15 +8142,19 @@ function renderCartView() {
         <div class="flex sm:flex-col items-center sm:items-end justify-between gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
           <div class="text-left sm:text-right">
             <p class="text-base font-black text-orange-500">${unitPrice > 0 ? `৳${lineTotal}` : (item.priceLabel || 'FREE')}</p>
-            <p class="text-[10px] text-slate-400">${unitPrice > 0 ? `৳${unitPrice} each` : 'Campus pickup'}</p>
+            <p class="text-[10px] text-slate-400">${maxQty <= 1 ? 'Single unique item' : (unitPrice > 0 ? `৳${unitPrice} each` : 'Campus pickup')}</p>
           </div>
 
           <div class="flex items-center gap-2">
-            <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
-              <button type="button" onclick="updateCartQty('${item.id}', -1)" aria-label="Decrease quantity" class="w-7 h-7 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">-</button>
-              <span class="px-2.5 text-xs font-bold text-slate-900">${qty}</span>
-              <button type="button" onclick="updateCartQty('${item.id}', 1)" aria-label="Increase quantity" class="w-7 h-7 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">+</button>
-            </div>
+            ${maxQty > 1 ? `
+              <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
+                <button type="button" onclick="updateCartQty('${item.id}', -1)" aria-label="Decrease quantity" class="w-7 h-7 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">-</button>
+                <span class="px-2.5 text-xs font-bold text-slate-900">${qty}</span>
+                <button type="button" onclick="updateCartQty('${item.id}', 1)" aria-label="Increase quantity" class="w-7 h-7 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">+</button>
+              </div>
+            ` : `
+              <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">Qty: 1</span>
+            `}
             <button type="button" onclick="removeFromCart('${item.id}')" aria-label="Remove item" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center text-xs transition cursor-pointer">
               <i class="fa-solid fa-trash-can"></i>
             </button>
@@ -7909,17 +8169,22 @@ function renderCartView() {
 }
 
 function handleCartCheckout() {
-  if (cart.length === 0) {
-    showToast('Add at least one campus item to your cart before checkout.', 'warning');
+  const validSaleEntries = cart.filter(entry => {
+    const it = items.find(i => String(i.id) === String(entry.itemId));
+    return it && !isNonSaleCartRestricted(it);
+  });
+
+  if (validSaleEntries.length === 0) {
+    showToast('Add at least one purchase item to your cart before checkout.', 'warning');
     return;
   }
   if (!currentUser) {
     pendingAuthAction = () => navigateToView('cart');
-    openAuthModal('login', 'Please log in or create your NUB student account to proceed with checkout.');
+    openAuthModal('login', 'Please log in or create an account to proceed with checkout.');
     return;
   }
 
-  const totalUnits = cart.reduce((sum, entry) => sum + (Number(entry.quantity) || 1), 0);
+  const totalUnits = validSaleEntries.reduce((sum, entry) => sum + (Number(entry.quantity) || 1), 0);
   cart = [];
   saveCartToStorage();
   updateCartBadge();
@@ -7940,17 +8205,11 @@ function handleCartCheckout() {
 // =========================================================================
 
 function getProductGalleryImages(item) {
-  const categoryExtras = {
-    'Textbooks': ['assets/prod-dsa-book.jpg', 'assets/prod-database-book.jpg', 'assets/prod-ai-book.jpg'],
-    'Electronics': ['assets/prod-casio-calc.jpg', 'assets/prod-vernier-caliper.jpg', 'assets/prod-laptop-stand.jpg'],
-    'Stationery & Supplies': ['assets/prod-drafting-set.jpg', 'assets/prod-exam-bank-notes.jpg', 'assets/prod-microprocessor-manual.jpg'],
-    'Appliances': ['assets/prod-desk-lamp.jpg', 'assets/prod-electric-kettle.jpg', 'assets/prod-laptop-stand.jpg'],
-    'Accessories': ['assets/prod-laptop-stand.jpg', 'assets/prod-vernier-caliper.jpg', 'assets/prod-desk-lamp.jpg'],
-    'Virtual Product': ['assets/prod-exam-bank-notes.jpg', 'assets/prod-microprocessor-manual.jpg', 'assets/prod-database-book.jpg']
-  };
-  const extras = categoryExtras[item.category] || ['assets/prod-dsa-book.jpg', 'assets/prod-laptop-stand.jpg'];
-  const pool = [item.image, ...extras].filter(Boolean);
-  return Array.from(new Set(pool)).slice(0, 3);
+  if (!item) return [];
+  const primary = sanitizeSeedItemImage(item.image_url || item.image || '', item.title, item.category);
+  const ownExtras = Array.isArray(item.images) ? item.images.filter(Boolean) : [];
+  const pool = [primary, ...ownExtras].filter(Boolean);
+  return Array.from(new Set(pool));
 }
 
 function selectDetailsGalleryThumb(imgUrl, thumbBtn) {
@@ -7967,21 +8226,29 @@ function selectDetailsGalleryThumb(imgUrl, thumbBtn) {
 }
 
 function adjustDetailsQty(delta) {
-  currentDetailsQty = Math.max(1, Math.min(10, (currentDetailsQty || 1) + delta));
+  const item = items.find(i => String(i.id) === String(currentDetailsItemId));
+  const maxQty = getMaxItemQuantity(item);
+  currentDetailsQty = Math.max(1, Math.min(maxQty, (currentDetailsQty || 1) + delta));
   const el = document.getElementById('detailsQtyDisplay');
   if (el) el.textContent = String(currentDetailsQty);
 }
 
 function buyNowItem(itemId) {
-  const item = items.find(i => i.id === itemId);
+  const item = items.find(i => String(i.id) === String(itemId));
   if (!item) return;
   if (isItemCompletedStatus(item.status)) {
     showToast(`This listing is marked as ${item.status}.`, 'warning');
     return;
   }
-  const existing = cart.find(e => e.itemId === itemId);
+  if (isNonSaleCartRestricted(item)) {
+    const mode = String(item.transaction || '').toLowerCase() === 'exchange' ? 'Exchange' : 'Borrow';
+    startTransactionChat(item.id, mode);
+    return;
+  }
+  const maxQty = getMaxItemQuantity(item);
+  const existing = cart.find(e => String(e.itemId) === String(item.id));
   if (!existing) {
-    cart.push({ itemId, quantity: currentDetailsQty || 1, addedAt: new Date().toISOString() });
+    cart.push({ itemId: item.id, quantity: Math.min(maxQty, currentDetailsQty || 1), addedAt: new Date().toISOString() });
     saveCartToStorage();
     updateCartBadge();
   }
@@ -7989,29 +8256,46 @@ function buyNowItem(itemId) {
 }
 
 function shareProductLink(itemId) {
-  const item = items.find(i => i.id === itemId);
-  const shareUrl = `${window.location.origin}${window.location.pathname}#item=${encodeURIComponent(itemId)}`;
+  const item = items.find(i => String(i.id) === String(itemId));
+  const shareUrl = `${window.location.origin}${window.location.pathname}?item=${encodeURIComponent(itemId)}`;
   if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
     navigator.clipboard.writeText(shareUrl).catch(() => {});
+  } else {
+    try {
+      const tmp = document.createElement('textarea');
+      tmp.value = shareUrl;
+      tmp.setAttribute('readonly', '');
+      tmp.style.position = 'absolute';
+      tmp.style.left = '-9999px';
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand('copy');
+      tmp.remove();
+    } catch (_) {}
   }
   showToast({
     title: 'Share Link Copied!',
-    message: item ? `Copied link for "${item.title}" to clipboard.` : 'Product link copied!',
+    message: item ? `Copied direct link for "${item.title}" to clipboard.` : 'Product link copied!',
     type: 'success',
     icon: 'fa-solid fa-share-nodes'
   });
 }
 
-function openDetailsModal(itemId) {
-  let item = items.find(i => i.id === itemId);
+function openDetailsModal(itemId, options = {}) {
+  let item = items.find(i => String(i.id) === String(itemId));
   if (!item && typeof itemId === 'string' && itemId.startsWith('ck-')) {
     const idx = parseInt(itemId.replace(/\D/g, ''), 10) - 101;
-    item = items[idx] || items[0];
+    item = items[idx] || null;
   }
-  if (!item) item = items[0];
-  if (!item) return;
 
-  currentDetailsItemId = item.id;
+  // Bug #7: Clear previous image/content before rendering new item so stale photo never flashes
+  const prevMainImg = document.getElementById('detailsMainImage');
+  if (prevMainImg) prevMainImg.removeAttribute('src');
+  const detailsContainer = document.getElementById('productDetailsContent') || document.getElementById('itemDetailsContent');
+  if (detailsContainer) detailsContainer.innerHTML = '';
+
+  const targetId = item ? item.id : itemId;
+  currentDetailsItemId = targetId;
   currentDetailsQty = 1;
 
   // Close secondary modals cleanly if switching into details view
@@ -8019,17 +8303,49 @@ function openDetailsModal(itemId) {
   document.getElementById('itemDetailsModal')?.classList.add('hidden');
   document.body.classList.remove('overflow-hidden');
 
-  navigateToView('details', item.id);
+  navigateToView('details', targetId, options);
 }
 
 function renderProductDetailsView(itemId) {
-  const item = items.find(i => i.id === itemId) || items[0];
   const container = document.getElementById('productDetailsContent') || document.getElementById('itemDetailsContent');
-  if (!item || !container) return;
+  if (!container) return;
+
+  // Clear previous main image & DOM immediately to eliminate stale image flashes
+  const existingMain = document.getElementById('detailsMainImage');
+  if (existingMain) existingMain.removeAttribute('src');
+  container.innerHTML = '';
+
+  const item = items.find(i => String(i.id) === String(itemId));
+  if (!item) {
+    container.innerHTML = `
+      <div class="py-16 px-6 text-center bg-white rounded-3xl border border-slate-100 shadow-xs max-w-lg mx-auto my-6">
+        <div class="w-14 h-14 mx-auto mb-4 bg-orange-50 text-orange-500 rounded-2xl flex items-center justify-center text-xl">
+          <i class="fa-solid fa-box-open"></i>
+        </div>
+        <h2 class="text-base font-bold text-slate-900 mb-1.5">Listing Not Found</h2>
+        <p class="text-xs text-slate-500 mb-5">This listing may have been removed or is still syncing from the server.</p>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button type="button" onclick="navigateToView('products')" class="px-5 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer">
+            Browse All Products
+          </button>
+          <button type="button" onclick="navigateToView('home')" class="px-5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+            Back to Home
+          </button>
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   const isWishlisted = wishlist.has(item.id);
   const isOwner = isListingOwner(item, currentUser);
+  const canViewFullId = isOwner || isAdminUser(currentUser);
   const isCompleted = isItemCompletedStatus(item.status);
+  const isBorrow = String(item.transaction || '').toLowerCase() === 'borrow';
+  const isExchange = String(item.transaction || '').toLowerCase() === 'exchange';
+  const isNonSale = isBorrow || isExchange;
+  const maxQty = getMaxItemQuantity(item);
+  const alreadyInCart = !isNonSale && isItemInCart(item.id);
   const gallery = getProductGalleryImages(item);
 
   let conditionClass = 'condition-good';
@@ -8038,8 +8354,8 @@ function renderProductDetailsView(itemId) {
   else if (item.condition === 'Fair') conditionClass = 'condition-fair';
 
   let transactionLabel = 'FOR SALE';
-  if (item.transaction === 'Borrow') transactionLabel = 'BORROW';
-  else if (item.transaction === 'Exchange') transactionLabel = 'EXCHANGE';
+  if (isBorrow) transactionLabel = 'BORROW';
+  else if (isExchange) transactionLabel = 'EXCHANGE / SWAP';
 
   const hasDiscount = item.originalPrice && Number(item.originalPrice) > Number(item.price || 0);
   const discountPct = hasDiscount ? Math.round(((Number(item.originalPrice) - Number(item.price || 0)) / Number(item.originalPrice)) * 100) : 0;
@@ -8082,24 +8398,67 @@ function renderProductDetailsView(itemId) {
         Listing Marked as ${item.status}
       </button>
     `;
+  } else if (isNonSale) {
+    // Bug #9: Borrow & Swap listings open #chatDrawer with pre-filled request/proposal instead of sale Cart
+    const primaryLabel = isExchange ? 'Propose Swap' : 'Request Borrow';
+    const primaryIcon = isExchange ? 'fa-arrows-rotate' : 'fa-hand-holding-heart';
+    const modeArg = isExchange ? 'Exchange' : 'Borrow';
+    const noteBadgeText = isExchange
+      ? (item.exchangeFor ? `Looking for: ${item.exchangeFor}` : 'Direct peer swap via CampusKart Chat')
+      : (item.borrowTerms ? item.borrowTerms : 'Coordinate pickup & return date in CampusKart Chat');
+    actionButtonsHtml = `
+      <div class="space-y-3">
+        <div class="p-3 rounded-2xl bg-purple-50/70 border border-purple-200/80 text-xs text-purple-900 flex items-start gap-2">
+          <i class="fa-solid ${primaryIcon} text-purple-600 mt-0.5 shrink-0"></i>
+          <div>
+            <span class="font-bold block">${isExchange ? 'Peer Swap Listing' : 'Campus Borrow Listing'}</span>
+            <span class="text-[11px] text-purple-800">${escapeHtml(noteBadgeText)}</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" id="detailsTransactionActionBtn" onclick="startTransactionChat('${item.id}', '${modeArg}')" class="py-3 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-orange-500/25 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid ${primaryIcon}"></i>
+            <span>${primaryLabel}</span>
+          </button>
+          <button type="button" id="modalPrimaryOfferBtn" onclick="openChatDrawer('${item.id}')" class="py-3 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <i class="fa-regular fa-comment-dots text-orange-400"></i>
+            <span>Chat with Seller</span>
+          </button>
+        </div>
+      </div>
+    `;
   } else {
     actionButtonsHtml = `
       <div class="space-y-3">
-        <div class="flex items-center gap-3 flex-wrap">
-          <span class="text-xs font-bold text-slate-600">Quantity:</span>
-          <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
-            <button type="button" onclick="adjustDetailsQty(-1)" class="w-8 h-8 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">-</button>
-            <span id="detailsQtyDisplay" class="px-3 text-xs font-extrabold text-slate-900">${currentDetailsQty}</span>
-            <button type="button" onclick="adjustDetailsQty(1)" class="w-8 h-8 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">+</button>
+        ${maxQty > 1 ? `
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="text-xs font-bold text-slate-600">Quantity:</span>
+            <div class="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
+              <button type="button" onclick="adjustDetailsQty(-1)" class="w-8 h-8 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">-</button>
+              <span id="detailsQtyDisplay" class="px-3 text-xs font-extrabold text-slate-900">${currentDetailsQty}</span>
+              <button type="button" onclick="adjustDetailsQty(1)" class="w-8 h-8 rounded-full hover:bg-white text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer">+</button>
+            </div>
+            <span class="text-[11px] text-emerald-600 font-semibold"><i class="fa-solid fa-check-circle mr-1"></i>Available for campus pickup</span>
           </div>
-          <span class="text-[11px] text-emerald-600 font-semibold"><i class="fa-solid fa-check-circle mr-1"></i>Available for campus pickup</span>
-        </div>
+        ` : `
+          <div class="flex items-center gap-2 text-[11px] text-emerald-600 font-semibold">
+            <i class="fa-solid fa-check-circle"></i>
+            <span>Single unique campus item &bull; Available for pickup</span>
+          </div>
+        `}
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button type="button" onclick="addToCart('${item.id}', currentDetailsQty)" class="py-3 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-orange-500/25 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
-            <i class="fa-solid fa-cart-plus"></i>
-            <span>Add to Cart</span>
-          </button>
+          ${alreadyInCart ? `
+            <button type="button" id="detailsAddToCartBtn" disabled class="py-3 px-4 rounded-full bg-slate-200 text-slate-600 border border-slate-300 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-not-allowed opacity-80">
+              <i class="fa-solid fa-check text-emerald-600"></i>
+              <span>Already in Cart</span>
+            </button>
+          ` : `
+            <button type="button" id="detailsAddToCartBtn" onclick="addToCart('${item.id}', currentDetailsQty)" class="py-3 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-orange-500/25 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+              <i class="fa-solid fa-cart-plus"></i>
+              <span>Add to Cart</span>
+            </button>
+          `}
           <button type="button" onclick="buyNowItem('${item.id}')" class="py-3 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
             <i class="fa-solid fa-bolt text-orange-400"></i>
             <span>Buy Now</span>
@@ -8111,24 +8470,26 @@ function renderProductDetailsView(itemId) {
             <i class="fa-regular fa-comment-dots"></i>
             <span>Chat with Seller</span>
           </button>
-          <button type="button" id="modalSecondaryBorrowBtn" onclick="${item.transaction === 'Sell' ? `openMakeOfferModal('${item.id}')` : `handleDetailsBorrowAction('${item.id}')`}" class="py-2.5 px-4 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 hover:text-orange-600 text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
-            <i class="fa-solid ${item.transaction === 'Sell' ? 'fa-tag' : 'fa-clock'}"></i>
-            <span>${item.transaction === 'Sell' ? 'Make an Offer' : (item.transaction === 'Exchange' ? 'Propose Swap' : 'Request Borrow')}</span>
+          <button type="button" id="modalSecondaryOfferBtn" onclick="openMakeOfferModal('${item.id}')" class="py-2.5 px-4 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 hover:text-orange-600 text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+            <i class="fa-solid fa-tag"></i>
+            <span>Make an Offer</span>
           </button>
         </div>
       </div>
     `;
   }
 
-  const sellerReviews = reviews.filter(r => r.sellerId === item.seller?.studentId).slice(0, 2);
+  const sellerReviews = reviews.filter(r => item.seller?.studentId && r.sellerId === item.seller.studentId).slice(0, 2);
+  const visibleSellerSid = formatVisibleStudentId(item.seller?.studentId, canViewFullId);
+  const deptLabel = (item.seller?.department || item.seller?.major || (isAccountVerifiedStudent(item.seller) ? 'CSE' : 'Community Member')).replace(/Computer Science & Engineering \(CSE\)/i, 'CSE');
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-      <!-- Left Column: Gallery + Specifications (6 cols) -->
-      <div class="lg:col-span-6 space-y-4">
-        <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+      <!-- Block 1 (Mobile #1, Desktop Top-Left): Compact Image Gallery -->
+      <div class="order-1 lg:col-span-6 lg:col-start-1 lg:row-start-1 space-y-3">
+        <div class="relative w-full aspect-[16/10] sm:aspect-[4/3] max-h-[250px] sm:max-h-none rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
           <img id="detailsMainImage"
-               src="${gallery[0]}"
+               src="${gallery[0] || getDistinctItemImageFallback(item.title, item.category)}"
                alt="${escapeHtml(item.title)}"
                class="w-full h-full object-cover"
                onerror="handleItemImageError(this, '${item.category || ''}')" />
@@ -8139,37 +8500,21 @@ function renderProductDetailsView(itemId) {
           ${(item.isVirtual || item.category === 'Virtual Product') ? `<span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-teal-600 text-white text-[10px] font-bold shadow-xs"><i class="fa-solid fa-globe mr-1"></i>Digital • Free Delivery</span>` : ''}
         </div>
 
-        <!-- Clickable Thumbnail Strip -->
-        <div class="grid grid-cols-3 gap-2.5">
-          ${gallery.map((thumbUrl, idx) => `
-            <button type="button"
-                    onclick="selectDetailsGalleryThumb('${thumbUrl}', this)"
-                    class="details-gallery-thumb aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border-2 transition cursor-pointer ${idx === 0 ? 'border-orange-500 ring-2 ring-orange-500/30' : 'border-slate-200 hover:border-orange-300'}">
-              <img src="${thumbUrl}" alt="Thumbnail ${idx + 1}" class="w-full h-full object-cover" onerror="handleItemImageError(this, '${item.category || ''}')" />
-            </button>
-          `).join('')}
-        </div>
-
-        <!-- Full Description & Specifications Block -->
-        <div class="product-spec-box p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
-          <div>
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">Description &amp; Syllabus Notes</h3>
-            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(item.description || '')}</p>
+        ${gallery.length > 1 ? `
+          <div class="grid grid-cols-3 gap-2.5">
+            ${gallery.map((thumbUrl, idx) => `
+              <button type="button"
+                      onclick="selectDetailsGalleryThumb('${thumbUrl}', this)"
+                      class="details-gallery-thumb aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border-2 transition cursor-pointer ${idx === 0 ? 'border-orange-500 ring-2 ring-orange-500/30' : 'border-slate-200 hover:border-orange-300'}">
+                <img src="${thumbUrl}" alt="Thumbnail ${idx + 1}" class="w-full h-full object-cover" onerror="handleItemImageError(this, '${item.category || ''}')" />
+              </button>
+            `).join('')}
           </div>
-          <div class="pt-3 border-t border-slate-200/70">
-            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2.5">Specifications</h4>
-            <div class="grid grid-cols-2 gap-2.5 text-xs">
-              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Category</span><span class="font-bold text-slate-800">${escapeHtml(item.category)}</span></div>
-              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Condition</span><span class="font-bold text-slate-800">${escapeHtml(item.condition)}</span></div>
-              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Course Code</span><span class="font-mono font-bold text-orange-600">${escapeHtml(item.courseCode || 'General')}</span></div>
-              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Campus Pickup</span><span class="font-bold text-slate-800 truncate block">${escapeHtml((item.location || 'Ashkona').split(',')[0])}</span></div>
-            </div>
-          </div>
-        </div>
+        ` : ''}
       </div>
 
-      <!-- Right Column: Pricing, Actions, Seller Card & Direct Chat (6 cols) -->
-      <div class="lg:col-span-6 space-y-4">
+      <!-- Block 2 (Mobile #2 right below photo, Desktop Top-Right): Title, Price, Status & Actions -->
+      <div class="order-2 lg:col-span-6 lg:col-start-7 lg:row-start-1 space-y-4">
         <div class="flex items-start justify-between gap-2 flex-wrap">
           <div class="flex items-center gap-2 text-xs font-bold text-orange-600 uppercase tracking-wider">
             <span>${escapeHtml(item.category)}</span>
@@ -8192,12 +8537,12 @@ function renderProductDetailsView(itemId) {
           </div>
         </div>
 
-        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">${escapeHtml(item.title)}</h1>
+        <h1 class="text-xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">${escapeHtml(item.title)}</h1>
 
         <!-- Pricing Card -->
-        <div class="price-card p-4 rounded-2xl bg-orange-50/80 border border-orange-200/80 flex items-center justify-between gap-4">
+        <div class="price-card p-3.5 sm:p-4 rounded-2xl bg-orange-50/80 border border-orange-200/80 flex items-center justify-between gap-4">
           <div>
-            <span class="price-card-label text-[10px] font-extrabold uppercase tracking-wider text-orange-600 block">Campus Price</span>
+            <span class="price-card-label text-[10px] font-extrabold uppercase tracking-wider text-orange-600 block">${isBorrow ? 'Borrow Fee' : (isExchange ? 'Exchange / Swap' : 'Campus Price')}</span>
             <div class="flex items-baseline gap-2.5 mt-0.5">
               <span class="price-card-value text-2xl sm:text-3xl font-black text-orange-500">${escapeHtml(item.priceLabel || '৳0')}</span>
               ${hasDiscount ? `<span class="text-sm text-slate-400 line-through">৳${item.originalPrice}</span>` : ''}
@@ -8209,8 +8554,29 @@ function renderProductDetailsView(itemId) {
 
         ${statusBannerHtml}
         ${actionButtonsHtml}
+      </div>
 
-        <!-- Seller Info Card -->
+      <!-- Block 3 (Mobile #3 below actions, Desktop Bottom-Left): Full Description & Specifications -->
+      <div class="order-3 lg:col-span-6 lg:col-start-1 lg:row-start-2">
+        <div class="product-spec-box p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">Description &amp; Syllabus Notes</h3>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(item.description || '')}</p>
+          </div>
+          <div class="pt-3 border-t border-slate-200/70">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2.5">Specifications</h4>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Category</span><span class="font-bold text-slate-800">${escapeHtml(item.category)}</span></div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Condition</span><span class="font-bold text-slate-800">${escapeHtml(item.condition)}</span></div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Course Code</span><span class="font-mono font-bold text-orange-600">${escapeHtml(item.courseCode || 'General')}</span></div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-100"><span class="text-slate-400 block text-[10px]">Campus Pickup</span><span class="font-bold text-slate-800 truncate block">${escapeHtml((item.location || 'Ashkona').split(',')[0])}</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Block 4 (Mobile #4, Desktop Bottom-Right): Seller Info Card, Guarantee, Quick Chat & Reviews -->
+      <div class="order-4 lg:col-span-6 lg:col-start-7 lg:row-start-2 space-y-4">
         <div class="seller-card verified-student-listing p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
           <div class="flex items-center justify-between text-[10px] font-extrabold text-slate-400 uppercase tracking-wider gap-2">
             <span>${isAccountVerifiedStudent(item.seller) ? 'Verified NUB Seller' : 'CampusKart Seller'}</span>
@@ -8223,7 +8589,7 @@ function renderProductDetailsView(itemId) {
                 <h3 class="seller-name text-sm font-extrabold text-slate-900 truncate">${escapeHtml(item.seller?.name || 'CampusKart Member')}</h3>
                 ${isAccountVerifiedStudent(item.seller) ? '<span class="verified-pulse-badge text-emerald-500" title="Verified Student"><i class="fa-solid fa-circle-check text-[11px]"></i></span>' : ''}
               </div>
-              <p class="seller-meta text-[11px] text-slate-500 font-mono">${item.seller?.studentId ? `ID: ${maskStudentId(item.seller.studentId)} &bull; ` : ''}${escapeHtml((item.seller?.department || item.seller?.major || (isAccountVerifiedStudent(item.seller) ? 'CSE' : 'Community Member')).replace(/Computer Science & Engineering \(CSE\)/i, 'CSE'))}</p>
+              <p class="seller-meta text-[11px] text-slate-500 font-mono">${visibleSellerSid ? `ID: ${escapeHtml(visibleSellerSid)} &bull; ` : ''}${escapeHtml(deptLabel)}</p>
               <div class="flex items-center gap-1 text-xs mt-0.5">${renderStarRating(item.seller?.rating || 5)} <span class="font-bold text-slate-700">${item.seller?.rating || 5.0}</span></div>
             </div>
           </div>
@@ -11289,6 +11655,10 @@ if (typeof window !== 'undefined') {
   window.renderCartView = renderCartView;
   window.handleCartCheckout = handleCartCheckout;
   window.renderProductDetailsView = renderProductDetailsView;
+  window.startTransactionChat = startTransactionChat;
+  window.getMaxItemQuantity = getMaxItemQuantity;
+  window.formatVisibleStudentId = formatVisibleStudentId;
+  window.getItemCreatedTimestamp = getItemCreatedTimestamp;
   window.selectDetailsGalleryThumb = selectDetailsGalleryThumb;
   window.adjustDetailsQty = adjustDetailsQty;
   window.buyNowItem = buyNowItem;

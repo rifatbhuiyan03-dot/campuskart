@@ -190,9 +190,16 @@ const SupabaseService = {
 
       if (itemsError) throw itemsError;
 
-      // 1b. Attach seller verification metadata from public.profiles
+      // 1b. Attach seller verification metadata from public.profiles (never leak full student_id to non-owners)
+      let currentViewerUuid = null;
+      try {
+        const { data: sessionInfo } = await supabaseClient.auth.getSession();
+        currentViewerUuid = sessionInfo?.session?.user?.id || null;
+      } catch (_) {}
+
       const itemRows = Array.isArray(dbItems) ? dbItems : [];
       const sellerUuids = Array.from(new Set(itemRows.map(r => r.seller_id).filter(id => this.isValidUuid(id))));
+      const profMap = {};
       if (sellerUuids.length > 0) {
         try {
           const { data: profRows } = await supabaseClient
@@ -200,21 +207,29 @@ const SupabaseService = {
             .select('id, is_verified, student_id, full_name, department, avatar_url')
             .in('id', sellerUuids);
           if (Array.isArray(profRows)) {
-            const profMap = {};
             profRows.forEach(p => { profMap[String(p.id)] = p; });
-            itemRows.forEach(row => {
-              const p = profMap[String(row.seller_id)];
-              if (p) {
-                row.seller_is_verified = Boolean(p.is_verified || (p.student_id && String(p.student_id).trim().length >= 5));
-                if (!row.seller_student_id && p.student_id) row.seller_student_id = p.student_id;
-                if (!row.seller_name && p.full_name) row.seller_name = p.full_name;
-              }
-            });
           }
         } catch (profErr) {
           console.warn('Seller profiles lookup notice:', profErr.message);
         }
       }
+
+      itemRows.forEach(row => {
+        const p = profMap[String(row.seller_id)];
+        const sid = (p && p.student_id) ? String(p.student_id).trim() : (row.seller_student_id ? String(row.seller_student_id).trim() : '');
+        const isViewerOwner = Boolean(currentViewerUuid && row.seller_id && String(currentViewerUuid) === String(row.seller_id));
+        if (p) {
+          row.seller_is_verified = Boolean(p.is_verified || (sid && sid.length >= 5));
+          if (!row.seller_name && p.full_name) row.seller_name = p.full_name;
+        } else if (sid && sid.length >= 5) {
+          row.seller_is_verified = Boolean(row.seller_is_verified || true);
+        }
+        if (sid && !isViewerOwner) {
+          row.seller_student_id = sid.length > 4 ? `****${sid.slice(-4)}` : 'Verified';
+        } else if (sid && isViewerOwner && !row.seller_student_id) {
+          row.seller_student_id = sid;
+        }
+      });
 
       // 2. Fetch transactions
       let dbTransactions = [];
