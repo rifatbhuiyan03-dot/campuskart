@@ -491,3 +491,63 @@ BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.messages;
   END IF;
 END $$;
+
+-- ============================================================================
+-- LOST & FOUND BOARD ('lost_found_items' table + Grants + RLS + Realtime)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.lost_found_items (
+  id BIGSERIAL PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  poster_name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('lost', 'found')),
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Other',
+  location TEXT NOT NULL,
+  item_date DATE DEFAULT CURRENT_DATE,
+  description TEXT,
+  image_url TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_lost_found_items_created_at
+  ON public.lost_found_items (created_at DESC);
+
+GRANT ALL ON TABLE public.lost_found_items TO postgres, service_role;
+GRANT SELECT ON TABLE public.lost_found_items TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lost_found_items TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+
+ALTER TABLE public.lost_found_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Lost and found items viewable by all" ON public.lost_found_items;
+CREATE POLICY "Lost and found items viewable by all"
+ON public.lost_found_items FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Authenticated users can report lost and found items" ON public.lost_found_items;
+CREATE POLICY "Authenticated users can report lost and found items"
+ON public.lost_found_items FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Owners can resolve lost and found items" ON public.lost_found_items;
+CREATE POLICY "Owners can resolve lost and found items"
+ON public.lost_found_items FOR UPDATE
+USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Owners can delete lost and found items" ON public.lost_found_items;
+CREATE POLICY "Owners can delete lost and found items"
+ON public.lost_found_items FOR DELETE
+USING (auth.uid() = user_id);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'lost_found_items'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.lost_found_items;
+  END IF;
+END $$;

@@ -839,6 +839,217 @@ const SupabaseService = {
   },
 
   /**
+   * Fetch all Lost & Found reports from Supabase 'public.lost_found_items'
+   */
+  async fetchLostFoundItems() {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'error', data: [], error: 'Supabase client is not configured.' };
+    }
+
+    try {
+      const { data, error } = await supabaseClient
+        .from('lost_found_items')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.warn('Supabase fetchLostFoundItems notice:', error.code || '', error.message || error);
+        return {
+          success: false,
+          mode: 'error',
+          data: [],
+          error: error.message || 'Unable to load Lost & Found items.',
+          code: error.code || 'QUERY_ERROR'
+        };
+      }
+
+      return { success: true, mode: 'cloud', data: Array.isArray(data) ? data : [] };
+    } catch (err) {
+      console.warn('Supabase fetchLostFoundItems exception:', err);
+      return {
+        success: false,
+        mode: 'error',
+        data: [],
+        error: err?.message || 'Unable to reach Supabase server.',
+        code: err?.code || 'NETWORK_ERROR'
+      };
+    }
+  },
+
+  /**
+   * Insert a Lost & Found report into Supabase 'public.lost_found_items'
+   */
+  async createLostFoundItem(payload) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'error', error: 'Supabase client is not configured.' };
+    }
+
+    try {
+      const authUuid = await this.getAuthenticatedUserUuid();
+      if (!authUuid) {
+        return {
+          success: false,
+          mode: 'error',
+          error: 'Please sign in with an active account to report a Lost & Found item.',
+          code: 'AUTH_REQUIRED'
+        };
+      }
+
+      const attemptRow = {
+        user_id: authUuid,
+        poster_name: payload.poster_name || 'CampusKart Student',
+        type: (String(payload.type || 'lost').toLowerCase() === 'found') ? 'found' : 'lost',
+        title: payload.title,
+        category: payload.category || 'Other',
+        location: payload.location,
+        item_date: payload.item_date || new Date().toISOString().slice(0, 10),
+        description: payload.description || null,
+        image_url: payload.image_url || null,
+        status: 'open'
+      };
+
+      let data = null;
+      let error = null;
+
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const res = await supabaseClient
+          .from('lost_found_items')
+          .insert([attemptRow])
+          .select();
+
+        data = res.data;
+        error = res.error;
+        if (!error) break;
+
+        const msg = String(error.message || '');
+        const colMatch = msg.match(/Could not find the '([^']+)' column/i) || msg.match(/column "([^"]+)" of relation/i);
+        if (colMatch && colMatch[1] && Object.prototype.hasOwnProperty.call(attemptRow, colMatch[1])) {
+          const missingCol = colMatch[1];
+          const val = attemptRow[missingCol];
+          delete attemptRow[missingCol];
+          // Adapt common alias names if table schema uses alternative column naming
+          if (missingCol === 'item_date' && !('date' in attemptRow) && !('event_date' in attemptRow)) {
+            attemptRow.date = val;
+          } else if (missingCol === 'date' && !('event_date' in attemptRow)) {
+            attemptRow.event_date = val;
+          } else if (missingCol === 'poster_name' && !('student_name' in attemptRow)) {
+            attemptRow.student_name = val;
+          }
+          continue;
+        }
+        break;
+      }
+
+      if (error) {
+        console.error('Supabase createLostFoundItem error:', error.code || '', error.message || error);
+        return {
+          success: false,
+          mode: 'error',
+          error: error.message || 'Unable to save Lost & Found report.',
+          code: error.code || 'INSERT_ERROR'
+        };
+      }
+
+      return { success: true, mode: 'cloud', data: Array.isArray(data) ? data[0] : data };
+    } catch (err) {
+      console.error('Supabase createLostFoundItem exception:', err);
+      return {
+        success: false,
+        mode: 'error',
+        error: err?.message || 'Unable to publish Lost & Found report.',
+        code: err?.code || 'NETWORK_ERROR'
+      };
+    }
+  },
+
+  /**
+   * Mark a Lost & Found item as resolved for its owner
+   */
+  async resolveLostFoundItem(itemId) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'error', error: 'Supabase not configured' };
+    }
+
+    try {
+      const authUuid = await this.getAuthenticatedUserUuid();
+      if (!authUuid) {
+        return { success: false, mode: 'error', error: 'Please sign in to update this report.', code: 'AUTH_REQUIRED' };
+      }
+
+      const { data, error } = await supabaseClient
+        .from('lost_found_items')
+        .update({ status: 'resolved' })
+        .eq('id', itemId)
+        .select();
+
+      if (error) {
+        return { success: false, mode: 'error', error: error.message, code: error.code };
+      }
+      return { success: true, mode: 'cloud', data: Array.isArray(data) ? data[0] : data };
+    } catch (err) {
+      return { success: false, mode: 'error', error: err?.message || 'Update failed.' };
+    }
+  },
+
+  /**
+   * Delete a Lost & Found item for its owner
+   */
+  async deleteLostFoundItem(itemId) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return { success: false, mode: 'error', error: 'Supabase not configured' };
+    }
+
+    try {
+      const authUuid = await this.getAuthenticatedUserUuid();
+      if (!authUuid) {
+        return { success: false, mode: 'error', error: 'Please sign in to delete this report.', code: 'AUTH_REQUIRED' };
+      }
+
+      const { error } = await supabaseClient
+        .from('lost_found_items')
+        .delete()
+        .eq('id', itemId);
+
+      if (error) {
+        return { success: false, mode: 'error', error: error.message, code: error.code };
+      }
+      return { success: true, mode: 'cloud' };
+    } catch (err) {
+      return { success: false, mode: 'error', error: err?.message || 'Delete failed.' };
+    }
+  },
+
+  /**
+   * Subscribe to Realtime INSERT / UPDATE / DELETE on public.lost_found_items
+   */
+  subscribeToLostFoundItems(onChange) {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured() || typeof onChange !== 'function') {
+      return null;
+    }
+
+    try {
+      const channel = supabaseClient
+        .channel(`public:lost_found_items:realtime:${Date.now()}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'lost_found_items' },
+          (payload) => onChange(payload)
+        )
+        .subscribe();
+
+      return channel;
+    } catch (err) {
+      console.error('Supabase subscribeToLostFoundItems error:', err);
+      return null;
+    }
+  },
+
+  /**
    * Subscribe to Realtime changes on public.community_posts
    */
   subscribeToCommunityPosts(onPostChange) {

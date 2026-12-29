@@ -218,6 +218,13 @@ let wantedRequests = [];
 let communityFeedError = null;
 let communityFeedLoaded = false;
 let activeRealtimeCommunityChannel = null;
+let lostFoundItems = [];
+let lostFoundFeedError = null;
+let lostFoundFeedLoaded = false;
+let lostFoundTypeFilter = 'all';
+let lostFoundCategoryFilter = 'All';
+let lostFoundPendingPhotoDataUrl = null;
+let activeRealtimeLostFoundChannel = null;
 let itemReports = [];
 let wishlist = new Set();
 let registeredUsers = [];
@@ -442,15 +449,15 @@ function extractRouteFromUrl() {
       return { view: 'details', itemId };
     }
 
+    const validViews = ['home', 'products', 'preowned', 'virtual', 'community', 'lost-found', 'cart'];
     let view = (params.get('view') || '').toLowerCase();
     if (!view && rawHash) {
       const hashView = rawHash.startsWith('view=') ? rawHash.slice('view='.length) : rawHash;
-      if (['home', 'products', 'preowned', 'virtual', 'community', 'cart'].includes(hashView.toLowerCase())) {
+      if (validViews.includes(hashView.toLowerCase())) {
         view = hashView.toLowerCase();
       }
     }
 
-    const validViews = ['home', 'products', 'preowned', 'virtual', 'community', 'cart'];
     return {
       view: validViews.includes(view) ? view : 'home',
       itemId: null
@@ -1371,6 +1378,8 @@ function bindAuthEvents() {
     updateAuthUI();
     if (typeof renderSellersSection === 'function') renderSellersSection();
     if (typeof renderWantedBoard === 'function') renderWantedBoard();
+    if (typeof loadLostFoundItemsFromServer === 'function') loadLostFoundItemsFromServer(false);
+    if (typeof renderLostFoundBoard === 'function') renderLostFoundBoard();
     if (typeof initRealtimeUserInbox === 'function') initRealtimeUserInbox();
   });
 
@@ -5575,8 +5584,10 @@ async function syncCloudMarketplaceData() {
     // 2. Subscribe to Supabase Realtime INSERT / UPDATE / DELETE on public.items
     initRealtimeItemsFeed();
 
-    // 3. Load public.community_posts & safe public sellers RPC directly from Supabase server
+    // 3. Load public.community_posts, public.lost_found_items & safe public sellers RPC directly from Supabase server
     await loadCommunityPostsFromServer(false);
+    await loadLostFoundItemsFromServer(false);
+    initRealtimeLostFoundFeed();
     await loadPublicSellers();
 
     // 4. Initialize 1-on-1 Realtime Messaging Inbox for signed-in student
@@ -6251,7 +6262,7 @@ function navigateToView(viewName = 'home', detailItemId = null, options = {}) {
     viewName = 'home';
   }
 
-  const validViews = ['home', 'products', 'preowned', 'virtual', 'community', 'cart', 'details'];
+  const validViews = ['home', 'products', 'preowned', 'virtual', 'community', 'lost-found', 'cart', 'details'];
   const target = validViews.includes(viewName) ? viewName : 'home';
   if (currentActiveView && currentActiveView !== 'details') {
     previousNonDetailView = currentActiveView;
@@ -6270,7 +6281,7 @@ function navigateToView(viewName = 'home', detailItemId = null, options = {}) {
   }
 
   const sectionIds = [
-    'viewHome', 'viewProducts', 'viewVirtual', 'viewCommunity',
+    'viewHome', 'viewProducts', 'viewVirtual', 'viewCommunity', 'viewLostFound',
     'viewCart', 'viewProductDetails', 'viewSellerRegister'
   ];
   sectionIds.forEach(id => {
@@ -6313,6 +6324,14 @@ function navigateToView(viewName = 'home', detailItemId = null, options = {}) {
     if (!communityFeedLoaded || communityFeedError) {
       loadCommunityPostsFromServer(true);
     }
+  } else if (target === 'lost-found') {
+    document.getElementById('viewLostFound')?.classList.remove('hidden');
+    if (ribbon) ribbon.classList.add('hidden');
+    renderLostFoundBoard();
+    if (!lostFoundFeedLoaded || lostFoundFeedError) {
+      loadLostFoundItemsFromServer(false);
+    }
+    initRealtimeLostFoundFeed();
   } else if (target === 'cart') {
     document.getElementById('viewCart')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.add('hidden');
@@ -9500,6 +9519,499 @@ function matchesCommunityDepartment(post, deptFilter) {
   return wordRegex.test(dept) || course.startsWith(target);
 }
 
+/**
+ * =========================================================================
+ * LOST & FOUND BOARD (SUPABASE 'public.lost_found_items' + REALTIME)
+ * =========================================================================
+ */
+
+function mapDbRowToLostFoundItem(row) {
+  if (!row) return null;
+  const rawType = String(row.type || 'lost').toLowerCase();
+  const normalizedType = rawType.includes('found') ? 'found' : 'lost';
+  const rawStatus = String(row.status || 'open').toLowerCase();
+  const normalizedStatus = rawStatus === 'resolved' ? 'resolved' : 'open';
+  const cleanPosterName = sanitizeProfileText(
+    String(row.poster_name || row.student_name || row.full_name || 'CampusKart Student'),
+    80
+  ) || 'CampusKart Student';
+
+  return {
+    id: String(row.id),
+    user_id: row.user_id || null,
+    type: normalizedType,
+    title: String(row.title || 'Untitled Item').trim(),
+    category: String(row.category || 'Other').trim(),
+    location: String(row.location || 'NUB Ashkona Campus').trim(),
+    date: row.item_date || row.date || row.event_date || (row.created_at ? String(row.created_at).slice(0, 10) : ''),
+    description: String(row.description || '').trim(),
+    image_url: row.image_url ? String(row.image_url).trim() : '',
+    poster_name: cleanPosterName,
+    status: normalizedStatus,
+    created_at: row.created_at || new Date().toISOString()
+  };
+}
+
+function getLostFoundCategoryPlaceholder(category) {
+  const map = {
+    'ID Card': { icon: 'fa-id-card', bg: 'bg-orange-50 text-orange-600' },
+    'Electronics': { icon: 'fa-calculator', bg: 'bg-indigo-50 text-indigo-600' },
+    'Books / Notes': { icon: 'fa-book-open', bg: 'bg-amber-50 text-amber-600' },
+    'Keys': { icon: 'fa-key', bg: 'bg-teal-50 text-teal-600' },
+    'Wallet / Bag': { icon: 'fa-wallet', bg: 'bg-rose-50 text-rose-600' },
+    'Other': { icon: 'fa-box-open', bg: 'bg-slate-100 text-slate-600' }
+  };
+  return map[category] || map['Other'];
+}
+
+function isLostFoundOwner(post, user) {
+  if (!post || !user) return false;
+  const ownerUuid = post.user_id ? String(post.user_id).trim() : '';
+  if (!ownerUuid) return false;
+  return (
+    (user.id && String(user.id) === ownerUuid) ||
+    (user.supabaseId && String(user.supabaseId) === ownerUuid)
+  );
+}
+
+async function loadLostFoundItemsFromServer(showErrorToast = false) {
+  if (typeof SupabaseService === 'undefined' || typeof SupabaseService.fetchLostFoundItems !== 'function') {
+    return { success: false, data: [] };
+  }
+  const res = await SupabaseService.fetchLostFoundItems();
+  if (res && res.success) {
+    lostFoundItems = (Array.isArray(res.data) ? res.data : []).map(mapDbRowToLostFoundItem).filter(Boolean);
+    lostFoundFeedError = null;
+    lostFoundFeedLoaded = true;
+    renderLostFoundBoard();
+    return res;
+  }
+
+  lostFoundFeedError = res?.error || 'Unable to load Lost & Found posts from server.';
+  lostFoundFeedLoaded = true;
+  renderLostFoundBoard();
+  if (showErrorToast) {
+    showToast(`Lost & Found sync error: ${lostFoundFeedError}`, 'error');
+  }
+  return res;
+}
+
+function handleRealtimeLostFoundChange(payload) {
+  if (!payload) return;
+  const ev = payload.eventType || payload.type;
+  if (ev === 'INSERT' && payload.new) {
+    const mapped = mapDbRowToLostFoundItem(payload.new);
+    if (mapped && !lostFoundItems.some(it => String(it.id) === String(mapped.id))) {
+      lostFoundItems.unshift(mapped);
+      renderLostFoundBoard();
+    }
+  } else if (ev === 'UPDATE' && payload.new) {
+    const mapped = mapDbRowToLostFoundItem(payload.new);
+    if (!mapped) return;
+    const idx = lostFoundItems.findIndex(it => String(it.id) === String(mapped.id));
+    if (idx >= 0) lostFoundItems[idx] = mapped;
+    else lostFoundItems.unshift(mapped);
+    renderLostFoundBoard();
+  } else if (ev === 'DELETE' && payload.old) {
+    const delId = String(payload.old.id);
+    lostFoundItems = lostFoundItems.filter(it => String(it.id) !== delId);
+    renderLostFoundBoard();
+  }
+}
+
+function initRealtimeLostFoundFeed() {
+  if (activeRealtimeLostFoundChannel || typeof SupabaseService === 'undefined' || typeof SupabaseService.subscribeToLostFoundItems !== 'function') {
+    return;
+  }
+  activeRealtimeLostFoundChannel = SupabaseService.subscribeToLostFoundItems(handleRealtimeLostFoundChange);
+}
+
+function setLostFoundTypeFilter(typeVal) {
+  lostFoundTypeFilter = typeVal || 'all';
+  document.querySelectorAll('.lf-type-pill').forEach(btn => {
+    const val = btn.getAttribute('data-lf-type');
+    if (val === lostFoundTypeFilter) {
+      btn.className = 'lf-type-pill active px-3.5 py-1.5 rounded-full bg-orange-500 text-white text-xs font-semibold transition cursor-pointer';
+    } else {
+      btn.className = 'lf-type-pill px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-orange-50 hover:text-orange-600 text-xs font-semibold transition cursor-pointer';
+    }
+  });
+  renderLostFoundBoard();
+}
+
+function setLostFoundCategoryFilter(cat) {
+  lostFoundCategoryFilter = cat || 'All';
+  renderLostFoundBoard();
+}
+
+function renderLostFoundBoard() {
+  const grid = document.getElementById('lostFoundGrid');
+  const navBadge = document.getElementById('navLostFoundCount');
+  const drawerBadge = document.getElementById('drawerLostFoundBadge');
+
+  const openCount = lostFoundItems.filter(it => it.status !== 'resolved').length;
+  [navBadge, drawerBadge].forEach(el => {
+    if (!el) return;
+    el.textContent = openCount;
+    if (openCount > 0) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  });
+
+  if (!grid) return;
+
+  if (lostFoundFeedError) {
+    const isPermErr = /permission denied|42501/i.test(lostFoundFeedError);
+    grid.innerHTML = `
+      <div class="col-span-full py-10 px-6 text-center bg-rose-50/70 rounded-2xl border border-rose-200 space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="space-y-1 max-w-lg mx-auto">
+          <h3 class="text-sm font-bold text-slate-900">Unable to Load Lost &amp; Found Board</h3>
+          <p class="text-xs text-rose-700">${escapeHtml(lostFoundFeedError)}</p>
+          ${isPermErr ? `<p class="text-[11px] text-slate-600 pt-1">Run the <code class="px-1.5 py-0.5 rounded bg-white border border-rose-200">lost_found_items</code> SQL grants in Supabase SQL Editor or sign in to view active reports.</p>` : ''}
+        </div>
+        <button type="button" onclick="loadLostFoundItemsFromServer(true)" class="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate-right text-[11px]"></i>
+          <span>Retry Sync</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  let filtered = [...lostFoundItems];
+
+  if (lostFoundTypeFilter === 'lost' || lostFoundTypeFilter === 'found') {
+    filtered = filtered.filter(it => it.type === lostFoundTypeFilter);
+  }
+
+  if (lostFoundCategoryFilter && lostFoundCategoryFilter !== 'All') {
+    filtered = filtered.filter(it => String(it.category || '').toLowerCase() === lostFoundCategoryFilter.toLowerCase());
+  }
+
+  const rawSearch = (document.getElementById('lostFoundSearchInput')?.value || '').trim().toLowerCase();
+  if (rawSearch) {
+    const tokens = rawSearch.split(/\s+/).filter(Boolean);
+    filtered = filtered.filter(it => {
+      const hay = `${it.title} ${it.description} ${it.location} ${it.category} ${it.poster_name}`.toLowerCase();
+      return tokens.every(tok => hay.includes(tok));
+    });
+  }
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-full py-14 px-6 text-center bg-white rounded-2xl border border-dashed border-slate-200 space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-magnifying-glass-location"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">No Lost &amp; Found Reports Yet</h3>
+          <p class="text-xs text-slate-500 mt-1">Be the first to report a lost or found item on campus.</p>
+        </div>
+        <button type="button" onclick="openLostFoundModal()" class="px-5 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-xs transition cursor-pointer inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-plus text-[11px]"></i>
+          <span>Report Lost / Found</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(post => {
+    const isResolved = post.status === 'resolved';
+    const isOwner = isLostFoundOwner(post, currentUser);
+    const placeholder = getLostFoundCategoryPlaceholder(post.category);
+    const dateLabel = post.date
+      ? new Date(post.date + (post.date.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      : formatRelativeTimestamp(post.created_at);
+
+    let badgeHtml = '';
+    if (isResolved) {
+      badgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200 uppercase tracking-wide">RETURNED / RESOLVED</span>`;
+    } else if (post.type === 'found') {
+      badgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wide">FOUND</span>`;
+    } else {
+      badgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wide">LOST</span>`;
+    }
+
+    const safeId = String(post.id).replace(/'/g, "\\'");
+
+    return `
+      <article class="bg-white rounded-2xl border border-slate-100 shadow-xs hover:shadow-md transition overflow-hidden flex flex-col justify-between ${isResolved ? 'opacity-80' : ''}">
+        <div>
+          <div class="relative aspect-[4/3] bg-slate-50 overflow-hidden border-b border-slate-100 flex items-center justify-center">
+            ${post.image_url
+              ? `<img src="${escapeHtml(post.image_url)}" alt="${escapeHtml(post.title)}" loading="lazy" onerror="this.remove();" class="w-full h-full object-cover" />`
+              : `<div class="w-16 h-16 rounded-2xl ${placeholder.bg} flex items-center justify-center text-2xl"><i class="fa-solid ${placeholder.icon}"></i></div>`
+            }
+            <div class="absolute top-3 left-3">${badgeHtml}</div>
+            <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-white/95 text-slate-700 border border-slate-200/80 text-[10px] font-semibold">
+              ${escapeHtml(post.category)}
+            </span>
+          </div>
+
+          <div class="p-4 space-y-2">
+            <h3 class="text-sm font-bold text-slate-900 line-clamp-2 leading-snug">${escapeHtml(post.title)}</h3>
+            ${post.description ? `<p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">${escapeHtml(post.description)}</p>` : ''}
+            <div class="pt-1 space-y-1 text-[11px] text-slate-500">
+              <div class="flex items-center gap-1.5 truncate">
+                <i class="fa-solid fa-location-dot text-orange-500 text-[10px] w-3.5 text-center shrink-0"></i>
+                <span class="truncate">${escapeHtml(post.location)}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 truncate">
+                  <i class="fa-regular fa-calendar text-slate-400 text-[10px] w-3.5 text-center shrink-0"></i>
+                  <span>${escapeHtml(dateLabel)}</span>
+                </span>
+                <span class="inline-flex items-center gap-1 text-slate-600 font-medium truncate">
+                  <i class="fa-regular fa-user text-slate-400 text-[10px]"></i>
+                  <span class="truncate">${escapeHtml(post.poster_name)}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 pb-4 pt-2 border-t border-slate-100 flex items-center gap-2 flex-wrap">
+          ${!isResolved && !isOwner ? `
+            <button type="button"
+                    onclick="claimOrFoundLostItem('${safeId}')"
+                    class="flex-1 py-2 px-3 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition active:scale-95 inline-flex items-center justify-center gap-1.5 cursor-pointer">
+              <i class="fa-regular fa-comment-dots text-[11px]"></i>
+              <span>I Found This / Claim</span>
+            </button>
+          ` : ''}
+
+          ${isOwner ? `
+            ${!isResolved ? `
+              <button type="button"
+                      onclick="handleResolveLostFound('${safeId}')"
+                      class="flex-1 py-2 px-3 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition cursor-pointer inline-flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-check text-[10px]"></i>
+                <span>Mark as Resolved</span>
+              </button>
+            ` : `
+              <span class="flex-1 py-2 px-3 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold text-center">Resolved</span>
+            `}
+            <button type="button"
+                    onclick="handleDeleteLostFound('${safeId}')"
+                    class="py-2 px-3 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition cursor-pointer inline-flex items-center justify-center gap-1">
+              <i class="fa-regular fa-trash-can text-[11px]"></i>
+              <span>Delete</span>
+            </button>
+          ` : ''}
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function openLostFoundModal() {
+  if (!currentUser) {
+    pendingAuthAction = () => openLostFoundModal();
+    openAuthModal('login', 'Please sign in to report a Lost or Found item on campus.');
+    return;
+  }
+
+  const modal = document.getElementById('lostFoundModal');
+  const dateInput = document.getElementById('lfDateInput');
+  if (dateInput && !dateInput.value) {
+    dateInput.value = new Date().toISOString().slice(0, 10);
+  }
+  if (modal) {
+    modal.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+  }
+}
+
+function closeLostFoundModal() {
+  const modal = document.getElementById('lostFoundModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+}
+
+function previewLostFoundImageUrl(urlVal) {
+  const trimmed = String(urlVal || '').trim();
+  const wrap = document.getElementById('lfImagePreviewWrap');
+  const img = document.getElementById('lfImagePreviewImg');
+  if (!wrap || !img) return;
+  if (/^https?:\/\/.+/i.test(trimmed) || /^data:image\//i.test(trimmed)) {
+    img.src = trimmed;
+    wrap.classList.remove('hidden');
+    wrap.classList.add('flex');
+  } else if (!lostFoundPendingPhotoDataUrl) {
+    wrap.classList.add('hidden');
+    wrap.classList.remove('flex');
+  }
+}
+
+function handleLostFoundFileUpload(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const imgObj = new Image();
+    imgObj.onload = () => {
+      const maxDim = 480;
+      let w = imgObj.width || 480;
+      let h = imgObj.height || 360;
+      if (w > maxDim || h > maxDim) {
+        const scale = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(imgObj, 0, 0, w, h);
+      lostFoundPendingPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      previewLostFoundImageUrl(lostFoundPendingPhotoDataUrl);
+    };
+    imgObj.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearLostFoundImage() {
+  lostFoundPendingPhotoDataUrl = null;
+  const urlInput = document.getElementById('lfImageUrlInput');
+  const fileInput = document.getElementById('lfImageFileInput');
+  const wrap = document.getElementById('lfImagePreviewWrap');
+  if (urlInput) urlInput.value = '';
+  if (fileInput) fileInput.value = '';
+  if (wrap) {
+    wrap.classList.add('hidden');
+    wrap.classList.remove('flex');
+  }
+}
+
+async function handleLostFoundSubmit(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (!currentUser) {
+    closeLostFoundModal();
+    openAuthModal('login', 'Please sign in to submit a Lost & Found report.');
+    return;
+  }
+
+  const typeEl = document.querySelector('input[name="lfType"]:checked');
+  const title = (document.getElementById('lfTitleInput')?.value || '').trim();
+  const category = (document.getElementById('lfCategoryInput')?.value || 'Other').trim();
+  const location = (document.getElementById('lfLocationInput')?.value || '').trim();
+  const itemDate = (document.getElementById('lfDateInput')?.value || '').trim() || new Date().toISOString().slice(0, 10);
+  const description = (document.getElementById('lfDescriptionInput')?.value || '').trim();
+  const imageUrlVal = (document.getElementById('lfImageUrlInput')?.value || '').trim();
+  const finalImage = lostFoundPendingPhotoDataUrl || imageUrlVal || null;
+
+  if (!title || !category || !location) {
+    showToast('Please fill out Title, Category, and Location.', 'warning');
+    return;
+  }
+
+  const submitBtn = document.getElementById('lfSubmitBtn');
+  const spinner = document.getElementById('lfSubmitSpinner');
+  const label = document.getElementById('lfSubmitLabel');
+  if (submitBtn) submitBtn.disabled = true;
+  if (spinner) spinner.classList.remove('hidden');
+  if (label) label.textContent = 'Posting...';
+
+  try {
+    const res = await SupabaseService.createLostFoundItem({
+      poster_name: currentUser.name || currentUser.full_name || 'CampusKart Student',
+      type: typeEl ? typeEl.value : 'lost',
+      title,
+      category,
+      location,
+      item_date: itemDate,
+      description,
+      image_url: finalImage
+    });
+
+    if (!res || !res.success || !res.data) {
+      if (res?.code === 'AUTH_REQUIRED') {
+        closeLostFoundModal();
+        openAuthModal('login', 'Please sign in to post on Lost & Found.');
+      }
+      showToast(res?.error || 'Could not save Lost & Found report.', 'error');
+      return;
+    }
+
+    const mapped = mapDbRowToLostFoundItem(res.data);
+    if (mapped && !lostFoundItems.some(it => String(it.id) === String(mapped.id))) {
+      lostFoundItems.unshift(mapped);
+    }
+    lostFoundFeedError = null;
+    lostFoundFeedLoaded = true;
+
+    document.getElementById('lostFoundForm')?.reset();
+    clearLostFoundImage();
+    closeLostFoundModal();
+    renderLostFoundBoard();
+    showToast('Lost & Found report posted!', 'success');
+  } catch (err) {
+    console.error('handleLostFoundSubmit error:', err);
+    showToast(err?.message || 'Failed to post report.', 'error');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+    if (spinner) spinner.classList.add('hidden');
+    if (label) label.textContent = 'Post Report';
+  }
+}
+
+async function handleResolveLostFound(itemId) {
+  const res = await SupabaseService.resolveLostFoundItem(itemId);
+  if (!res || !res.success) {
+    showToast(res?.error || 'Could not mark item as resolved.', 'error');
+    return;
+  }
+  const target = lostFoundItems.find(it => String(it.id) === String(itemId));
+  if (target) target.status = 'resolved';
+  renderLostFoundBoard();
+  showToast('Marked as Returned / Resolved!', 'success');
+}
+
+async function handleDeleteLostFound(itemId) {
+  const res = await SupabaseService.deleteLostFoundItem(itemId);
+  if (!res || !res.success) {
+    showToast(res?.error || 'Could not delete this report.', 'error');
+    return;
+  }
+  lostFoundItems = lostFoundItems.filter(it => String(it.id) !== String(itemId));
+  renderLostFoundBoard();
+  showToast('Lost & Found report deleted.', 'info');
+}
+
+function claimOrFoundLostItem(itemId) {
+  const post = lostFoundItems.find(it => String(it.id) === String(itemId));
+  if (!post) return;
+
+  if (!currentUser) {
+    pendingAuthAction = () => claimOrFoundLostItem(itemId);
+    openAuthModal('login', `Please sign in to message ${post.poster_name} about "${post.title}".`);
+    return;
+  }
+
+  if (isLostFoundOwner(post, currentUser)) {
+    showToast('You posted this report. Peers can message you here to claim or return it.', 'info');
+    return;
+  }
+
+  const actionPhrase = post.type === 'found' ? 'claim' : 'let you know I may have found';
+  const prefill = `Hi ${post.poster_name}, I saw your ${post.type.toUpperCase()} report for "${post.title}" (${post.location}) on CampusKart and would like to ${actionPhrase} it.`;
+
+  openChatDrawer({
+    itemId: `lost-found-${post.id}`,
+    itemTitle: `${post.type === 'found' ? 'Found' : 'Lost'}: ${post.title}`,
+    peerAuthId: post.user_id,
+    peerId: post.user_id || post.poster_name,
+    peerName: post.poster_name,
+    prefillMessage: prefill
+  });
+}
+
 function renderWantedBoard() {
   const grid = document.getElementById('wantedRequestsGrid');
   const openBadge = document.getElementById('wantedOpenCountBadge');
@@ -9985,7 +10497,8 @@ function resolveChatDrawerTarget(targetOrConfig) {
       peerId: String(targetOrConfig.peerStudentId || targetOrConfig.peerId || item?.seller?.studentId || '202110045'),
       peerStudentId: String(targetOrConfig.peerStudentId || (!isValidUuidValue(targetOrConfig.peerId) ? targetOrConfig.peerId : '') || item?.seller?.studentId || ''),
       peerName: targetOrConfig.peerName || item?.seller?.name || 'Verified Student',
-      peerAvatar: targetOrConfig.peerAvatar || item?.seller?.avatar || ''
+      peerAvatar: targetOrConfig.peerAvatar || item?.seller?.avatar || '',
+      prefillMessage: targetOrConfig.prefillMessage || null
     };
   }
 
@@ -10359,7 +10872,9 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
 
   renderDrawerMessages();
 
-  if (initialMessageText && String(initialMessageText).trim()) {
+  if (target.prefillMessage && input) {
+    input.value = String(target.prefillMessage);
+  } else if (initialMessageText && String(initialMessageText).trim()) {
     await sendRealtimeDrawerMessage(String(initialMessageText).trim());
   }
 
@@ -11916,6 +12431,19 @@ if (typeof window !== 'undefined') {
   window.togglePasswordVisibility = togglePasswordVisibility;
   window.toggleCommunityReplyBox = toggleCommunityReplyBox;
   window.handleAddCommunityReply = handleAddCommunityReply;
+  window.loadLostFoundItemsFromServer = loadLostFoundItemsFromServer;
+  window.renderLostFoundBoard = renderLostFoundBoard;
+  window.setLostFoundTypeFilter = setLostFoundTypeFilter;
+  window.setLostFoundCategoryFilter = setLostFoundCategoryFilter;
+  window.openLostFoundModal = openLostFoundModal;
+  window.closeLostFoundModal = closeLostFoundModal;
+  window.previewLostFoundImageUrl = previewLostFoundImageUrl;
+  window.handleLostFoundFileUpload = handleLostFoundFileUpload;
+  window.clearLostFoundImage = clearLostFoundImage;
+  window.handleLostFoundSubmit = handleLostFoundSubmit;
+  window.handleResolveLostFound = handleResolveLostFound;
+  window.handleDeleteLostFound = handleDeleteLostFound;
+  window.claimOrFoundLostItem = claimOrFoundLostItem;
   window.alert = function(msg) {
     showToast({
       title: 'Campus Notice',

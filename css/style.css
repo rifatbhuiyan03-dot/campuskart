@@ -34,6 +34,13 @@
   cursor: pointer;
 }
 
+@media (min-width: 1280px) and (max-width: 1380px) {
+  .top-nav-pill {
+    padding: 0.34rem 0.48rem;
+    font-size: 0.72rem;
+  }
+}
+
 .top-nav-pill:hover {
   color: #ea580c;
   background-color: #fff7ed;
