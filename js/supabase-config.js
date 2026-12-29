@@ -174,6 +174,28 @@ async function testSupabaseConnection() {
 
 const SupabaseService = {
   /**
+   * Fetch safe public seller profiles via get_public_sellers() RPC
+   */
+  async fetchPublicSellers() {
+    if (!supabaseClient) initSupabaseClient();
+    if (!supabaseClient || !isSupabaseConfigured()) {
+      return [];
+    }
+
+    try {
+      const { data, error } = await supabaseClient.rpc('get_public_sellers');
+      if (error) {
+        console.warn('Supabase get_public_sellers notice:', error.message);
+        return [];
+      }
+      return Array.isArray(data) ? data : [];
+    } catch (err) {
+      console.warn('Supabase get_public_sellers exception:', err?.message || err);
+      return [];
+    }
+  },
+
+  /**
    * Fetch all items and active transactions from Supabase
    */
   async fetchItemsAndTransactions() {
@@ -190,7 +212,7 @@ const SupabaseService = {
 
       if (itemsError) throw itemsError;
 
-      // 1b. Attach seller verification metadata from public.profiles (never leak full student_id to non-owners)
+      // 1b. Attach seller verification metadata safely via get_public_sellers() RPC (never leak full student_id to non-owners)
       let currentViewerUuid = null;
       try {
         const { data: sessionInfo } = await supabaseClient.auth.getSession();
@@ -202,12 +224,11 @@ const SupabaseService = {
       const profMap = {};
       if (sellerUuids.length > 0) {
         try {
-          const { data: profRows } = await supabaseClient
-            .from('profiles')
-            .select('id, is_verified, student_id, full_name, department, avatar_url')
-            .in('id', sellerUuids);
+          const profRows = await this.fetchPublicSellers();
           if (Array.isArray(profRows)) {
-            profRows.forEach(p => { profMap[String(p.id)] = p; });
+            profRows.forEach(p => {
+              if (p && p.id) profMap[String(p.id)] = p;
+            });
           }
         } catch (profErr) {
           console.warn('Seller profiles lookup notice:', profErr.message);
@@ -216,16 +237,19 @@ const SupabaseService = {
 
       itemRows.forEach(row => {
         const p = profMap[String(row.seller_id)];
-        const sid = (p && p.student_id) ? String(p.student_id).trim() : (row.seller_student_id ? String(row.seller_student_id).trim() : '');
+        const sid = (p && (p.masked_student_id || p.student_id))
+          ? String(p.masked_student_id || p.student_id).trim()
+          : (row.seller_student_id ? String(row.seller_student_id).trim() : '');
         const isViewerOwner = Boolean(currentViewerUuid && row.seller_id && String(currentViewerUuid) === String(row.seller_id));
         if (p) {
           row.seller_is_verified = Boolean(p.is_verified || (sid && sid.length >= 5));
           if (!row.seller_name && p.full_name) row.seller_name = p.full_name;
+          if (!row.seller_major && p.department) row.seller_major = p.department;
         } else if (sid && sid.length >= 5) {
           row.seller_is_verified = Boolean(row.seller_is_verified || true);
         }
         if (sid && !isViewerOwner) {
-          row.seller_student_id = sid.length > 4 ? `****${sid.slice(-4)}` : 'Verified';
+          row.seller_student_id = sid.startsWith('****') ? sid : (sid.length > 4 ? `****${sid.slice(-4)}` : 'Verified');
         } else if (sid && isViewerOwner && !row.seller_student_id) {
           row.seller_student_id = sid;
         }
@@ -1141,15 +1165,15 @@ const SupabaseService = {
       const itemsMap = {};
       let messages = [];
 
-      const [msgsRes, profRes, itemsRes] = await Promise.all([
+      const [msgsRes, profRows, itemsRes] = await Promise.all([
         supabaseClient
           .from('messages')
           .select('*')
           .in('conversation_id', convIds)
           .order('created_at', { ascending: true }),
         peerUuids.length > 0
-          ? supabaseClient.from('profiles').select('id, full_name, student_id, avatar_url, department').in('id', peerUuids)
-          : Promise.resolve({ data: [] }),
+          ? this.fetchPublicSellers()
+          : Promise.resolve([]),
         itemIds.length > 0
           ? supabaseClient.from('items').select('id, title, image_url, price, price_label').in('id', itemIds)
           : Promise.resolve({ data: [] })
@@ -1158,9 +1182,20 @@ const SupabaseService = {
       if (!msgsRes.error && Array.isArray(msgsRes.data)) {
         messages = msgsRes.data;
       }
-      if (!profRes.error && Array.isArray(profRes.data)) {
-        profRes.data.forEach(p => {
-          profilesMap[String(p.id)] = p;
+      if (Array.isArray(profRows)) {
+        const peerSet = new Set(peerUuids.map(String));
+        profRows.forEach(p => {
+          if (p && p.id && peerSet.has(String(p.id))) {
+            profilesMap[String(p.id)] = {
+              id: p.id,
+              full_name: p.full_name || '',
+              student_id: p.masked_student_id || p.student_id || null,
+              masked_student_id: p.masked_student_id || null,
+              department: p.department || null,
+              is_verified: Boolean(p.is_verified),
+              avatar_url: p.avatar_url || null
+            };
+          }
         });
       }
       if (!itemsRes.error && Array.isArray(itemsRes.data)) {

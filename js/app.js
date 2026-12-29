@@ -23,6 +23,7 @@ const SUPABASE_ANON_KEY = (typeof window !== 'undefined' && window.DEFAULT_SUPAB
 
 let supabaseClientInstance = null;
 let isSupabaseActive = false;
+let cloudPublicSellers = [];
 
 const PENDING_REG_STORAGE_KEY = 'campuskart_pending_reg_data';
 const regData = {
@@ -5541,8 +5542,9 @@ async function syncCloudMarketplaceData() {
     // 2. Subscribe to Supabase Realtime INSERT / UPDATE / DELETE on public.items
     initRealtimeItemsFeed();
 
-    // 3. Load public.community_posts directly from Supabase server (surface errors explicitly)
+    // 3. Load public.community_posts & safe public sellers RPC directly from Supabase server
     await loadCommunityPostsFromServer(false);
+    await loadPublicSellers();
 
     // 4. Initialize 1-on-1 Realtime Messaging Inbox for signed-in student
     if (typeof initRealtimeUserInbox === 'function') {
@@ -7648,6 +7650,44 @@ function generateCardHtml(item, scopePrefix = 'main') {
 }
 
 /**
+ * Load safe public seller profiles from Supabase get_public_sellers() RPC
+ */
+async function loadPublicSellers() {
+  const client = getSupabaseClient() || (typeof window !== 'undefined' ? window.supabaseClient : null);
+  if (!client || typeof client.rpc !== 'function') return [];
+
+  try {
+    const { data, error } = await client.rpc('get_public_sellers');
+    if (error) {
+      console.warn('get_public_sellers RPC notice:', error.message);
+      return [];
+    }
+
+    cloudPublicSellers = Array.isArray(data)
+      ? data
+          .filter(row => row && row.id && String(row.full_name || '').trim().length > 0)
+          .map(row => ({
+            id: String(row.id),
+            authId: String(row.id),
+            name: String(row.full_name).trim(),
+            department: (row.department || '').trim() || (row.is_verified ? 'NUB Student' : 'Community Member'),
+            semester: row.semester || null,
+            verified: Boolean(row.is_verified),
+            studentId: row.masked_student_id || null,
+            maskedStudentId: row.masked_student_id || null,
+            createdAt: row.created_at || null
+          }))
+      : [];
+
+    renderSellersSection();
+    return cloudPublicSellers;
+  } catch (err) {
+    console.warn('loadPublicSellers error:', err?.message || err);
+    return [];
+  }
+}
+
+/**
  * Render Modular Verified Sellers Grid (#sellersGrid)
  */
 function renderSellersSection() {
@@ -7682,6 +7722,36 @@ function renderSellersSection() {
       entry.activeListings += 1;
     }
   });
+
+  // Merge safe public seller profiles fetched via get_public_sellers() RPC
+  if (Array.isArray(cloudPublicSellers)) {
+    cloudPublicSellers.forEach(u => {
+      if (!u || !u.name) return;
+      const key = u.authId || u.id || u.maskedStudentId || u.name.toLowerCase();
+      if (sellerMap.has(key)) {
+        const entry = sellerMap.get(key);
+        if (u.verified) entry.verified = true;
+        if (u.department && (!entry.department || entry.department === 'NUB Student' || entry.department === 'Community Member')) {
+          entry.department = u.department;
+        }
+        if (!entry.studentId && u.maskedStudentId) {
+          entry.studentId = u.maskedStudentId;
+        }
+      } else {
+        sellerMap.set(key, {
+          studentId: u.maskedStudentId || null,
+          authId: u.authId || u.id || null,
+          name: u.name,
+          avatar: '',
+          department: u.department || (u.verified ? 'NUB Student' : 'Community Member'),
+          verified: Boolean(u.verified),
+          rating: 4.9,
+          activeListings: 0,
+          firstItemId: null
+        });
+      }
+    });
+  }
 
   // Include initial/registered verified students if space remains (display up to 8 top active sellers)
   const pool = typeof INITIAL_USERS !== 'undefined' ? INITIAL_USERS : [];
