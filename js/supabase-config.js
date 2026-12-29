@@ -242,11 +242,12 @@ const SupabaseService = {
           : (row.seller_student_id ? String(row.seller_student_id).trim() : '');
         const isViewerOwner = Boolean(currentViewerUuid && row.seller_id && String(currentViewerUuid) === String(row.seller_id));
         if (p) {
-          row.seller_is_verified = Boolean(p.is_verified || (sid && sid.length >= 5));
+          // Strict server-assigned verification status only (never client student_id length heuristic)
+          row.seller_is_verified = p.is_verified === true;
           if (!row.seller_name && p.full_name) row.seller_name = p.full_name;
           if (!row.seller_major && p.department) row.seller_major = p.department;
-        } else if (sid && sid.length >= 5) {
-          row.seller_is_verified = Boolean(row.seller_is_verified || true);
+        } else {
+          row.seller_is_verified = row.seller_is_verified === true;
         }
         if (sid && !isViewerOwner) {
           row.seller_student_id = sid.startsWith('****') ? sid : (sid.length > 4 ? `****${sid.slice(-4)}` : 'Verified');
@@ -891,18 +892,6 @@ const SupabaseService = {
           .maybeSingle();
         if (this.isValidUuid(itemRow?.seller_id)) return itemRow.seller_id.trim();
         if (this.isValidUuid(itemRow?.user_id)) return itemRow.user_id.trim();
-      } catch (e) {}
-    }
-
-    const sid = String(peerStudentId || peerId || '').trim();
-    if (sid) {
-      try {
-        const { data: profRow } = await supabaseClient
-          .from('profiles')
-          .select('id')
-          .eq('student_id', sid)
-          .maybeSingle();
-        if (this.isValidUuid(profRow?.id)) return profRow.id.trim();
       } catch (e) {}
     }
 

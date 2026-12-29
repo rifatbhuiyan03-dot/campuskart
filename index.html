@@ -440,7 +440,7 @@
   </aside>
 
   <!-- ================= MAIN SPA VIEWPORT ================= -->
-  <main id="marketplace" class="flex-1 w-full pb-24 sm:pb-12">
+  <main id="marketplace" class="flex-1 w-full pb-28 sm:pb-14">
 
     <!-- ==================== VIEW 1: HOME PAGE ==================== -->
     <section id="viewHome" class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-8">
@@ -640,7 +640,7 @@
       </div>
 
       <!-- Verified Campus Sellers Directory -->
-      <section id="sellersSection" class="pt-6 border-t border-slate-200/80">
+      <section id="sellersSection" class="pt-6 pb-8 sm:pb-2 border-t border-slate-200/80">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
           <div>
             <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 mb-1">
@@ -658,6 +658,8 @@
         <div id="sellersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
           <!-- Rendered dynamically by renderSellersSection() -->
         </div>
+
+        <div id="sellersPaginationWrap" class="mt-5 flex items-center justify-center gap-2.5"></div>
       </section>
     </section>
 
@@ -1224,13 +1226,13 @@
           id="floatingAddItemBtn"
           onclick="openPostModal()"
           aria-label="Add Item"
-          class="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40 w-12 h-12 sm:w-auto sm:h-auto p-0 sm:px-5 sm:py-3 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-semibold flex items-center justify-center sm:gap-2 transition active:scale-95 cursor-pointer">
-    <i class="fa-solid fa-plus text-base sm:text-xs"></i>
+          class="fixed bottom-3.5 right-3 sm:bottom-6 sm:right-6 z-40 w-11 h-11 sm:w-auto sm:h-auto p-0 sm:px-5 sm:py-3 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-semibold flex items-center justify-center sm:gap-2 transition active:scale-95 cursor-pointer">
+    <i class="fa-solid fa-plus text-sm sm:text-xs"></i>
     <span class="hidden sm:inline">Add Item</span>
   </button>
 
   <!-- ================= CLEAN MINIMALIST WHITE FOOTER ================= -->
-  <footer class="mt-auto bg-white border-t border-slate-100 text-xs text-slate-500">
+  <footer class="mt-auto bg-white border-t border-slate-100 text-xs text-slate-500 pb-16 sm:pb-0">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
       <div class="space-y-3">
         <div class="flex items-center gap-2">

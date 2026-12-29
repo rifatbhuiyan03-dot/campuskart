@@ -190,24 +190,24 @@ const INITIAL_WANTED_REQUESTS = [
   }
 ];
 
-// Pre-seeded verified NUB student accounts for peer testing
+// Pre-seeded public seller summary references (no email, phone, or full unmasked student IDs)
 const DEFAULT_NUB_USERS = [
   {
     id: "nub-user-rifat",
     name: "Rifat Hasan",
-    email: "rifat.cse@nub.ac.bd",
-    studentId: "202110045",
+    studentId: "****0045",
     department: "Computer Science & Engineering (CSE)",
     avatar: "assets/MD Nayan Ahmmed.png",
+    verified: true,
     createdAt: "2026-01-10"
   },
   {
     id: "nub-user-ruma",
     name: "Ruma Akter",
-    email: "ruma.cse@nub.ac.bd",
-    studentId: "202220015",
+    studentId: "****0015",
     department: "Computer Science & Engineering (CSE)",
     avatar: "assets/Afia Afrin.png",
+    verified: true,
     createdAt: "2026-02-14"
   }
 ];
@@ -619,15 +619,20 @@ function loadAuthData() {
     const userPool = (typeof INITIAL_USERS !== 'undefined' && Array.isArray(INITIAL_USERS)) ? INITIAL_USERS : DEFAULT_NUB_USERS;
     userPool.forEach(u => {
       const cleanAvatar = u.avatar && u.avatar.startsWith('Assets/') ? 'assets/' + u.avatar.slice(7) : (u.avatar || 'assets/MD Nayan Ahmmed.png');
-      const existing = registeredUsers.find(reg => reg.studentId === u.studentId || (reg.email && reg.email.toLowerCase() === u.email.toLowerCase()));
+      const existing = registeredUsers.find(reg =>
+        (reg.id && u.id && reg.id === u.id) ||
+        (reg.studentId && u.studentId && reg.studentId === u.studentId) ||
+        (reg.name && u.name && reg.name.toLowerCase() === u.name.toLowerCase()) ||
+        (reg.email && u.email && reg.email.toLowerCase() === u.email.toLowerCase())
+      );
       if (!existing) {
         registeredUsers.push({
           id: u.id,
           name: u.name,
-          email: u.email,
           studentId: u.studentId,
           department: u.department,
           avatar: cleanAvatar,
+          verified: u.verified === true,
           createdAt: "2026-01-10"
         });
       } else {
@@ -768,18 +773,13 @@ if (typeof window !== 'undefined') {
 
 function isAccountVerifiedStudent(entity) {
   if (!entity) return false;
-  if (entity.isOcrVerified === true || entity.is_verified === true || entity.verified === true || entity.isVerifiedNub === true) {
-    return true;
-  }
-  const sid = String(entity.studentId || entity.student_id || '').trim();
-  if (sid && sid !== 'null' && sid !== 'undefined' && sid !== '202110045' && sid.length >= 5) {
-    return entity.verified !== false && entity.isVerifiedNub !== false && entity.is_verified !== false;
-  }
-  // Pre-seeded demo student accounts keep Verified Student status unless explicitly revoked
-  if (sid === '202110045' && entity.verified !== false && entity.isVerifiedNub !== false && entity.is_verified !== false) {
-    return true;
-  }
-  return false;
+  // Strictly trust server-returned / admin-approved verification flags (never self-assigned via student_id length)
+  return Boolean(
+    entity.is_verified === true ||
+    entity.verified === true ||
+    entity.isVerifiedNub === true ||
+    entity.isOcrVerified === true
+  );
 }
 
 function renderVerificationBadgeHtml(entity, compact = false) {
@@ -799,7 +799,7 @@ function isListingOwner(item, user) {
   if (user.supabaseId && item.seller.authId && String(user.supabaseId) === String(item.seller.authId)) return true;
   const userSid = user.studentId ? String(user.studentId).trim() : '';
   const sellerSid = item.seller.studentId ? String(item.seller.studentId).trim() : '';
-  if (userSid && sellerSid && userSid === sellerSid) return true;
+  if (!item.seller.authId && userSid && sellerSid && maskStudentId(userSid) === maskStudentId(sellerSid)) return true;
   if (user.email && item.seller.email && user.email.toLowerCase() === item.seller.email.toLowerCase()) return true;
   return false;
 }
@@ -1413,10 +1413,17 @@ function togglePasswordVisibility(inputId, btn) {
 async function fetchProfileRecordSafe(client, userId) {
   if (!client || !userId) return null;
   try {
+    // Full profile reads are strictly restricted to the authenticated user's own profile (eq('id', session.user.id))
+    const { data: sessionRes } = await client.auth.getSession();
+    const sessionUid = sessionRes?.session?.user?.id;
+    if (!sessionUid || String(sessionUid) !== String(userId)) {
+      return null;
+    }
+
     const { data, error } = await client
       .from('profiles')
       .select('id, full_name, email, student_id, department, blood_group, avatar_url, phone, is_verified, role')
-      .eq('id', userId)
+      .eq('id', sessionUid)
       .maybeSingle();
 
     if (!error) return data || null;
@@ -1426,7 +1433,7 @@ async function fetchProfileRecordSafe(client, userId) {
       const { data: fallbackData } = await client
         .from('profiles')
         .select('id, full_name, email, student_id, department, blood_group, avatar_url, phone, is_verified')
-        .eq('id', userId)
+        .eq('id', sessionUid)
         .maybeSingle();
       return fallbackData ? Object.assign({}, fallbackData, { role: 'member' }) : null;
     }
@@ -1534,8 +1541,7 @@ async function handleLoginSubmit(e) {
   const resolvedSid = (sbProfile?.student_id || sbUser.user_metadata?.student_id || '').trim() || null;
   const isStuVerified = Boolean(
     sbProfile?.is_verified === true ||
-    sbUser.user_metadata?.is_verified_nub === true ||
-    (resolvedSid && resolvedSid.length >= 5)
+    (isValidNubEmail(sbUser.email) && Boolean(sbUser.email_confirmed_at))
   );
   const resolvedName = sbProfile?.full_name || sbUser.user_metadata?.full_name || (sbUser.email ? sbUser.email.split('@')[0] : 'Community Member');
   const resolvedDept = sbProfile?.department || sbUser.user_metadata?.department || null;
@@ -2508,7 +2514,7 @@ function syncRegDataFromInputs() {
 
   const isVerifiedStudent = Boolean(
     window.isFrontCardVerified ||
-    (studentIdVal && studentIdVal.trim().length >= 5)
+    isValidNubEmail(regData.email)
   );
 
   window.currentRegistrationData = Object.assign({}, window.currentRegistrationData || {}, {
@@ -2599,9 +2605,9 @@ async function completeRegistration(explicitUser = null, explicitClient = null, 
   const isOcrDone = Boolean(window.isFrontCardVerified || merged.isOcrVerified);
   const isStudentVerified = Boolean(
     isOcrDone ||
-    merged.isVerifiedStudent ||
-    user.user_metadata?.is_verified_nub ||
-    (studentIdVal && studentIdVal.length >= 5)
+    merged.isVerifiedStudent === true ||
+    user.user_metadata?.is_verified_nub === true ||
+    isValidNubEmail(liveEmail)
   );
 
   const departmentVal = sanitizeProfileText(
@@ -2774,8 +2780,7 @@ async function checkExistingSessionAndSyncProfile() {
     const resolvedSid = (existingProfile?.student_id || sessionUser.user_metadata?.student_id || '').trim() || null;
     const isStuVerified = Boolean(
       existingProfile?.is_verified === true ||
-      sessionUser.user_metadata?.is_verified_nub === true ||
-      (resolvedSid && resolvedSid.length >= 5)
+      (isValidNubEmail(sessionUser.email) && Boolean(sessionUser.email_confirmed_at))
     );
     const resolvedName = existingProfile?.full_name || sessionUser.user_metadata?.full_name || (sessionUser.email ? sessionUser.email.split('@')[0] : 'Community Member');
     const verifiedServerRole = (existingProfile?.role === 'admin' || sessionUser.app_metadata?.role === 'admin') ? 'admin' : 'member';
@@ -2872,7 +2877,8 @@ async function handlePasswordSetupSubmit(isDirectTwoStep = false, options = {}) 
     ).trim() || null;
 
     const isOcrDone = Boolean(window.isFrontCardVerified || synced.isOcrVerified);
-    const isVerifiedStudent = Boolean(isOcrDone || (rawStudentIdVal && rawStudentIdVal.length >= 5));
+    const liveRegEmail = (isDirectTwoStep ? (getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || synced.email || '') : (verifiedEmailAddress || getLiveFieldVal('regEmail', 'reg-email').toLowerCase() || synced.email || ''));
+    const isVerifiedStudent = Boolean(isOcrDone || isValidNubEmail(liveRegEmail));
 
     const registrationData = {
       fullName: rawNameVal || 'Member',
@@ -5148,8 +5154,9 @@ function loadData() {
             match.seller = match.seller || {};
             if (initItem.seller.avatar) match.seller.avatar = initItem.seller.avatar;
             if (initItem.seller.name) match.seller.name = initItem.seller.name;
-            if (initItem.seller.studentId) match.seller.studentId = initItem.seller.studentId;
-            if (initItem.seller.email) match.seller.email = initItem.seller.email;
+            if (initItem.seller.studentId) match.seller.studentId = maskStudentId(initItem.seller.studentId);
+            delete match.seller.email;
+            delete match.seller.phone;
           }
           if (initItem.image_url) {
             match.image_url = initItem.image_url;
@@ -5166,14 +5173,21 @@ function loadData() {
       });
     }
 
-    // Prune retired excess textbook seed IDs from older localStorage caches
+    // Prune retired excess textbook seed IDs & unrealistic test junk from cached localStorage
     const retiredSeedIds = new Set(['item-7', 'item-8', 'item-10']);
-    items = items.filter(it => !retiredSeedIds.has(String(it.id || '')));
+    items = items.filter(it => !retiredSeedIds.has(String(it.id || '')) && !isUnrealisticTestItem(it));
 
-    // Normalize any legacy cached items to lowercase assets/ and clean repeated Unsplash URLs
+    // Normalize any legacy cached items to lowercase assets/, clean Unsplash URLs, and scrub public PII
     items.forEach(it => {
-      if (it.seller && it.seller.avatar && it.seller.avatar.startsWith('Assets/')) {
-        it.seller.avatar = 'assets/' + it.seller.avatar.slice(7);
+      if (it.seller) {
+        if (it.seller.avatar && it.seller.avatar.startsWith('Assets/')) {
+          it.seller.avatar = 'assets/' + it.seller.avatar.slice(7);
+        }
+        delete it.seller.email;
+        delete it.seller.phone;
+        if (it.seller.studentId && !String(it.seller.studentId).startsWith('****')) {
+          it.seller.studentId = maskStudentId(it.seller.studentId);
+        }
       }
       it.image = sanitizeSeedItemImage(it.image, it.title, it.category);
       it.image_url = sanitizeSeedItemImage(it.image_url || it.image, it.title, it.category);
@@ -5258,13 +5272,19 @@ function loadData() {
           it.priceLabel = 'Trade Item';
         }
       }
-      if (it.seller && !it.seller.studentId) {
-        if (it.seller.email?.includes('rifat') || it.seller.name?.includes('Rifat')) {
-          it.seller.studentId = '202110045';
-        } else if (it.seller.email?.includes('ruma') || it.seller.name?.includes('Ruma')) {
-          it.seller.studentId = '202220015';
-        } else {
-          it.seller.studentId = '42240101512';
+      if (it.seller) {
+        delete it.seller.email;
+        delete it.seller.phone;
+        if (!it.seller.studentId) {
+          if (it.seller.name?.includes('Rifat')) {
+            it.seller.studentId = '****0045';
+          } else if (it.seller.name?.includes('Ruma')) {
+            it.seller.studentId = '****0015';
+          } else {
+            it.seller.studentId = '****1512';
+          }
+        } else if (!String(it.seller.studentId).startsWith('****')) {
+          it.seller.studentId = maskStudentId(it.seller.studentId);
         }
       }
     });
@@ -5313,8 +5333,22 @@ function isValidUuidValue(val) {
   return typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val.trim());
 }
 
+function isUnrealisticTestItem(row) {
+  if (!row) return false;
+  const title = String(row.title || '').trim();
+  const desc = String(row.description || '').trim();
+  const priceNum = Number(row.price) || 0;
+  if (/^(car|lamborghini|bugatti|ferrari|test\s*item|dummy\s*item)$/i.test(title)) {
+    return true;
+  }
+  if (/(lamborghini|bugatti|ferrari)/i.test(`${title} ${desc}`) && priceNum < 50000) {
+    return true;
+  }
+  return false;
+}
+
 function mapDbRowToMarketplaceItem(dbRow) {
-  if (!dbRow) return null;
+  if (!dbRow || isUnrealisticTestItem(dbRow)) return null;
   const normalizedStatus = normalizeItemStatusValue(dbRow.status || 'Available');
   const priceNum = Number(dbRow.price) || 0;
   const resolvedImg = sanitizeSeedItemImage(dbRow.image_url, dbRow.title, dbRow.category);
@@ -5326,11 +5360,10 @@ function mapDbRowToMarketplaceItem(dbRow) {
     (!isValidUuidValue(dbRow.seller_id) && dbRow.seller_id ? dbRow.seller_id : '') ||
     ''
   ).trim();
-  const resolvedStudentId = (rawSid && rawSid !== 'null' && rawSid !== 'undefined') ? rawSid : null;
-  const sellerIsVerified = Boolean(
-    dbRow.seller_is_verified === true ||
-    (resolvedStudentId && resolvedStudentId.length >= 5)
-  );
+  const cleanRawSid = (rawSid && rawSid !== 'null' && rawSid !== 'undefined') ? rawSid : null;
+  const maskedSid = cleanRawSid ? maskStudentId(cleanRawSid) : null;
+  // Strictly trust server-returned is_verified status (never self-assigned via student_id length)
+  const sellerIsVerified = Boolean(dbRow.seller_is_verified === true);
   return {
     id: String(dbRow.id),
     title: dbRow.title || 'Untitled Listing',
@@ -5354,7 +5387,7 @@ function mapDbRowToMarketplaceItem(dbRow) {
     campus_location: dbRow.campus_location || dbRow.location || 'NUB Central Library (Ashkona)',
     seller: {
       name: dbRow.seller_name || 'CampusKart Member',
-      studentId: resolvedStudentId,
+      studentId: maskedSid,
       authId: authOwnerUuid,
       avatar: dbRow.seller_avatar || getStudentAvatarFallback(dbRow.seller_name || 'Member'),
       major: dbRow.seller_major || (sellerIsVerified ? 'NUB Student' : 'Community Member'),
@@ -5365,8 +5398,8 @@ function mapDbRowToMarketplaceItem(dbRow) {
       reviewsCount: 1,
       responseTime: '< 15 mins'
     },
-    seller_name: dbRow.seller_name || 'Verified Student',
-    seller_student_id: resolvedStudentId,
+    seller_name: dbRow.seller_name || 'CampusKart Member',
+    seller_student_id: maskedSid,
     postedAt: formatRelativeTimestamp(dbRow.created_at),
     createdAt: dbRow.created_at || new Date().toISOString(),
     created_at: dbRow.created_at || new Date().toISOString(),
@@ -7281,6 +7314,7 @@ function attachCardInteractiveListeners(container) {
 function renderHomeSections() {
   const featuredGrid = document.getElementById('homeFeaturedGrid');
   const newGrid = document.getElementById('homeNewGrid');
+  const featuredIds = new Set();
 
   if (featuredGrid) {
     const available = items.filter(it => !isItemCompletedStatus(it.status));
@@ -7289,6 +7323,8 @@ function renderHomeSections() {
       ...pool.filter(it => it.isFeatured || it.featured),
       ...pool.filter(it => !(it.isFeatured || it.featured))
     ].slice(0, 5);
+
+    featuredItems.forEach(it => featuredIds.add(String(it.id)));
 
     const viewAllCard = `
       <div onclick="applyQuickRibbonFilter('featured')"
@@ -7308,7 +7344,9 @@ function renderHomeSections() {
   }
 
   if (newGrid) {
-    const sortedNewest = [...items].sort((a, b) => getItemCreatedTimestamp(b) - getItemCreatedTimestamp(a));
+    const sortedNewest = [...items]
+      .filter(it => !featuredIds.has(String(it.id)))
+      .sort((a, b) => getItemCreatedTimestamp(b) - getItemCreatedTimestamp(a));
     const isBrandNewCond = it => /^(brand\s*new|new)$/i.test(String(it.condition || '').trim());
     const newPool = [
       ...sortedNewest.filter(isBrandNewCond),
@@ -7317,8 +7355,8 @@ function renderHomeSections() {
     const seen = new Set();
     const newItems = [];
     for (const it of newPool) {
-      if (!seen.has(it.id)) {
-        seen.add(it.id);
+      if (!seen.has(String(it.id))) {
+        seen.add(String(it.id));
         newItems.push(it);
       }
       if (newItems.length >= 6) break;
@@ -7687,38 +7725,84 @@ async function loadPublicSellers() {
   }
 }
 
+let sellersVisibleLimit = 8;
+
+function loadMoreSellers() {
+  sellersVisibleLimit += 8;
+  renderSellersSection();
+}
+
+function resetSellersLimit() {
+  sellersVisibleLimit = 8;
+  renderSellersSection();
+}
+
 /**
  * Render Modular Verified Sellers Grid (#sellersGrid)
  */
 function renderSellersSection() {
   const grid = document.getElementById('sellersGrid');
   const countBadge = document.getElementById('sellersCountBadge');
+  const paginationWrap = document.getElementById('sellersPaginationWrap');
   if (!grid) return;
 
   const sellerMap = new Map();
+
+  const resolveSellerDedupeKey = (candidate) => {
+    const authId = (candidate.authId && isValidUuidValue(String(candidate.authId))) ? String(candidate.authId).trim() : '';
+    if (authId) return `uuid:${authId}`;
+    const nameKey = String(candidate.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (nameKey) return `name:${nameKey}`;
+    const sid = String(candidate.studentId || '').trim();
+    if (sid) return `sid:${sid.slice(-4)}`;
+    return null;
+  };
+
+  const upsertSellerEntry = (rawEntry) => {
+    const key = resolveSellerDedupeKey(rawEntry);
+    if (!key) return;
+    if (!sellerMap.has(key)) {
+      sellerMap.set(key, {
+        studentId: rawEntry.studentId ? maskStudentId(rawEntry.studentId) : null,
+        authId: rawEntry.authId || null,
+        name: rawEntry.name,
+        avatar: rawEntry.avatar || '',
+        department: rawEntry.department || (rawEntry.verified ? 'NUB Student' : 'Community Member'),
+        verified: Boolean(rawEntry.verified),
+        rating: rawEntry.rating || 5.0,
+        activeListings: 0,
+        firstItemId: rawEntry.firstItemId || null
+      });
+    } else {
+      const existing = sellerMap.get(key);
+      if (rawEntry.verified) existing.verified = true;
+      if (!existing.authId && rawEntry.authId) existing.authId = rawEntry.authId;
+      if (!existing.avatar && rawEntry.avatar) existing.avatar = rawEntry.avatar;
+      if (!existing.studentId && rawEntry.studentId) existing.studentId = maskStudentId(rawEntry.studentId);
+      if (!existing.firstItemId && rawEntry.firstItemId) existing.firstItemId = rawEntry.firstItemId;
+      if (rawEntry.department && (!existing.department || existing.department === 'NUB Student' || existing.department === 'Community Member')) {
+        existing.department = rawEntry.department;
+      }
+    }
+    return sellerMap.get(key);
+  };
 
   // Aggregate from active items first so listing counts & first item link are exact
   items.forEach(item => {
     const s = item.seller;
     if (!s || !s.name) return;
-    const key = s.authId || s.studentId || s.name.toLowerCase();
     const isVerified = isAccountVerifiedStudent(s);
-    if (!sellerMap.has(key)) {
-      sellerMap.set(key, {
-        studentId: s.studentId || null,
-        authId: s.authId || null,
-        name: s.name,
-        avatar: s.avatar || '',
-        department: s.department || s.major || (isVerified ? 'NUB Student' : 'Community Member'),
-        verified: isVerified,
-        rating: s.rating || 5.0,
-        activeListings: 0,
-        firstItemId: item.id
-      });
-    }
-    const entry = sellerMap.get(key);
-    if (isVerified) entry.verified = true;
-    if (item.status !== 'Sold') {
+    const entry = upsertSellerEntry({
+      studentId: s.studentId || null,
+      authId: s.authId || null,
+      name: s.name,
+      avatar: s.avatar || '',
+      department: s.department || s.major || (isVerified ? 'NUB Student' : 'Community Member'),
+      verified: isVerified,
+      rating: s.rating || 5.0,
+      firstItemId: item.id
+    });
+    if (entry && item.status !== 'Sold') {
       entry.activeListings += 1;
     }
   });
@@ -7727,58 +7811,77 @@ function renderSellersSection() {
   if (Array.isArray(cloudPublicSellers)) {
     cloudPublicSellers.forEach(u => {
       if (!u || !u.name) return;
-      const key = u.authId || u.id || u.maskedStudentId || u.name.toLowerCase();
-      if (sellerMap.has(key)) {
-        const entry = sellerMap.get(key);
-        if (u.verified) entry.verified = true;
-        if (u.department && (!entry.department || entry.department === 'NUB Student' || entry.department === 'Community Member')) {
-          entry.department = u.department;
-        }
-        if (!entry.studentId && u.maskedStudentId) {
-          entry.studentId = u.maskedStudentId;
-        }
-      } else {
-        sellerMap.set(key, {
-          studentId: u.maskedStudentId || null,
-          authId: u.authId || u.id || null,
-          name: u.name,
-          avatar: '',
-          department: u.department || (u.verified ? 'NUB Student' : 'Community Member'),
-          verified: Boolean(u.verified),
-          rating: 4.9,
-          activeListings: 0,
-          firstItemId: null
-        });
-      }
+      upsertSellerEntry({
+        studentId: u.maskedStudentId || null,
+        authId: u.authId || u.id || null,
+        name: u.name,
+        avatar: '',
+        department: u.department || (u.verified ? 'NUB Student' : 'Community Member'),
+        verified: Boolean(u.verified),
+        rating: 4.9,
+        firstItemId: null
+      });
     });
   }
 
-  // Include initial/registered verified students if space remains (display up to 8 top active sellers)
+  // Include seed campus sellers (display up to sellersVisibleLimit with Load More Sellers pagination)
   const pool = typeof INITIAL_USERS !== 'undefined' ? INITIAL_USERS : [];
   pool.forEach(u => {
-    const key = u.id || u.studentId || u.name.toLowerCase();
-    if (!sellerMap.has(key)) {
-      sellerMap.set(key, {
-        studentId: u.studentId || null,
-        authId: u.id || null,
-        name: u.name,
-        avatar: u.avatar || '',
-        department: u.department || 'Computer Science & Engineering (CSE)',
-        verified: isAccountVerifiedStudent(u),
-        rating: 4.9,
-        activeListings: 0,
-        firstItemId: null
-      });
-    }
+    if (!u || !u.name) return;
+    upsertSellerEntry({
+      studentId: u.studentId || null,
+      authId: null,
+      name: u.name,
+      avatar: u.avatar || '',
+      department: u.department || 'Computer Science & Engineering (CSE)',
+      verified: isAccountVerifiedStudent(u),
+      rating: 4.9,
+      firstItemId: null
+    });
   });
 
-  const sellers = Array.from(sellerMap.values())
-    .sort((a, b) => b.activeListings - a.activeListings)
-    .slice(0, 8);
+  const allSellers = Array.from(sellerMap.values())
+    .sort((a, b) => {
+      if (b.activeListings !== a.activeListings) return b.activeListings - a.activeListings;
+      return Number(b.verified) - Number(a.verified);
+    });
+
+  const sellers = allSellers.slice(0, sellersVisibleLimit);
 
   if (countBadge) {
-    const verifiedCount = Array.from(sellerMap.values()).filter(s => s.verified).length;
-    countBadge.textContent = `${sellerMap.size} Sellers (${verifiedCount} Verified)`;
+    const displayedVerifiedCount = sellers.filter(s => s.verified).length;
+    const totalVerifiedCount = allSellers.filter(s => s.verified).length;
+    if (allSellers.length > sellers.length) {
+      countBadge.textContent = `Showing ${sellers.length} of ${allSellers.length} Sellers (${displayedVerifiedCount} Verified)`;
+    } else {
+      countBadge.textContent = `${allSellers.length} Seller${allSellers.length === 1 ? '' : 's'} (${totalVerifiedCount} Verified)`;
+    }
+  }
+
+  if (paginationWrap) {
+    if (allSellers.length > sellers.length) {
+      const remaining = allSellers.length - sellers.length;
+      paginationWrap.innerHTML = `
+        <button type="button"
+                id="loadMoreSellersBtn"
+                onclick="loadMoreSellers()"
+                class="px-5 py-2.5 rounded-full bg-white hover:bg-orange-50 text-slate-800 hover:text-orange-600 border border-slate-200 hover:border-orange-300 text-xs font-semibold shadow-xs transition inline-flex items-center gap-2 cursor-pointer">
+          <span>Load More Sellers (+${remaining})</span>
+          <i class="fa-solid fa-chevron-down text-[10px]"></i>
+        </button>
+      `;
+    } else if (allSellers.length > 8 && sellersVisibleLimit > 8) {
+      paginationWrap.innerHTML = `
+        <button type="button"
+                onclick="resetSellersLimit()"
+                class="px-5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition inline-flex items-center gap-2 cursor-pointer">
+          <span>Show Fewer Sellers</span>
+          <i class="fa-solid fa-chevron-up text-[10px]"></i>
+        </button>
+      `;
+    } else {
+      paginationWrap.innerHTML = '';
+    }
   }
 
   grid.innerHTML = sellers.map(seller => {
@@ -11768,6 +11871,9 @@ if (typeof window !== 'undefined') {
   window.respondToWantedRequest = respondToWantedRequest;
   window.filterBySeller = filterBySeller;
   window.contactSellerFromDirectory = contactSellerFromDirectory;
+  window.loadMoreSellers = loadMoreSellers;
+  window.resetSellersLimit = resetSellersLimit;
+  window.loadPublicSellers = loadPublicSellers;
   window.syncVerificationRecordsToSupabase = syncVerificationRecordsToSupabase;
   window.checkExistingSessionAndSyncProfile = checkExistingSessionAndSyncProfile;
   window.navigateToView = navigateToView;

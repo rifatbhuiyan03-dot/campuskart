@@ -295,10 +295,11 @@
     const rawStudentId = payload && payload.studentId ? String(payload.studentId).trim() : '';
     const studentId = (rawStudentId && rawStudentId !== 'null' && rawStudentId !== 'undefined') ? rawStudentId : null;
     const isOcrVerified = Boolean(payload && payload.isOcrVerified);
+    const isNubEmail = /@nub\.ac\.bd$/i.test(email);
     const isVerifiedStudent = Boolean(
-      (payload && payload.isVerifiedStudent) ||
+      (payload && payload.isVerifiedStudent === true) ||
       isOcrVerified ||
-      (studentId && studentId.length >= 5)
+      isNubEmail
     );
     const department = (payload && payload.department ? String(payload.department).trim() : '') || (isVerifiedStudent ? 'ECSE' : null);
     const bloodGroup = (payload && payload.bloodGroup ? String(payload.bloodGroup).trim() : '') || null;
@@ -439,11 +440,12 @@
     const rawSid = String(mergedInfo.studentId || userMeta.student_id || '').trim();
     const studentId = (rawSid && rawSid !== 'null' && rawSid !== 'undefined') ? rawSid : null;
     const isOcrVerified = Boolean(mergedInfo.isOcrVerified || (typeof window !== 'undefined' && window.isFrontCardVerified));
+    const isNubEmail = /@nub\.ac\.bd$/i.test(email);
     const isStudentVerified = Boolean(
-      mergedInfo.isVerifiedStudent ||
+      mergedInfo.isVerifiedStudent === true ||
       isOcrVerified ||
-      userMeta.is_verified_nub ||
-      (studentId && studentId.length >= 5)
+      userMeta.is_verified_nub === true ||
+      isNubEmail
     );
     const department = mergedInfo.department || userMeta.department || (isStudentVerified ? 'ECSE' : null);
     const bloodGroup = mergedInfo.bloodGroup || userMeta.blood_group || null;
@@ -946,9 +948,10 @@
         }
 
         const normalizedStudentId = data.studentId ? String(data.studentId).trim() : null;
+        const userEmailForVerify = (user.email || (userObj && userObj.email) || '').trim();
         const isStudentVerified = Boolean(
-          (normalizedStudentId && normalizedStudentId.length >= 5) ||
-          (userObj && (userObj.isOcrVerified || userObj.isVerifiedNub || userObj.verified))
+          /@nub\.ac\.bd$/i.test(userEmailForVerify) ||
+          (userObj && (userObj.is_verified === true || userObj.isOcrVerified === true || userObj.isVerifiedNub === true || userObj.verified === true))
         );
 
         const profileUpsertPayload = {
@@ -1005,7 +1008,7 @@
                 semester: data.semester || null,
                 blood_group: data.bloodGroup || null,
                 phone: data.phone || null,
-                is_verified_nub: Boolean((data.studentId && String(data.studentId).trim().length >= 5) || (userObj && (userObj.isOcrVerified || userObj.verified))),
+                is_verified_nub: isStudentVerified,
                 ...(safeJwtAvatar ? { avatar_url: safeJwtAvatar } : {})
               }
             }),
@@ -1028,11 +1031,13 @@
       const oldEmail = currentUser.email;
 
       const updatedStudentId = data.studentId ? String(data.studentId).trim() : null;
+      const currentEmailForVerify = (currentUser.email || '').trim();
       const isNowVerified = Boolean(
-        (updatedStudentId && updatedStudentId.length >= 5) ||
-        currentUser.isOcrVerified ||
-        currentUser.isVerifiedNub ||
-        currentUser.verified
+        /@nub\.ac\.bd$/i.test(currentEmailForVerify) ||
+        currentUser.is_verified === true ||
+        currentUser.isOcrVerified === true ||
+        currentUser.isVerifiedNub === true ||
+        currentUser.verified === true
       );
 
       Object.assign(currentUser, {

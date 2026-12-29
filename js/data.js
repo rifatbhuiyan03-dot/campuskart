@@ -7,8 +7,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_rifat',
     name: 'Rifat Hasan',
-    email: 'rifat.cse@nub.ac.bd',
-    studentId: '202110045',
+    studentId: '****0045',
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 5th Sem",
     avatar: 'assets/MD Nayan Ahmmed.png',
@@ -17,8 +16,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_ruma',
     name: 'Ruma Akter',
-    email: 'ruma.cse@nub.ac.bd',
-    studentId: '202220015',
+    studentId: '****0015',
     department: 'Computer Science & Engineering (CSE)',
     year: "2nd Year, 4th Sem",
     avatar: 'assets/Afia Afrin.png',
@@ -27,8 +25,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_afia',
     name: 'Afia Afrin',
-    email: 'afia.cse@nub.ac.bd',
-    studentId: '202210051',
+    studentId: '****0051',
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 5th Sem",
     avatar: 'assets/Afia Afrin.png',
@@ -37,8 +34,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_afrida',
     name: 'Afrida Maisha',
-    email: 'afrida.cse@nub.ac.bd',
-    studentId: '202210052',
+    studentId: '****0052',
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 5th Sem",
     avatar: 'assets/Afrida Maisha.png',
@@ -47,8 +43,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_ashik',
     name: 'Ashik',
-    email: 'ashik.cse@nub.ac.bd',
-    studentId: '202110088',
+    studentId: '****0088',
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Ashik.png',
@@ -57,8 +52,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_bulbul',
     name: 'Bulbul Hasan',
-    email: 'bulbul.cse@nub.ac.bd',
-    studentId: '202110092',
+    studentId: '****0092',
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Bulbul Hasan.png',
@@ -67,8 +61,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_dolon',
     name: 'Dolon',
-    email: 'dolon.cse@nub.ac.bd',
-    studentId: '202220034',
+    studentId: '****0034',
     department: 'Computer Science & Engineering (CSE)',
     year: "2nd Year, 4th Sem",
     avatar: 'assets/Dolon.png',
@@ -77,8 +70,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_faima',
     name: 'Faima Jaman',
-    email: 'faima.cse@nub.ac.bd',
-    studentId: '202220045',
+    studentId: '****0045',
     department: 'Computer Science & Engineering (CSE)',
     year: "2nd Year, 4th Sem",
     avatar: 'assets/Faima Jaman.png',
@@ -87,8 +79,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_tushar',
     name: 'Gaus Al Munir Tushar',
-    email: 'tushar.cse@nub.ac.bd',
-    studentId: '202110077',
+    studentId: '****0077',
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Gaus Al Munir Tushar.png',
@@ -97,8 +88,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_imran',
     name: 'Imran KhanImran Khan',
-    email: 'imran.cse@nub.ac.bd',
-    studentId: '202110065',
+    studentId: '****0065',
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 8th Sem",
     avatar: 'assets/Imran KhanImran Khan.png',
@@ -107,8 +97,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_bappy',
     name: 'Md Bappy Bosunia',
-    email: 'bappy.cse@nub.ac.bd',
-    studentId: '202110041',
+    studentId: '****0041',
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 6th Sem",
     avatar: 'assets/Md Bappy Bosunia.png',
@@ -117,8 +106,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_nayan',
     name: 'MD Nayan Ahmmed',
-    email: 'nayan.cse@nub.ac.bd',
-    studentId: '202110042',
+    studentId: '****0042',
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 6th Sem",
     avatar: 'assets/MD Nayan Ahmmed.png',
@@ -127,8 +115,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_hanif',
     name: 'Md. Abu Hanif',
-    email: 'hanif.cse@nub.ac.bd',
-    studentId: '202110033',
+    studentId: '****0033',
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 6th Sem",
     avatar: 'assets/Md. Abu Hanif.png',
@@ -137,8 +124,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_anika',
     name: 'Meherun Anika',
-    email: 'anika.cse@nub.ac.bd',
-    studentId: '202210089',
+    studentId: '****0089',
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 5th Sem",
     avatar: 'assets/Meherun Anika.png',
@@ -147,8 +133,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_umair',
     name: 'Mohammad Umair',
-    email: 'umair.cse@nub.ac.bd',
-    studentId: '202110019',
+    studentId: '****0019',
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Mohammad Umair.png',
@@ -157,8 +142,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_mohua',
     name: 'Mohua Khan',
-    email: 'mohua.cse@nub.ac.bd',
-    studentId: '202220027',
+    studentId: '****0027',
     department: 'Computer Science & Engineering (CSE)',
     year: "2nd Year, 4th Sem",
     avatar: 'assets/Mohua Khan.png',
@@ -167,8 +151,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_parvez',
     name: 'Parvez mosaraf',
-    email: 'parvez.cse@nub.ac.bd',
-    studentId: '202110058',
+    studentId: '****0058',
     department: 'Computer Science & Engineering (CSE)',
     year: "3rd Year, 6th Sem",
     avatar: 'assets/Parvez mosaraf.png',
@@ -177,8 +160,7 @@ const INITIAL_USERS = [
   {
     id: 'usr_sumuel',
     name: 'Sumuel Tripura',
-    email: 'sumuel.cse@nub.ac.bd',
-    studentId: '202110022',
+    studentId: '****0022',
     department: 'Computer Science & Engineering (CSE)',
     year: "4th Year, 7th Sem",
     avatar: 'assets/Sumuel Tripura.png',
@@ -206,10 +188,9 @@ const INITIAL_ITEMS = [
     location: 'NUB Campus Library, 2nd Floor',
     seller: {
       name: 'MD Nayan Ahmmed',
-      studentId: '202110042',
+      studentId: '****0042',
       role: "Student (CSE '25)",
       avatar: 'assets/MD Nayan Ahmmed.png',
-      email: 'nayan.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.9,
       reviewsCount: 4,
@@ -242,10 +223,9 @@ const INITIAL_ITEMS = [
     location: 'Building A, Ground Floor Student Lounge',
     seller: {
       name: 'Afia Afrin',
-      studentId: '202210051',
+      studentId: '****0051',
       role: "Student (CSE '26)",
       avatar: 'assets/Afia Afrin.png',
-      email: 'afia.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 5.0,
       reviewsCount: 5,
@@ -278,10 +258,9 @@ const INITIAL_ITEMS = [
     location: 'NUB Digital Electronics Lab, 4th Floor',
     seller: {
       name: 'Gaus Al Munir Tushar',
-      studentId: '202110077',
+      studentId: '****0077',
       role: "Student (CSE '25)",
       avatar: 'assets/Gaus Al Munir Tushar.png',
-      email: 'tushar.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.8,
       reviewsCount: 3,
@@ -316,10 +295,9 @@ const INITIAL_ITEMS = [
     location: 'Ashkona Campus Study Zone / Library Ground Floor',
     seller: {
       name: 'Md Bappy Bosunia',
-      studentId: '202110041',
+      studentId: '****0041',
       role: "Student (CSE '25)",
       avatar: 'assets/Md Bappy Bosunia.png',
-      email: 'bappy.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.9,
       reviewsCount: 4,
@@ -352,10 +330,9 @@ const INITIAL_ITEMS = [
     location: 'Architecture & Civil Dept Corridor',
     seller: {
       name: 'Meherun Anika',
-      studentId: '202210089',
+      studentId: '****0089',
       role: "Student (CSE '26)",
       avatar: 'assets/Meherun Anika.png',
-      email: 'anika.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 5.0,
       reviewsCount: 3,
@@ -388,10 +365,9 @@ const INITIAL_ITEMS = [
     location: 'VLSI Simulation Lab, 5th Floor',
     seller: {
       name: 'Mohammad Umair',
-      studentId: '202110019',
+      studentId: '****0019',
       role: "Student (CSE '25)",
       avatar: 'assets/Mohammad Umair.png',
-      email: 'umair.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.8,
       reviewsCount: 3,
@@ -424,10 +400,9 @@ const INITIAL_ITEMS = [
     location: 'North Campus Hall Gate / Reception',
     seller: {
       name: 'Dolon',
-      studentId: '202220034',
+      studentId: '****0034',
       role: "Student (CSE '26)",
       avatar: 'assets/Dolon.png',
-      email: 'dolon.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 5.0,
       reviewsCount: 3,
@@ -460,10 +435,9 @@ const INITIAL_ITEMS = [
     location: 'Hardware Lab, 3rd Floor',
     seller: {
       name: 'Parvez mosaraf',
-      studentId: '202110058',
+      studentId: '****0058',
       role: "Student (CSE '25)",
       avatar: 'assets/Parvez mosaraf.png',
-      email: 'parvez.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.9,
       reviewsCount: 3,
@@ -496,10 +470,9 @@ const INITIAL_ITEMS = [
     location: 'Building B Student Common Room',
     seller: {
       name: 'Faima Jaman',
-      studentId: '202220045',
+      studentId: '****0045',
       role: "Student (CSE '26)",
       avatar: 'assets/Faima Jaman.png',
-      email: 'faima.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 5.0,
       reviewsCount: 4,
@@ -532,10 +505,9 @@ const INITIAL_ITEMS = [
     location: 'NUB Central Cafeteria Area',
     seller: {
       name: 'Imran KhanImran Khan',
-      studentId: '202110065',
+      studentId: '****0065',
       role: "Student (CSE '25)",
       avatar: 'assets/Imran KhanImran Khan.png',
-      email: 'imran.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.8,
       reviewsCount: 3,
@@ -570,10 +542,9 @@ const INITIAL_ITEMS = [
     location: 'Ashkona Campus Study Pavilion',
     seller: {
       name: 'Mohua Khan',
-      studentId: '202220027',
+      studentId: '****0027',
       role: "Student (CSE '26)",
       avatar: 'assets/Mohua Khan.png',
-      email: 'mohua.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 5.0,
       reviewsCount: 2,
@@ -606,10 +577,9 @@ const INITIAL_ITEMS = [
     location: 'Physics Lab Hall, 3rd Floor',
     seller: {
       name: 'Sumuel Tripura',
-      studentId: '202110022',
+      studentId: '****0022',
       role: "Student (CSE '25)",
       avatar: 'assets/Sumuel Tripura.png',
-      email: 'sumuel.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.9,
       reviewsCount: 3,
@@ -642,10 +612,9 @@ const INITIAL_ITEMS = [
     location: 'CSE Department Faculty Corridor',
     seller: {
       name: 'Ashik',
-      studentId: '202110088',
+      studentId: '****0088',
       role: "Student (CSE '25)",
       avatar: 'assets/Ashik.png',
-      email: 'ashik.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.8,
       reviewsCount: 4,
@@ -678,10 +647,9 @@ const INITIAL_ITEMS = [
     location: 'NUB Ashkona Cafeteria',
     seller: {
       name: 'Rifat Hasan',
-      studentId: '202110045',
+      studentId: '****0045',
       role: "Student (CSE '25)",
       avatar: 'assets/MD Nayan Ahmmed.png',
-      email: 'rifat.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 4.9,
       reviewsCount: 5,
@@ -714,10 +682,9 @@ const INITIAL_ITEMS = [
     location: 'North Campus Hall Gate',
     seller: {
       name: 'Ruma Akter',
-      studentId: '202220015',
+      studentId: '****0015',
       role: "Student (CSE '26)",
       avatar: 'assets/Afia Afrin.png',
-      email: 'ruma.cse@nub.ac.bd',
       department: 'Computer Science & Engineering (CSE)',
       rating: 5.0,
       reviewsCount: 4,
@@ -737,9 +704,9 @@ const INITIAL_ITEMS = [
 const INITIAL_REVIEWS = [
   {
     id: "rev-101",
-    sellerId: "202110042", // MD Nayan Ahmmed
+    sellerId: "****0042", // MD Nayan Ahmmed
     sellerName: "MD Nayan Ahmmed",
-    reviewerId: "202210051",
+    reviewerId: "****0051",
     reviewerName: "Afia Afrin",
     reviewerAvatar: "assets/Afia Afrin.png",
     reviewerDept: "CSE '26",
@@ -752,9 +719,9 @@ const INITIAL_REVIEWS = [
   },
   {
     id: "rev-102",
-    sellerId: "202110077", // Gaus Al Munir Tushar
+    sellerId: "****0077", // Gaus Al Munir Tushar
     sellerName: "Gaus Al Munir Tushar",
-    reviewerId: "202110033",
+    reviewerId: "****0033",
     reviewerName: "Md. Abu Hanif",
     reviewerAvatar: "assets/Md. Abu Hanif.png",
     reviewerDept: "CSE '25",
@@ -767,9 +734,9 @@ const INITIAL_REVIEWS = [
   },
   {
     id: "rev-103",
-    sellerId: "202110092", // Bulbul Hasan
+    sellerId: "****0092", // Bulbul Hasan
     sellerName: "Bulbul Hasan",
-    reviewerId: "202110019",
+    reviewerId: "****0019",
     reviewerName: "Mohammad Umair",
     reviewerAvatar: "assets/Mohammad Umair.png",
     reviewerDept: "CSE '25",
@@ -782,9 +749,9 @@ const INITIAL_REVIEWS = [
   },
   {
     id: "rev-104",
-    sellerId: "202210051", // Afia Afrin
+    sellerId: "****0051", // Afia Afrin
     sellerName: "Afia Afrin",
-    reviewerId: "202110042",
+    reviewerId: "****0042",
     reviewerName: "MD Nayan Ahmmed",
     reviewerAvatar: "assets/MD Nayan Ahmmed.png",
     reviewerDept: "CSE '25",
@@ -797,9 +764,9 @@ const INITIAL_REVIEWS = [
   },
   {
     id: "rev-105",
-    sellerId: "202210089", // Meherun Anika
+    sellerId: "****0089", // Meherun Anika
     sellerName: "Meherun Anika",
-    reviewerId: "202110041",
+    reviewerId: "****0041",
     reviewerName: "Md Bappy Bosunia",
     reviewerAvatar: "assets/Md Bappy Bosunia.png",
     reviewerDept: "CSE '25",
@@ -812,9 +779,9 @@ const INITIAL_REVIEWS = [
   },
   {
     id: "rev-106",
-    sellerId: "202220034", // Dolon
+    sellerId: "****0034", // Dolon
     sellerName: "Dolon",
-    reviewerId: "202210052",
+    reviewerId: "****0052",
     reviewerName: "Afrida Maisha",
     reviewerAvatar: "assets/Afrida Maisha.png",
     reviewerDept: "CSE '26",
