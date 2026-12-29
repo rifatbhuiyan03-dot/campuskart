@@ -222,7 +222,7 @@ let lostFoundItems = [];
 let lostFoundFeedError = null;
 let lostFoundFeedLoaded = false;
 let lostFoundTypeFilter = 'all';
-let lostFoundCategoryFilter = 'All';
+let lostFoundCategoryFilter = 'all';
 let lostFoundPendingPhotoDataUrl = null;
 let activeRealtimeLostFoundChannel = null;
 let itemReports = [];
@@ -6327,6 +6327,8 @@ function navigateToView(viewName = 'home', detailItemId = null, options = {}) {
   } else if (target === 'lost-found') {
     document.getElementById('viewLostFound')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.add('hidden');
+    const lfCatSelect = document.getElementById('lostFoundCategorySelect');
+    if (lfCatSelect) lfCatSelect.value = lostFoundCategoryFilter || 'all';
     renderLostFoundBoard();
     if (!lostFoundFeedLoaded || lostFoundFeedError) {
       loadLostFoundItemsFromServer(false);
@@ -9574,7 +9576,7 @@ function isLostFoundOwner(post, user) {
   );
 }
 
-async function loadLostFoundItemsFromServer(showErrorToast = false) {
+async function loadLostFoundItemsFromServer(showFeedbackToast = false) {
   if (typeof SupabaseService === 'undefined' || typeof SupabaseService.fetchLostFoundItems !== 'function') {
     return { success: false, data: [] };
   }
@@ -9584,13 +9586,16 @@ async function loadLostFoundItemsFromServer(showErrorToast = false) {
     lostFoundFeedError = null;
     lostFoundFeedLoaded = true;
     renderLostFoundBoard();
+    if (showFeedbackToast) {
+      showToast('Lost & Found board refreshed!', 'success');
+    }
     return res;
   }
 
   lostFoundFeedError = res?.error || 'Unable to load Lost & Found posts from server.';
   lostFoundFeedLoaded = true;
   renderLostFoundBoard();
-  if (showErrorToast) {
+  if (showFeedbackToast) {
     showToast(`Lost & Found sync error: ${lostFoundFeedError}`, 'error');
   }
   return res;
@@ -9640,7 +9645,7 @@ function setLostFoundTypeFilter(typeVal) {
 }
 
 function setLostFoundCategoryFilter(cat) {
-  lostFoundCategoryFilter = cat || 'All';
+  lostFoundCategoryFilter = cat || 'all';
   renderLostFoundBoard();
 }
 
@@ -9686,7 +9691,7 @@ function renderLostFoundBoard() {
     filtered = filtered.filter(it => it.type === lostFoundTypeFilter);
   }
 
-  if (lostFoundCategoryFilter && lostFoundCategoryFilter !== 'All') {
+  if (lostFoundCategoryFilter && lostFoundCategoryFilter.toLowerCase() !== 'all') {
     filtered = filtered.filter(it => String(it.category || '').toLowerCase() === lostFoundCategoryFilter.toLowerCase());
   }
 

@@ -517,7 +517,7 @@ CREATE INDEX IF NOT EXISTS idx_lost_found_items_created_at
 GRANT ALL ON TABLE public.lost_found_items TO postgres, service_role;
 GRANT SELECT ON TABLE public.lost_found_items TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lost_found_items TO authenticated;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
 ALTER TABLE public.lost_found_items ENABLE ROW LEVEL SECURITY;
 
