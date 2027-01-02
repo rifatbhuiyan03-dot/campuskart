@@ -6320,6 +6320,7 @@ function navigateToView(viewName = 'home', detailItemId = null, options = {}) {
   } else if (target === 'community') {
     document.getElementById('viewCommunity')?.classList.remove('hidden');
     if (ribbon) ribbon.classList.add('hidden');
+    markCommunityPostsSeen();
     renderWantedBoard();
     if (!communityFeedLoaded || communityFeedError) {
       loadCommunityPostsFromServer(true);
@@ -10017,12 +10018,60 @@ function claimOrFoundLostItem(itemId) {
   });
 }
 
+const STORAGE_COMMUNITY_LAST_SEEN_KEY = 'campuskart_community_last_seen_at';
+
+function getCommunityLastSeenMs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_COMMUNITY_LAST_SEEN_KEY);
+    if (!raw) return 0;
+    const asNum = Number(raw);
+    if (!Number.isNaN(asNum) && asNum > 0) return asNum;
+    const asDate = new Date(raw).getTime();
+    return Number.isNaN(asDate) ? 0 : asDate;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function getUnseenCommunityPostCount() {
+  if (currentActiveView === 'community') return 0;
+  const lastSeenMs = getCommunityLastSeenMs();
+  return (Array.isArray(wantedRequests) ? wantedRequests : []).filter(r => {
+    if (!r || (r.status || 'Open') !== 'Open') return false;
+    if (currentUser && isCommunityPostOwner(r, currentUser)) return false;
+    const postMs = r.created_at ? new Date(r.created_at).getTime() : 0;
+    return !Number.isNaN(postMs) && postMs > lastSeenMs;
+  }).length;
+}
+
+function updateCommunityBadgeUI(explicitCount = null) {
+  const navBadge = document.getElementById('navWantedCount');
+  const drawerBadge = document.getElementById('drawerWantedBadge');
+  const count = typeof explicitCount === 'number' ? explicitCount : getUnseenCommunityPostCount();
+  [navBadge, drawerBadge].forEach(el => {
+    if (!el) return;
+    el.textContent = count;
+    if (count > 0) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  });
+}
+
+function markCommunityPostsSeen() {
+  const maxPostMs = (Array.isArray(wantedRequests) ? wantedRequests : []).reduce((max, r) => {
+    const ts = r && r.created_at ? new Date(r.created_at).getTime() : 0;
+    return !Number.isNaN(ts) && ts > max ? ts : max;
+  }, 0);
+  const seenIso = new Date(Math.max(maxPostMs, Date.now())).toISOString();
+  try {
+    localStorage.setItem(STORAGE_COMMUNITY_LAST_SEEN_KEY, seenIso);
+  } catch (_) {}
+  updateCommunityBadgeUI(0);
+}
+
 function renderWantedBoard() {
   const grid = document.getElementById('wantedRequestsGrid');
   const openBadge = document.getElementById('wantedOpenCountBadge');
   const summaryEl = document.getElementById('wantedBoardSummaryText');
-  const navBadge = document.getElementById('navWantedCount');
-  const drawerBadge = document.getElementById('drawerWantedBadge');
   const searchTerm = (document.getElementById('communitySearchInput')?.value || '').trim().toLowerCase();
 
   const openCount = wantedRequests.filter(r => (r.status || 'Open') === 'Open').length;
@@ -10030,12 +10079,11 @@ function renderWantedBoard() {
   if (openBadge) {
     openBadge.textContent = `${openCount} Open Post${openCount === 1 ? '' : 's'}`;
   }
-  [navBadge, drawerBadge].forEach(el => {
-    if (!el) return;
-    el.textContent = openCount;
-    if (openCount > 0) el.classList.remove('hidden');
-    else el.classList.add('hidden');
-  });
+  if (currentActiveView === 'community') {
+    markCommunityPostsSeen();
+  } else {
+    updateCommunityBadgeUI();
+  }
 
   if (!grid) return;
 
@@ -10684,8 +10732,13 @@ function handleIncomingRealtimeMessage(newMsg, eventType = 'INSERT') {
   saveDrawerMessagesToStorage(activeChatDrawerContext.conversationId, activeChatDrawerMessages);
   renderDrawerMessages();
 
-  if (!myIds.has(String(newMsg.sender_id || '')) && activeChatDrawerContext.buyerAuthId && typeof SupabaseService !== 'undefined') {
-    SupabaseService.markConversationRead?.(activeChatDrawerContext.conversationId, activeChatDrawerContext.buyerAuthId);
+  if (!myIds.has(String(newMsg.sender_id || '')) && activeChatDrawerContext.buyerAuthId) {
+    const msgMs = newMsg.created_at ? new Date(newMsg.created_at).getTime() : Date.now();
+    markConversationAsReadLocally(activeChatDrawerContext.conversationId, msgMs, activeChatDrawerContext.buyerAuthId);
+    updateUnreadMessagesBadges();
+    if (typeof SupabaseService !== 'undefined') {
+      SupabaseService.markConversationRead?.(activeChatDrawerContext.conversationId, activeChatDrawerContext.buyerAuthId);
+    }
   }
 }
 
@@ -10855,13 +10908,13 @@ async function openChatDrawer(targetOrConfig, initialMessageText = null) {
         seenDrawerMessageKeys.clear();
         activeChatDrawerMessages.forEach(m => seenDrawerMessageKeys.add(getMessageDedupeFingerprint(m)));
 
+        markConversationAsReadLocally(dbConversationId, Date.now(), authUserUuid);
         await SupabaseService.markConversationRead?.(dbConversationId, authUserUuid);
-        realtimeInboxMessages.forEach(m => {
-          if (String(m.conversation_id) === String(dbConversationId) && String(m.sender_id) !== String(authUserUuid)) {
-            m.is_read = true;
-          }
-        });
         updateUnreadMessagesBadges();
+        const inboxDrawer = document.getElementById('inboxDrawer');
+        if (inboxDrawer && !inboxDrawer.classList.contains('hidden')) {
+          renderInboxConversations();
+        }
       } else {
         const fetchErr = res?.error || 'Failed to load messages from Supabase.';
         console.error('openChatDrawer fetchMessages error:', fetchErr);
@@ -11297,11 +11350,13 @@ async function refreshUserInboxConversations() {
       if (res.itemsMap) {
         realtimeInboxItemsMap = Object.assign({}, realtimeInboxItemsMap, res.itemsMap);
       }
-      updateUnreadMessagesBadges();
-
       const inboxDrawer = document.getElementById('inboxDrawer');
       if (inboxDrawer && !inboxDrawer.classList.contains('hidden')) {
+        markAllInboxConversationsAsReadLocally(authUuid);
+        updateUnreadMessagesBadges();
         renderInboxConversations();
+      } else {
+        updateUnreadMessagesBadges();
       }
       const dashMessagesPanel = document.getElementById('dashMessagesPanel');
       if (dashMessagesPanel && !dashMessagesPanel.classList.contains('hidden')) {
@@ -11367,9 +11422,94 @@ function teardownRealtimeMessaging() {
   updateUnreadMessagesBadges();
 }
 
+function getMessageReadStorageKey(userId = null) {
+  const uid = String(userId || currentUser?.id || currentUser?.supabaseId || 'anon').trim();
+  return `campuskart_msg_last_read_${uid}`;
+}
+
+function getConversationReadMap(userId = null) {
+  try {
+    const raw = localStorage.getItem(getMessageReadStorageKey(userId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveConversationReadMap(map, userId = null) {
+  try {
+    localStorage.setItem(getMessageReadStorageKey(userId), JSON.stringify(map || {}));
+  } catch (_) {}
+}
+
+function markConversationAsReadLocally(conversationId, upToMs = null, userId = null) {
+  if (conversationId === null || conversationId === undefined) return;
+  const uid = userId || currentUser?.id || currentUser?.supabaseId;
+  const readMap = getConversationReadMap(uid);
+  const convKey = String(conversationId);
+  const targetMs = Math.max(Number(readMap[convKey]) || 0, Number(upToMs) || 0, Date.now());
+  readMap[convKey] = targetMs;
+  saveConversationReadMap(readMap, uid);
+
+  const myIds = new Set([String(currentUser?.studentId || ''), String(currentUser?.id || ''), String(uid || '')].filter(Boolean));
+  const nowIso = new Date(targetMs).toISOString();
+  realtimeInboxMessages.forEach(m => {
+    if (String(m.conversation_id) === convKey && !myIds.has(String(m.sender_id || ''))) {
+      m.is_read = true;
+      if (!m.read_at) m.read_at = nowIso;
+    }
+  });
+}
+
+function markAllInboxConversationsAsReadLocally(authUserUuid = null) {
+  if (!currentUser) return;
+  const uid = authUserUuid || currentUser.id || currentUser.supabaseId;
+  const readMap = getConversationReadMap(uid);
+  const myIds = new Set([String(currentUser.studentId || ''), String(currentUser.id || ''), String(uid || '')].filter(Boolean));
+
+  let maxTs = Date.now();
+  realtimeInboxMessages.forEach(m => {
+    const ts = m && m.created_at ? new Date(m.created_at).getTime() : 0;
+    if (!Number.isNaN(ts) && ts > maxTs) maxTs = ts;
+  });
+
+  readMap.__inbox_seen_at__ = Math.max(Number(readMap.__inbox_seen_at__) || 0, maxTs);
+  const unreadConvIds = new Set();
+
+  realtimeInboxConversations.forEach(conv => {
+    if (conv && conv.id !== null && conv.id !== undefined) {
+      const cKey = String(conv.id);
+      readMap[cKey] = Math.max(Number(readMap[cKey]) || 0, maxTs);
+    }
+  });
+
+  const nowIso = new Date(maxTs).toISOString();
+  realtimeInboxMessages.forEach(m => {
+    if (!myIds.has(String(m.sender_id || ''))) {
+      if (m.is_read !== true && !m.read_at && m.conversation_id !== null && m.conversation_id !== undefined) {
+        unreadConvIds.add(m.conversation_id);
+      }
+      m.is_read = true;
+      if (!m.read_at) m.read_at = nowIso;
+    }
+  });
+
+  saveConversationReadMap(readMap, uid);
+
+  if (uid && typeof SupabaseService !== 'undefined' && typeof SupabaseService.markConversationRead === 'function') {
+    unreadConvIds.forEach(convId => {
+      SupabaseService.markConversationRead(convId, uid).catch(() => {});
+    });
+  }
+}
+
 function getGroupedConversationsForCurrentUser() {
   if (!currentUser) return [];
   const myIds = new Set([String(currentUser.id || ''), String(currentUser.studentId || '')].filter(Boolean));
+  const readMap = getConversationReadMap(currentUser.id || currentUser.supabaseId);
+  const inboxSeenMs = Number(readMap.__inbox_seen_at__) || 0;
   const threads = [];
 
   const sortedConvs = [...realtimeInboxConversations].sort(
@@ -11387,8 +11527,13 @@ function getGroupedConversationsForCurrentUser() {
 
     const convMsgs = realtimeInboxMessages.filter(m => String(m.conversation_id) === String(convId));
     const lastMsg = convMsgs.length > 0 ? convMsgs[convMsgs.length - 1] : null;
+    const convLastReadMs = Math.max(Number(readMap[String(convId)]) || 0, inboxSeenMs);
     const unreadCount = convMsgs.reduce((cnt, m) => {
-      return (!myIds.has(String(m.sender_id || '')) && m.is_read === false) ? cnt + 1 : cnt;
+      if (myIds.has(String(m.sender_id || ''))) return cnt;
+      if (m.is_read === true || Boolean(m.read_at)) return cnt;
+      const msgMs = m.created_at ? new Date(m.created_at).getTime() : 0;
+      if (convLastReadMs > 0 && !Number.isNaN(msgMs) && msgMs <= convLastReadMs) return cnt;
+      return cnt + 1;
     }, 0);
 
     const preview = lastMsg
@@ -11466,8 +11611,14 @@ async function openInboxDrawer() {
     drawer.classList.remove('translate-x-full');
   });
 
+  // Immediately mark inbox messages read & hide red badge on open
+  markAllInboxConversationsAsReadLocally();
+  updateUnreadMessagesBadges();
   renderInboxConversations();
   await refreshUserInboxConversations();
+  markAllInboxConversationsAsReadLocally();
+  updateUnreadMessagesBadges();
+  renderInboxConversations();
 }
 
 function closeInboxDrawer() {
@@ -11566,13 +11717,15 @@ function renderDashboardMessagesPanel() {
   }
 
   panel.innerHTML = threads.map(t => {
+    const convArg = typeof t.conversationId === 'number' ? t.conversationId : `'${String(t.conversationId).replace(/'/g, "\\'")}'`;
     const safeItemId = String(t.itemId).replace(/'/g, "\\'");
     const safeTitle = String(t.itemTitle).replace(/'/g, "\\'");
+    const safePeerAuthId = String(t.peerAuthId || t.peerId).replace(/'/g, "\\'");
     const safePeerId = String(t.peerId).replace(/'/g, "\\'");
     const safePeerName = String(t.peerName).replace(/'/g, "\\'");
 
     return `
-      <div onclick="closeDashboardModal(); openChatDrawer({ itemId: '${safeItemId}', itemTitle: '${safeTitle}', peerId: '${safePeerId}', peerName: '${safePeerName}' });"
+      <div onclick="closeDashboardModal(); openChatDrawer({ conversationId: ${convArg}, itemId: '${safeItemId}', itemTitle: '${safeTitle}', peerId: '${safePeerId}', peerAuthId: '${safePeerAuthId}', peerName: '${safePeerName}' });"
            class="p-4 bg-white rounded-2xl border ${t.unreadCount > 0 ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200'} hover:border-indigo-300 transition flex items-center justify-between gap-3 cursor-pointer">
         <div class="flex items-center gap-3 min-w-0">
           <img src="${t.itemThumbnail}" alt="${escapeHtml(t.itemTitle)}" class="w-11 h-11 rounded-xl object-cover ring-1 ring-slate-200 shrink-0" />
@@ -12384,6 +12537,8 @@ if (typeof window !== 'undefined') {
   window.closeWantedRequestModal = closeWantedRequestModal;
   window.filterWantedBoard = filterWantedBoard;
   window.renderWantedBoard = renderWantedBoard;
+  window.markCommunityPostsSeen = markCommunityPostsSeen;
+  window.updateCommunityBadgeUI = updateCommunityBadgeUI;
   window.loadCommunityPostsFromServer = loadCommunityPostsFromServer;
   window.renderDashboardWantedPanel = renderDashboardWantedPanel;
   window.handleToggleWantedStatus = handleToggleWantedStatus;
